@@ -2325,3 +2325,352 @@ html body .nda-win.nda-gpt .nda-user i {
   font-weight: 800 !important;
   border: 1px solid #d4b072 !important;
 }
+
+/* v=27chatgpt8 — ice-3D figurines, opaque ivory subpages, composer hide, safe-area */
+html, body { overflow-x: hidden; max-width: 100%; }
+html body .nda-win.nda-gpt,
+html body .nda-win.tg-app {
+  overflow-x: hidden !important;
+  max-width: 100% !important;
+  box-sizing: border-box !important;
+}
+html body .nda-win .nda-mascot-wrap,
+html body .nda-win .nda-ice-stage {
+  overflow: visible !important;
+  background: transparent !important;
+  border-radius: 0 !important;
+  animation: ndaIceFloat3d 4.8s ease-in-out infinite !important;
+  animation-delay: calc(var(--nda-i, 0) * 0.22s);
+}
+@keyframes ndaIceFloat3d {
+  0%, 100% { transform: translateY(0) scale(1); }
+  50% { transform: translateY(-6px) scale(1.035); }
+}
+html body .nda-win .nda-mascot-frame,
+html body .nda-win .nda-ice-pedestal {
+  display: grid !important;
+  place-items: center !important;
+  width: 100% !important;
+  height: 100% !important;
+  overflow: visible !important;
+  border-radius: 18px !important;
+  background: linear-gradient(160deg, #1b2738, #111926) !important;
+  box-shadow: inset 0 1px 0 rgba(186, 230, 253, 0.18), 0 10px 18px rgba(17, 25, 38, 0.28) !important;
+  padding: 4px !important;
+  box-sizing: border-box !important;
+}
+html body .nda-win .nda-mascot-frame::after { display: none !important; }
+html body .nda-win .nda-mascot,
+html body .nda-win .nda-mascot-pick img,
+html body .nda-win .nda-mascot-pick .nda-mascot {
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: contain !important;
+  background: transparent !important;
+  border-radius: 0 !important;
+  filter: drop-shadow(0 8px 18px rgba(90, 190, 235, 0.35));
+}
+html body .nda-win .nda-mascot-wrap:hover,
+html body .nda-win .nda-mascot-wrap:active,
+html body .nda-win .nda-dot-row:hover .nda-mascot-wrap,
+html body .nda-win .nda-chip:hover .nda-mascot-wrap,
+html body .nda-win .nda-mascot-pick:hover,
+html body .nda-win .nda-agent-card:hover .nda-mascot-wrap,
+html body .nda-win .nda-lv:hover .nda-mascot-wrap,
+html body .nda-win .nda-lvs button:hover .nda-mascot-wrap {
+  animation-play-state: paused !important;
+  transform: perspective(600px) rotateY(8deg) rotateX(4deg) translateY(-4px) scale(1.06) !important;
+}
+html body .nda-win .nda-mascot-pick,
+html body .nda-win .nda-mascot-pick.nda-mascot-wrap {
+  border-radius: 0 !important;
+  background: transparent !important;
+  overflow: visible !important;
+  width: 72px !important;
+  height: 72px !important;
+}
+html body .nda-win .nda-mascot-pick .nda-mascot-frame,
+html body .nda-win .nda-mascot-pick img {
+  width: 72px !important;
+  height: 72px !important;
+  border-radius: 16px !important;
+}
+html body .nda-win .nda-mascot-grid {
+  grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
+  gap: 10px !important;
+  overflow: visible !important;
+}
+html body .nda-win .nda-dot-row .nda-mascot-wrap {
+  width: 68px !important;
+  height: 68px !important;
+}
+html body .nda-win .nda-lv .nda-mascot-wrap,
+html body .nda-win .nda-lvs .nda-mascot-wrap {
+  width: 28px !important;
+  height: 28px !important;
+}
+html body .nda-win .nda-lvs .nda-mascot-wrap { width: 32px !important; height: 32px !important; }
+html body .nda-win .nda-lv .nda-mascot-frame,
+html body .nda-win .nda-lvs .nda-mascot-frame {
+  border-radius: 10px !important;
+  padding: 2px !important;
+}
+
+html body .nda-win.nda-subpage .nda-list,
+html body .nda-win.nda-subpage .nda-home,
+html body .nda-win.nda-subpage .nda-foot,
+html body .nda-win.nda-subpage .nda-case,
+html body .nda-win.nda-gpt .nda-page:not([hidden]) ~ .nda-list,
+html body .nda-win .nda-page:not([hidden]) ~ .nda-foot {
+  display: none !important;
+}
+html body .nda-win .nda-page,
+html body .nda-win .nda-page.nda-sub-ivory,
+html body .nda-win .nda-dot-hub,
+html body .nda-win .nda-bot,
+html body .nda-win .nda-code-page,
+html body .nda-win .nda-proj-page,
+html body .nda-win .nda-agents-page,
+html body .nda-win .nda-setbody,
+html body .nda-win .nda-page [data-plug] {
+  background: #fbf6ec !important;
+  background-image: none !important;
+  color: #261612 !important;
+  opacity: 1 !important;
+}
+html body .nda-win.nda-gpt .nda-main:has(.nda-page:not([hidden])),
+html body .nda-win.nda-gpt .nda-main:has(.nda-dot-hub),
+html body .nda-win.nda-gpt .nda-main:has(.nda-bot),
+html body .nda-win.nda-gpt .nda-main:has(.nda-agents-page) {
+  background: #fbf6ec !important;
+}
+html body .nda-win .nda-page {
+  position: absolute !important;
+  left: 0 !important;
+  right: 0 !important;
+  bottom: 0 !important;
+  top: 64px !important;
+  z-index: 18 !important;
+  overflow: auto !important;
+  overflow-x: hidden !important;
+  max-width: 100% !important;
+  box-sizing: border-box !important;
+  display: flex !important;
+}
+html body .nda-win .nda-page[hidden] { display: none !important; }
+html body .nda-win .nda-page h1,
+html body .nda-win .nda-page h2,
+html body .nda-win .nda-page h3,
+html body .nda-win .nda-dot-top h1,
+html body .nda-win .nda-bot-hero h2,
+html body .nda-win .nda-page .nda-glass-text,
+html body .nda-win .nda-dot-hub .nda-glass-text,
+html body .nda-win .nda-bot .nda-glass-text {
+  background: none !important;
+  background-image: none !important;
+  -webkit-background-clip: unset !important;
+  background-clip: unset !important;
+  color: #261612 !important;
+  -webkit-text-fill-color: #261612 !important;
+  filter: none !important;
+  animation: none !important;
+}
+html body .nda-win .nda-page p,
+html body .nda-win .nda-page small,
+html body .nda-win .nda-page label,
+html body .nda-win .nda-page .nda-plug-meta b,
+html body .nda-win .nda-dot-meta b,
+html body .nda-win .nda-dot-meta small,
+html body .nda-win .nda-agent-card b,
+html body .nda-win .nda-agent-card small {
+  color: #261612 !important;
+  -webkit-text-fill-color: #261612 !important;
+}
+html body .nda-win .nda-page .nda-back,
+html body .nda-win .nda-back {
+  display: inline-flex !important;
+  align-items: center !important;
+  color: #261612 !important;
+  -webkit-text-fill-color: #261612 !important;
+  background: #fffdf8 !important;
+  border: 1px solid #d4b072 !important;
+  font-weight: 700 !important;
+  border-radius: 999px !important;
+  padding: 8px 14px !important;
+  min-height: 40px !important;
+  width: auto !important;
+}
+html body .nda-win .nda-dot-row,
+html body .nda-win .nda-bot-card,
+html body .nda-win .nda-chip,
+html body .nda-win .nda-code-grid button,
+html body .nda-win .nda-proj-grid button,
+html body .nda-win .nda-agent-card,
+html body .nda-win .nda-plug-row {
+  background: #fffdf8 !important;
+  color: #261612 !important;
+  -webkit-text-fill-color: #261612 !important;
+  border: 1px solid rgba(212, 176, 114, 0.55) !important;
+  box-shadow: 0 8px 18px rgba(38, 22, 18, 0.08) !important;
+}
+html body .nda-win .nda-code-page,
+html body .nda-win .nda-proj-page,
+html body .nda-win .nda-agents-page,
+html body .nda-win .nda-dot-hub,
+html body .nda-win .nda-bot {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: hidden;
+  box-sizing: border-box;
+  padding: 12px 16px 28px;
+}
+html body .nda-win .nda-agent-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(148px, 1fr));
+  gap: 12px;
+  width: 100%;
+  max-width: 100%;
+}
+html body .nda-win .nda-agent-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 14px 10px;
+  border-radius: 18px;
+  cursor: pointer;
+  text-align: center;
+}
+html body .nda-win .nda-dot-gallery { margin-top: 18px; }
+html body .nda-win .nda-dot-gallery h2 { margin: 0 0 10px; font: 800 18px/1.2 var(--gpt-font); }
+html body .nda-win .nda-sub-top { margin: 0 0 12px; }
+html body .nda-win .nda-page .nda-setnav,
+html body .nda-win .nda-page .nda-plug-search,
+html body .nda-win .nda-dot-search input,
+html body .nda-win .nda-page input,
+html body .nda-win .nda-page select {
+  background: #fffdf8 !important;
+  color: #261612 !important;
+  -webkit-text-fill-color: #261612 !important;
+  border-color: rgba(212, 176, 114, 0.55) !important;
+}
+html body .nda-win .nda-page .nda-setnav {
+  width: auto !important;
+  border: 0 !important;
+  padding: 8px 12px 0 !important;
+}
+html body .nda-win .nda-tabs2 button,
+html body .nda-win .nda-addpill {
+  color: #261612 !important;
+  -webkit-text-fill-color: #261612 !important;
+}
+html body .nda-win .nda-addpill {
+  background: #5e0b22 !important;
+  color: #fffdf8 !important;
+  -webkit-text-fill-color: #fffdf8 !important;
+}
+
+html body .nda-win.nda-gpt .nda-side,
+html body .nda-win.tg-app .tg-side,
+html body .nda-win.tg-app .nda-side {
+  background:
+    linear-gradient(135deg, rgba(250, 243, 228, 0.25) 0%, rgba(250, 243, 228, 0.88) 52%, #faf3e4 78%),
+    url("/mobile/crm/assets/co-interior.jpg") right top / 92% auto no-repeat,
+    linear-gradient(180deg, #faf3e4 0%, #f4ead6 100%) !important;
+  color: #261612 !important;
+  z-index: 30 !important;
+}
+html body .nda-win.nda-gpt .nda-nav,
+html body .nda-win.nda-gpt .nda-user,
+html body .nda-win.nda-gpt .nda-word {
+  color: #261612 !important;
+  -webkit-text-fill-color: #261612 !important;
+}
+html body .nda-win.nda-gpt .nda-word {
+  color: #4a0e1f !important;
+  -webkit-text-fill-color: #4a0e1f !important;
+}
+
+html body .nda-win.nda-gpt .nda-side-h,
+html body .nda-win.nda-gpt .nda-h,
+html body .nda-win .nda-page .nda-sub-top,
+html body .nda-win .nda-dot-top,
+html body .nda-win .nda-bot-top {
+  padding-top: max(16px, calc(env(safe-area-inset-top, 0px) + 14px)) !important;
+}
+html body .nda-win.nda-gpt .nda-h {
+  min-height: calc(64px + env(safe-area-inset-top, 0px)) !important;
+}
+html body .nda-win .nda-page {
+  top: calc(64px + env(safe-area-inset-top, 0px)) !important;
+}
+
+@media (min-width: 900px) {
+  html body .nda-win.nda-gpt .nda-side,
+  html body .nda-win.tg-app .nda-side {
+    position: relative !important;
+    transform: none !important;
+    pointer-events: auto !important;
+    display: flex !important;
+    width: 260px !important;
+  }
+}
+@media (max-width: 899px) {
+  html body .nda-win.nda-gpt .nda-side,
+  html body .nda-win.tg-app .tg-side,
+  html body .nda-win.tg-app .nda-side {
+    position: absolute !important;
+    left: 0; top: 0; bottom: 0;
+    width: min(320px, 100vw) !important;
+    max-width: 100% !important;
+    transform: translateX(-105%);
+    pointer-events: none;
+    z-index: 40 !important;
+  }
+  html body .nda-win.nda-gpt.nda-drawer .nda-side,
+  html body .nda-win.tg-app.nda-drawer .nda-side {
+    transform: none !important;
+    pointer-events: auto !important;
+  }
+  html body .nda-win.nda-gpt [data-gpt-menu] {
+    display: grid !important;
+  }
+  html body .nda-win.nda-gpt .nda-side-h,
+  html body .nda-win.nda-gpt .nda-h,
+  html body .nda-win .nda-page .nda-sub-top,
+  html body .nda-win .nda-dot-top {
+    padding-top: max(18px, calc(env(safe-area-inset-top, 0px) + 18px)) !important;
+  }
+  html body .nda-win .nda-page,
+  html body .nda-win .nda-dot-hub,
+  html body .nda-win .nda-bot,
+  html body .nda-win .nda-code-page,
+  html body .nda-win .nda-proj-page,
+  html body .nda-win .nda-agents-page,
+  html body .nda-win .nda-setbody {
+    overflow-x: hidden !important;
+    max-width: 100% !important;
+    box-sizing: border-box !important;
+  }
+  html body .nda-win .nda-mascot-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+  }
+}
+@media (max-width: 899px) and (display-mode: standalone) {
+  html body .nda-win.nda-gpt .nda-side-h,
+  html body .nda-win.nda-gpt .nda-h,
+  html body .nda-win .nda-page .nda-sub-top,
+  html body .nda-win .nda-dot-top {
+    padding-top: max(48px, calc(env(safe-area-inset-top, 44px) + 10px)) !important;
+  }
+}
+html.nda-ios-standalone body .nda-win.nda-gpt .nda-side-h,
+html.nda-ios-standalone body .nda-win.nda-gpt .nda-h,
+html.nda-ios-standalone body .nda-win .nda-page .nda-sub-top,
+html.nda-ios-standalone body .nda-win .nda-dot-top {
+  padding-top: max(48px, calc(env(safe-area-inset-top, 44px) + 10px)) !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  html body .nda-win .nda-mascot-wrap,
+  html body .nda-win .nda-ice-stage { animation: none !important; }
+}

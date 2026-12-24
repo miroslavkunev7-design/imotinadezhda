@@ -153,6 +153,65 @@ export function renderPluginsPage(root, token, win) {
   paint();
 }
 
+function isNarrow() { return innerWidth < 900; }
+
+function ensureViewportFit() {
+  let meta = document.querySelector('meta[name="viewport"]');
+  if (!meta) {
+    meta = document.createElement("meta");
+    meta.setAttribute("name", "viewport");
+    document.head.appendChild(meta);
+  }
+  const cur = meta.getAttribute("content") || "";
+  if (!/viewport-fit\s*=\s*cover/i.test(cur)) {
+    meta.setAttribute("content", (cur ? cur.replace(/[,\s]+$/, "") + ", " : "width=device-width, initial-scale=1, ") + "viewport-fit=cover");
+  }
+  const standalone = window.navigator.standalone === true || (typeof matchMedia === "function" && matchMedia("(display-mode: standalone)").matches);
+  document.documentElement.classList.toggle("nda-ios-standalone", !!standalone);
+}
+
+function pageHost(win) {
+  return win.querySelector(".nda-main") || win;
+}
+
+function ensurePage(win) {
+  const host = pageHost(win);
+  let page = win.querySelector(".nda-page");
+  if (!page) {
+    page = document.createElement("div");
+    page.className = "nda-page";
+    host.appendChild(page);
+  } else if (page.parentElement !== host) {
+    host.appendChild(page);
+  }
+  return page;
+}
+
+function syncSubpage(win) {
+  if (!win) return;
+  const page = win.querySelector(".nda-page");
+  const open = !!(page && !page.hidden);
+  win.classList.toggle("nda-subpage", open);
+  const list = win.querySelector(".nda-list");
+  const home = win.querySelector(".nda-home");
+  const foot = win.querySelector(".nda-foot");
+  const cases = win.querySelector(".nda-case");
+  if (open) {
+    if (list) list.hidden = true;
+    if (home) home.hidden = true;
+    if (foot) { foot.hidden = true; foot.style.setProperty("display", "none", "important"); }
+    if (cases) cases.hidden = true;
+  } else if (foot) {
+    foot.hidden = false;
+    foot.style.removeProperty("display");
+    if (cases) cases.hidden = false;
+  }
+}
+
+function backBtnHtml() {
+  return '<button type="button" class="nda-nav nda-back" data-back>← Назад към чата</button>';
+}
+
 export function unifyShell(win) {
   if (!win || win._unifying) return;
   win._unifying = true;
@@ -162,11 +221,14 @@ export function unifyShell(win) {
   const list = win.querySelector(".nda-list");
   const foot = win.querySelector(".nda-foot");
   const home = win.querySelector(".nda-home");
+  const page = win.querySelector(".nda-page");
   if (main && list && list.parentElement !== main) {
     if (home && home.parentElement === main) home.after(list);
     else main.appendChild(list);
   }
   if (main && foot && foot.parentElement !== main) main.appendChild(foot);
+  if (main && page && page.parentElement !== main) main.appendChild(page);
+  syncSubpage(win);
   win.querySelectorAll(":scope > .tg-side, :scope > .tg-shade, :scope > .tg-pane").forEach((el) => {
     el.setAttribute("data-legacy-shell", "1");
     el.hidden = true;
@@ -211,13 +273,14 @@ export function mountShell(ctx) {
   if (!win) return;
   win._gptCtx = ctx;
   ensureLuxuryFonts();
+  ensureViewportFit();
   if (win.classList.contains("nda-gpt-ready") && win.querySelector(".nda-side")) { unifyShell(win); wireMessageChrome(win); hideLegacyPills(); return; }
   win.classList.add("nda-gpt", "nda-gpt-ready");
   if (prefs && prefs.theme === "dark") { win.classList.add("nda-gpt-dark"); document.documentElement.classList.add("nda-gpt-dark"); }
   if (!win.querySelector(".nda-side")) {
     const side = document.createElement("aside");
     side.className = "nda-side";
-    side.innerHTML = '<div class="nda-side-h"><b class="nda-word">DeepShark</b><button type="button" class="nda-ico" data-act="search" aria-label="Търсене">⌕</button><button type="button" class="nda-ico" data-act="collapse" aria-label="Прибери менюто">' + (innerWidth <= 768 ? "✕" : "⇤") + "</button></div>" +
+    side.innerHTML = '<div class="nda-side-h"><b class="nda-word">DeepShark</b><button type="button" class="nda-ico" data-act="search" aria-label="Търсене">⌕</button><button type="button" class="nda-ico" data-act="collapse" aria-label="Прибери менюто">' + (isNarrow() ? "✕" : "⇤") + "</button></div>" +
       '<div class="nda-side-scroll"><button type="button" class="nda-nav" data-act="new"><span>✨ Нов чат</span></button>' +
       '<button type="button" class="nda-nav" data-act="dot"><span>🐾 Dot</span></button>' +
       '<button type="button" class="nda-nav" data-act="agents"><span>🤖 Агенти</span></button>' +
@@ -245,14 +308,15 @@ export function mountShell(ctx) {
       if (a === "new") { const list = win.querySelector(".nda-list"); if (list) list.innerHTML = ""; paintHome(win); hidePage(win); }
       if (a === "plugins") showPage(win, "plugins", token);
       if (a === "settings") showPage(win, "settings", token, prefs, savePrefs);
-      if (a === "dot" || a === "agents") showDotHub(win, token, ctx);
+      if (a === "dot") showDotHub(win, token, ctx);
+      if (a === "agents") showAgentsPage(win, token, ctx);
       if (a === "site") openSiteMode(win, draft);
       if (a === "code") showCodePage(win, draft);
       if (a === "projects") showProjectsPage(win, draft);
       if (a === "computer" && openTedTool) openTedTool("computer");
       if (a === "learn" && openTedTool) openTedTool("learn");
       if (a === "cards" && draft) draft("/graphic-card ");
-      if (innerWidth <= 768 && a !== "collapse") win.classList.remove("nda-drawer");
+      if (isNarrow() && a !== "collapse") win.classList.remove("nda-drawer");
     });
   }
   const header = win.querySelector(".nda-h");
@@ -422,7 +486,7 @@ function hideLegacyPills() {
 }
 
 function toggleDrawer(win) {
-  if (innerWidth <= 768) {
+  if (isNarrow()) {
     win.classList.toggle("nda-drawer");
     if (win.classList.contains("nda-drawer")) win._drawerAt = Date.now();
   } else win.classList.toggle("nda-collapsed");
@@ -469,7 +533,8 @@ function paintHome(win) {
   const pageOpen = !!(page && !page.hidden);
   const showHome = (empty || onlyIntro) && !pageOpen;
   home.hidden = !showHome;
-  if (list) list.hidden = !!showHome;
+  if (list) list.hidden = pageOpen || !!showHome;
+  syncSubpage(win);
 }
 
 function wireComposer(win, ctx) {
@@ -508,6 +573,7 @@ function wireComposer(win, ctx) {
 function hidePage(win) {
   const page = win.querySelector(".nda-page");
   if (page) page.hidden = true;
+  syncSubpage(win);
   paintHome(win);
 }
 
@@ -531,7 +597,8 @@ function showCodePage(win, draft) {
     ["Ultra", "Пълен преглед на модул и тестове"],
     ["UltraCode", "Максимален coding режим за сайтове и CRM"]
   ];
-  page.innerHTML = '<div class="nda-code-page"><button type="button" class="nda-nav" data-back>← Назад към чата</button><h2 class="nda-glass-text">💻 Кодекс</h2><p>Избери coding preset: Basic · Pro · Ultra · UltraCode</p><div class="nda-code-grid">' +
+  page.classList.add("nda-sub-ivory");
+  page.innerHTML = '<div class="nda-code-page"><header class="nda-sub-top">' + backBtnHtml() + '</header><h2>💻 Кодекс</h2><p>Избери coding preset: Basic · Pro · Ultra · UltraCode</p><div class="nda-code-grid">' +
     presets.map((p) => '<button type="button" data-preset="' + p[0] + '"><span>' + p[0] + "</span><small>" + p[1] + "</small></button>").join("") +
     "</div></div>";
   page.querySelector("[data-back]").onclick = () => { hidePage(win); };
@@ -548,7 +615,8 @@ function showProjectsPage(win, draft) {
     ["📁 Огледи и карти", "Интерактивни план-карти за оглед", "/graphic-card Направи план за оглед"],
     ["📁 Кодекс", "Сайтове, код и UltraCode задачи", "Отвори режим Кодекс: Basic · Pro · Ultra · UltraCode"]
   ];
-  page.innerHTML = '<div class="nda-proj-page"><button type="button" class="nda-nav" data-back>← Назад към чата</button><h2 class="nda-glass-text">📁 Проекти</h2><div class="nda-proj-grid">' +
+  page.classList.add("nda-sub-ivory");
+  page.innerHTML = '<div class="nda-proj-page"><header class="nda-sub-top">' + backBtnHtml() + '</header><h2>📁 Проекти</h2><div class="nda-proj-grid">' +
     items.map((p, i) => '<button type="button" data-proj="' + i + '"><span>' + p[0] + "</span><small>" + p[1] + "</small></button>").join("") +
     "</div></div>";
   page.querySelector("[data-back]").onclick = () => { hidePage(win); };
@@ -558,17 +626,19 @@ function showProjectsPage(win, draft) {
 }
 
 function showPage(win, kind, token, prefs, savePrefs) {
-  let page = win.querySelector(".nda-page");
-  if (!page) { page = document.createElement("div"); page.className = "nda-page"; win.appendChild(page); }
+  const page = ensurePage(win);
   page.hidden = false;
+  page.classList.remove("nda-dot-page");
+  page.classList.add("nda-sub-ivory");
   if (kind === "plugins") {
-    page.innerHTML = '<div class="nda-setnav"><button type="button" class="nda-nav" data-back>← Назад към чата</button></div><div data-plug style="flex:1;overflow:auto"></div>';
+    page.innerHTML = '<div class="nda-setnav"><header class="nda-sub-top">' + backBtnHtml() + '</header></div><div data-plug style="flex:1;overflow:auto"></div>';
     page.querySelector("[data-back]").onclick = () => { hidePage(win); };
     renderPluginsPage(page.querySelector("[data-plug]"), token, win);
+    syncSubpage(win);
     return;
   }
   const sections = [["profile", "Профил"], ["general", "Общи"], ["look", "Външен вид"], ["voice", "Глас"], ["personal", "Персонализация"], ["plugins", "Плъгини"], ["vault", "Пароли (Сейф)"], ["computer", "Облачен компютър"]];
-  page.innerHTML = '<nav class="nda-setnav"><button type="button" class="nda-nav" data-back>← Назад към чата</button><input class="nda-plug-search" placeholder="Търси">' +
+  page.innerHTML = '<nav class="nda-setnav"><header class="nda-sub-top">' + backBtnHtml() + '</header><input class="nda-plug-search" placeholder="Търси">' +
     sections.map((s) => '<button type="button" class="nda-nav" data-sec="' + s[0] + '"><span>' + s[1] + "</span></button>").join("") +
     '</nav><div class="nda-setbody" data-body></div>';
   page.querySelector("[data-back]").onclick = () => { hidePage(win); };
@@ -592,6 +662,7 @@ function showPage(win, kind, token, prefs, savePrefs) {
   }
   page.querySelectorAll("[data-sec]").forEach((b) => { b.onclick = () => show(b.getAttribute("data-sec")); });
   show("general");
+  syncSubpage(win);
 }
 
 export function attachPlusMenu(win, token, pickChat) {
@@ -743,13 +814,18 @@ function mascotHtml(agent, size, index) {
   const s = size || 60;
   const i = Number(index) || 0;
   const alt = (agent && agent.name) || "Dot";
-  return '<span class="nda-mascot-wrap" style="--nda-i:' + i + ";width:" + s + "px;height:" + s + 'px"><span class="nda-mascot-frame"><img class="nda-mascot" src="/mobile/avatars/dot/' + file + '" alt="' + escapeHtml(alt) + '" width="' + s + '" height="' + s + '"></span></span>';
+  return '<span class="nda-mascot-wrap nda-ice-stage" style="--nda-i:' + i + ";width:" + s + "px;height:" + s + 'px"><span class="nda-mascot-frame nda-ice-pedestal"><img class="nda-mascot" src="/mobile/avatars/dot/' + file + '" alt="' + escapeHtml(alt) + '" width="' + s + '" height="' + s + '"></span></span>';
 }
 function mascotPicker(selected) {
   const cur = mascotFile({ avatar_icon: selected });
   return '<input type="hidden" name="avatar_icon" value="' + escapeHtml(cur) + '"><div class="nda-mascot-grid" role="listbox" aria-label="Избери аватар">' +
-    MASCOTS.map((file, i) => '<button type="button" class="nda-mascot-pick nda-mascot-wrap' + (file === cur ? " on" : "") + '" data-mascot="' + file + '" aria-label="' + file + '" style="--nda-i:' + i + '"><span class="nda-mascot-frame"><img class="nda-mascot" src="/mobile/avatars/dot/' + file + '" alt=""></span></button>').join("") +
+    MASCOTS.map((file, i) => '<button type="button" class="nda-mascot-pick nda-mascot-wrap nda-ice-stage' + (file === cur ? " on" : "") + '" data-mascot="' + file + '" aria-label="' + file + '" style="--nda-i:' + i + '"><span class="nda-mascot-frame nda-ice-pedestal"><img class="nda-mascot" src="/mobile/avatars/dot/' + file + '" alt=""></span></button>').join("") +
     "</div>";
+}
+function mascotGallery() {
+  return '<section class="nda-dot-gallery" aria-label="Галерия с 25 ледени фигурки"><h2>Ледени фигурки</h2><div class="nda-mascot-grid">' +
+    MASCOTS.map((file, i) => '<span class="nda-mascot-pick nda-mascot-wrap nda-ice-stage" style="--nda-i:' + i + '"><span class="nda-mascot-frame nda-ice-pedestal"><img class="nda-mascot" src="/mobile/avatars/dot/' + file + '" alt="' + file + '"></span></span>').join("") +
+    "</div></section>";
 }
 function bindMascotTilt(root) {
   if (!root) return;
@@ -824,22 +900,24 @@ export async function loadAgents(token) {
 }
 
 function pageRoot(win) {
-  let page = win.querySelector(".nda-page");
-  if (!page) { page = document.createElement("div"); page.className = "nda-page"; win.appendChild(page); }
+  const page = ensurePage(win);
   page.hidden = false;
-  page.classList.add("nda-dot-page");
+  page.classList.add("nda-dot-page", "nda-sub-ivory");
   const home = win.querySelector(".nda-home");
   if (home) home.hidden = true;
+  syncSubpage(win);
   return page;
 }
 
 function showDotHub(win, token, ctx) {
   const page = pageRoot(win);
-  page.innerHTML = '<div class="nda-dot-hub"><header class="nda-dot-top"><span class="nda-dot-me">MK</span><h1 class="nda-glass-text">Dot Агенти</h1><button type="button" class="nda-dot-plus" data-new aria-label="Създай нов агент">+</button></header>' +
+  page.innerHTML = '<div class="nda-dot-hub"><header class="nda-sub-top">' + backBtnHtml() + '</header><header class="nda-dot-top"><span class="nda-dot-me">MK</span><h1>Dot Агенти</h1><button type="button" class="nda-dot-plus" data-new aria-label="Създай нов агент">+</button></header>' +
     '<div class="nda-dot-list" data-list></div>' +
     '<button type="button" class="nda-dot-hidden" data-hidden>Скрити чатове &gt; <b>0</b></button>' +
     '<div class="nda-dot-hidden-list" data-hidden-list hidden></div>' +
-    '<label class="nda-dot-search"><input type="search" placeholder="Търси агенти..." aria-label="Търси агенти"></label></div>';
+    '<label class="nda-dot-search"><input type="search" placeholder="Търси агенти..." aria-label="Търси агенти"></label>' +
+    mascotGallery() + "</div>";
+  page.querySelector("[data-back]").onclick = () => { hidePage(win); };
   const list = page.querySelector("[data-list]"), hiddenBtn = page.querySelector("[data-hidden]"), hiddenList = page.querySelector("[data-hidden-list]"), q = page.querySelector("input");
   let agents = FALLBACK_AGENTS.map(normalizeAgent), showHidden = false;
   function paint() {
@@ -875,6 +953,30 @@ function showDotHub(win, token, ctx) {
   paint();
 }
 
+function showAgentsPage(win, token, ctx) {
+  const page = pageRoot(win);
+  page.classList.remove("nda-dot-page");
+  page.innerHTML = '<div class="nda-agents-page"><header class="nda-sub-top">' + backBtnHtml() + '</header><h1>Агенти</h1><p>Избери агент и виж ледената 3D фигурка.</p><div class="nda-agent-grid" data-grid></div></div>';
+  page.querySelector("[data-back]").onclick = () => { hidePage(win); };
+  const grid = page.querySelector("[data-grid]");
+  let agents = FALLBACK_AGENTS.map(normalizeAgent);
+  function paint() {
+    grid.innerHTML = agents.filter((a) => !a.hidden).map((a, i) =>
+      '<button type="button" class="nda-agent-card" data-id="' + escapeHtml(a.id) + '">' + mascotHtml(a, 92, i) +
+      "<b>" + escapeHtml(a.name) + "</b><small>" + escapeHtml(a.description || a.last_message || "") + "</small></button>"
+    ).join("") || "<p>Няма агенти.</p>";
+    bindMascotTilt(page);
+  }
+  grid.onclick = (e) => {
+    const card = e.target.closest("[data-id]");
+    if (!card) return;
+    const agent = agents.find((a) => a.id === card.getAttribute("data-id"));
+    if (agent) showAgentProfile(win, token, agent, agents, ctx);
+  };
+  loadAgents(token).then((rows) => { agents = rows; paint(); });
+  paint();
+}
+
 function openCreateAgent(win, token, onDone) {
   let box = win.querySelector(".nda-modal");
   if (!box) { box = document.createElement("div"); box.className = "nda-modal"; box.setAttribute("data-ted-modal", "1"); win.appendChild(box); }
@@ -902,15 +1004,16 @@ function showAgentProfile(win, token, agent, agents, ctx) {
   if (!agent) return;
   const page = pageRoot(win);
   const others = (agents || []).filter((a) => a.id !== agent.id);
-  page.innerHTML = '<div class="nda-bot"><header class="nda-bot-top"><button type="button" class="nda-ico" data-back aria-label="Назад">‹</button><button type="button" class="nda-ico" data-share aria-label="Сподели">↗</button><button type="button" class="nda-ico" data-more aria-label="Още">…</button></header>' +
-    '<div class="nda-bot-hero">' + mascotHtml(agent, 108, 0) + '<h2 class="nda-glass-text">' + escapeHtml(agent.name) + '</h2><button type="button" class="nda-editpill" data-edit>Редактирай</button></div>' +
+  page.innerHTML = '<div class="nda-bot"><header class="nda-sub-top">' + backBtnHtml() + '</header><header class="nda-bot-top"><button type="button" class="nda-ico" data-hub aria-label="Назад">‹</button><button type="button" class="nda-ico" data-share aria-label="Сподели">↗</button><button type="button" class="nda-ico" data-more aria-label="Още">…</button></header>' +
+    '<div class="nda-bot-hero">' + mascotHtml(agent, 108, 0) + '<h2>' + escapeHtml(agent.name) + '</h2><button type="button" class="nda-editpill" data-edit>Редактирай</button></div>' +
     '<section class="nda-bot-card"><button type="button" data-row="coding"><span>Coding</span><small>0 working &gt;</small></button><button type="button" data-row="library"><span>Library</span><small>&gt;</small></button><button type="button" data-row="computer"><span>Computer</span><small>Active &gt;</small></button></section>' +
     '<section class="nda-bot-card"><h3>Свързани агенти</h3><label class="nda-bot-toggle"><span>Всички агенти са свързани</span><input type="checkbox" data-linkall ' + (agent.link_all ? "checked" : "") + "></label>" +
     '<div class="nda-bot-chips">' + others.map((a, i) => '<button type="button" class="nda-chip" data-peer="' + escapeHtml(a.id) + '">' + mascotHtml(a, 28, i) + escapeHtml(a.name) + "</button>").join("") + "</div>" +
     '<button type="button" class="nda-sendpeer" data-sendpeer>Изпрати задача към друг агент</button></section>' +
     '<section class="nda-bot-card"><h3>Настройки на бота</h3><button type="button" data-row="channels"><span>Канали / Slack</span><small>&gt;</small></button><button type="button" data-row="routines"><span>Рутини</span><small>0 on &gt;</small></button><button type="button" data-row="skills"><span>Умения (Skills)</span><small>&gt;</small></button>' +
     '<label class="nda-bot-toggle"><span>Известия</span><input type="checkbox" data-notify ' + (agent.notifications ? "checked" : "") + "></label></section></div>";
-  page.querySelector("[data-back]").onclick = () => showDotHub(win, token, ctx);
+  page.querySelector("[data-back]").onclick = () => { hidePage(win); };
+  page.querySelector("[data-hub]").onclick = () => showDotHub(win, token, ctx);
   page.querySelector("[data-share]").onclick = () => { try { navigator.clipboard.writeText(agent.name); } catch (e) {} };
   page.querySelector("[data-edit]").onclick = () => openEditAgent(win, token, agent, () => showAgentProfile(win, token, agent, agents, ctx));
   page.querySelector("[data-row=computer]").onclick = () => { hidePage(win); if (ctx && ctx.openTedTool) ctx.openTedTool("computer"); };

@@ -193,7 +193,7 @@ const markup=`<dialog aria-labelledby="heading" lang="bg">
 <label for="site">Адрес на сайта</label>
 <div class="row"><input id="site" type="text" inputmode="url" required placeholder="https://…" autocapitalize="off" spellcheck="false" data-nodictate>
 <button class="primary">Отвори</button></div>
-<small>Това е личният облачен браузър на Тед. Запазените входове важат само за твоя CRM профил и за съответния сайт.</small>
+<small>Това е личният облачен браузър на DeepShark. Запазените входове важат само за твоя CRM профил и за съответния сайт.</small>
 </form>
 <details id="accounts" open><summary>Запазени входове</summary><div id="profiles"></div></details>
 </section>
@@ -202,17 +202,17 @@ const markup=`<dialog aria-labelledby="heading" lang="bg">
 <output role="status" aria-live="polite"></output>
 <form id="login" hidden autocomplete="off">
 <h3>Вход в сайта</h3>
-<small>Провери адреса отгоре. Тед подава данните към сайта през облачния браузър. Паролата и кодовете не се добавят в чата.</small>
+<small>Провери адреса отгоре. DeepShark подава данните към сайта през облачния браузър. Паролата и кодовете не се добавят в чата.</small>
 <div class="stack" id="fields"></div>
 <button class="primary">Влез</button>
 </form>
 <section id="choice" hidden>
 <h3>Да запазя ли входа за този сайт?</h3>
-<small>Провери дали си в правилния профил. Тед ще използва шифрованата сесия за бъдещите ти задачи в този сайт, докато е валидна. Не пази паролата.</small>
+<small>Провери дали си в правилния профил. DeepShark ще използва шифрованата сесия за бъдещите ти задачи в този сайт, докато е валидна. Не пази паролата.</small>
 <div class="row"><button id="skip" type="button">Само сега</button><button id="save" class="primary" type="button">Запази входа</button></div>
 </section>
 <p id="result" hidden></p>
-<details id="steps" hidden><summary>Стъпки на Тед</summary><ol></ol></details>
+<details id="steps" hidden><summary>Стъпки на DeepShark</summary><ol></ol></details>
 <button id="look" type="button" hidden>Обнови екрана</button>
 <section id="screen" hidden>
 <div id="capture"><img alt="Екран на облачния браузър" draggable="false"></div>
@@ -223,10 +223,10 @@ const markup=`<dialog aria-labelledby="heading" lang="bg">
 <button id="down" title="Надолу" aria-label="Надолу">${icon('M12 4v16m7-7-7 7-7-7')}</button>
 <button id="zoom" title="Увеличи" aria-label="Увеличи" aria-pressed="false">${icon('M17 17l5 5M3 10a7 7 0 1 0 14 0 7 7 0 1 0-14 0M7 10h6m-3-3v6')}</button>
 </div></section>
-<details id="tasks" hidden><summary>Задай задача на Тед</summary>
+<details id="tasks" hidden><summary>Задай задача на DeepShark</summary>
 <form id="agent" autocomplete="off">
 <label>Задача в отворения сайт<textarea id="goal" maxlength="2000" required rows="2" placeholder="Например намери новите обяви" data-nodictate></textarea></label>
-<small>При стартиране външният модел на Тед получава задачата, текста и снимка на страницата. Не включвай пароли или кодове.</small>
+<small>При стартиране външният модел на DeepShark получава задачата, текста и снимка на страницата. Не включвай пароли или кодове.</small>
 <button class="primary">Стартирай задачата</button>
 </form></details>
 </main></dialog>`;
@@ -249,7 +249,7 @@ export function openComputer({token,url='',task='',dot=false,handoff=null}={}){
   const bound=()=>!ownerId?!dot:window.ND?.user?.id===ownerId;
   const incoming=handoff&&siteAddress(url);
   if(handoff&&(!ownerId||dot||!incoming||typeof handoff.session!=='string'||!handoff.session||
-    handoff.device!=='desktop'||typeof handoff.onReturn!=='function'))throw Error('Неуспешно поемане на браузъра на Тед.');
+    handoff.device!=='desktop'||typeof handoff.onReturn!=='function'))throw Error('Неуспешно поемане на браузъра на DeepShark.');
   if(opened?.dialog.open){
     if(!handoff&&opened.dot===dot&&opened.ownerId===ownerId&&bound()){
       opened.dialog.focus();return opened.dialog;
@@ -259,7 +259,7 @@ export function openComputer({token,url='',task='',dot=false,handoff=null}={}){
   if(!bound())throw Error('Влез в CRM, за да отвориш личния си браузър.');
   const host=document.createElement('div'),root=host.attachShadow({mode:'open'});
   host.setAttribute('data-ted-modal','computer');
-  root.innerHTML=dot?markup.replaceAll('Тед','Dot'):markup;
+  root.innerHTML=dot?markup.replaceAll('DeepShark','Dot'):markup;
   const skin=dot?css:css+manualCss;
   if('adoptedStyleSheets' in root&&window.CSSStyleSheet?.prototype.replaceSync){
     const sheet=new CSSStyleSheet();sheet.replaceSync(skin);
@@ -306,7 +306,7 @@ export function openComputer({token,url='',task='',dot=false,handoff=null}={}){
         <button type="submit" class="primary" aria-label="Отвори адреса">${icon('M4 12h16m-7-7 7 7-7 7')}</button>
       </form>`);
     main.insertAdjacentHTML('beforeend',`
-      <button id="return" type="button" hidden>${icon('M4 10h10a6 6 0 0 1 0 12h-2M9 5l-5 5 5 5')}Върнете на Тед</button>
+      <button id="return" type="button" hidden>${icon('M4 10h10a6 6 0 0 1 0 12h-2M9 5l-5 5 5 5')}Върнете на DeepShark</button>
       <section id="waiting" hidden>
         <span class="robot" aria-hidden="true"><svg viewBox="0 0 100 100">
           <defs><linearGradient id="shell" x2=".22" y2="1"><stop stop-color="#fff"/><stop offset=".7" stop-color="#e8eef6"/><stop offset="1" stop-color="#a4b7ce"/></linearGradient></defs>
@@ -349,7 +349,7 @@ export function openComputer({token,url='',task='',dot=false,handoff=null}={}){
     dialog.setAttribute('aria-labelledby',site?'site-title':'heading');
     $('#site-title').hidden=$('#remote').hidden=!site;
     $('#site-title strong').textContent=site?new URL(origin).hostname:'';
-    $('#site-title span').textContent=!site?'':loading?'Свързване…':live?'Тед управлява':'Вие управлявате';
+    $('#site-title span').textContent=!site?'':loading?'Свързване…':live?'DeepShark управлява':'Вие управлявате';
     $('#waiting').hidden=!loading;
     $('#menu').hidden=!site||loading||!!live;
     $('#menu').disabled=busy;
@@ -525,7 +525,7 @@ export function openComputer({token,url='',task='',dot=false,handoff=null}={}){
       history=history.concat((data.steps||[]).map(s=>({action:s.action,i:s.i,say:s.say}))).slice(-20);
       const taken=!dot&&data.status==='taken';
       steps(taken?[]:history);
-      const note=data.status==='confirm'?(dot?'Dot':'Тед')+' изчаква. Ако одобряваш, натисни съответния бутон върху екрана лично.':'';
+      const note=data.status==='confirm'?(dot?'Dot':'DeepShark')+' изчаква. Ако одобряваш, натисни съответния бутон върху екрана лично.':'';
       message(taken?'':[data.answer||history.at(-1)?.say,note].filter(Boolean).join('\n'));
       const again=taken||['running','login','confirm','ask'].includes(data.status);
       if(!dot){paused=again;tasks.open=false;}
@@ -541,7 +541,7 @@ export function openComputer({token,url='',task='',dot=false,handoff=null}={}){
     let granted=false;
     lock(true);
     main.scrollTop=0;
-    notice(action==='agent'?(dot?'Dot':'Тед')+' работи по задачата…':action==='signin'?'Изпращам данните към сайта…':'Зареждам…');
+    notice(action==='agent'?(dot?'Dot':'DeepShark')+' работи по задачата…':action==='signin'?'Изпращам данните към сайта…':'Зареждам…');
     try{
       if(action==='agent'&&!dot&&ownerId){
         const {liveView}=await import('./ted-live-view.mjs?v=26live3');
@@ -559,7 +559,7 @@ export function openComputer({token,url='',task='',dot=false,handoff=null}={}){
       let data=await send({action,...extra,origin,device,profile:true,session:session||undefined});
       if(action==='agent'&&!dot&&data.status==='taken'){
         if(!transfer?.ack||!await transfer.ack||closed||!bound()||!data.session)
-          throw Error('Управлението не е потвърдено от Тед.');
+          throw Error('Управлението не е потвърдено от DeepShark.');
         if(!data.shot&&!data.login){
           const current=await send({action:'look',origin,device,profile:true,session:data.session});
           data={...data,...current,status:'taken'};
@@ -612,7 +612,7 @@ export function openComputer({token,url='',task='',dot=false,handoff=null}={}){
         forget.textContent='Премахни';
         forget.setAttribute('aria-label','Премахни запазения вход за '+uri.hostname);
         forget.onclick=()=>{
-          if(window.confirm('Да премахна ли запазения вход за '+uri.origin+'? '+(dot?'Dot':'Тед')+' ще поиска нов вход при следваща задача.'))profiles(uri.origin);
+          if(window.confirm('Да премахна ли запазения вход за '+uri.origin+'? '+(dot?'Dot':'DeepShark')+' ще поиска нов вход при следваща задача.'))profiles(uri.origin);
         };
         row.append(load,forget);list.appendChild(row);
       }
