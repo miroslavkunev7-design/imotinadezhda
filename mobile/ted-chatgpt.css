@@ -1470,17 +1470,17 @@ html body .nda-win .nda-plus button small {
 html body .nda-win .nda-plus button:hover,
 html body .nda-win .nda-plus button.on { background: rgba(245, 226, 176, 0.12) !important; }
 html body .nda-win .ted-gc[data-gc-mode="light"] {
-  background: #FFFFFF !important;
-  color: #0F172A !important;
-  border-color: #E2E8F0 !important;
+  background: var(--gc-bg, #FFFFFF) !important;
+  color: var(--gc-bg-text, #0F172A) !important;
+  border-color: var(--gc-border, #E2E8F0) !important;
 }
 html body .nda-win .ted-gc[data-gc-mode="light"] .eye,
 html body .nda-win .ted-gc[data-gc-mode="light"] .muted,
 html body .nda-win .ted-gc[data-gc-mode="light"] .ted-gc-prog span {
-  color: #475569 !important;
+  color: var(--gc-muted, #64748B) !important;
 }
 html body .nda-win .ted-gc[data-gc-mode="light"] .ted-gc-stage {
-  background: #FFFFFF !important;
+  background: var(--gc-surface, #F8FAFC) !important;
 }
 html body .nda-win .ted-gc[data-gc-mode="dark"] .eye,
 html body .nda-win .ted-gc[data-gc-mode="dark"] .muted,
@@ -1810,9 +1810,9 @@ html body .nda-win.tg-app .nda-list .nda-m.a {
   box-shadow: 0 8px 28px rgba(0, 0, 0, 0.35), 0 0 18px rgba(235, 198, 125, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.9) !important;
 }
 html body .nda-win .ted-gc[data-gc-mode="light"] {
-  background: #FFFFFF !important;
-  color: #0F172A !important;
-  border-color: #E2E8F0 !important;
+  background: var(--gc-bg, #FFFFFF) !important;
+  color: var(--gc-bg-text, #0F172A) !important;
+  border-color: var(--gc-border, #E2E8F0) !important;
 }
 
 @media (max-width: 768px) {
@@ -2723,7 +2723,7 @@ html body .nda-win.nda-gpt .nda-main:has(.nda-page:not([hidden])) .nda-h .nda-t 
   animation: none !important;
 }
 
-/* v=27chatgpt13 — luxury blended sunlit interior on every menu, panel, sidebar, modal */
+/* v=27chatgpt14 — luxury blended sunlit interior on every menu, panel, sidebar, modal */
 :root,
 html body .nda-win {
   --nda-lux-ivory: #fdf7ec;
@@ -2948,7 +2948,7 @@ html body .nda-win .nda-opt-title {
   font-weight: 700 !important;
 }
 
-/* v=27chatgpt13 — HD luxury interior, mobile 390px polish (desktop layout unchanged) */
+/* v=27chatgpt14 — HD luxury interior, mobile 390px polish (desktop layout unchanged) */
 html body .nda-win .nda-lux-sheet,
 html body .nda-win .nda-plus,
 html body .nda-win .nda-more,
@@ -3173,7 +3173,7 @@ html body .nda-win .nda-bot {
   }
 }
 
-/* v=27chatgpt13 — silky HD interior fade, no sidebar horizontal scrollbar */
+/* v=27chatgpt14 — silky HD interior fade, no sidebar horizontal scrollbar */
 html body .nda-win.nda-gpt .nda-side-scroll {
   overflow-x: hidden !important;
   overflow-y: auto !important;
@@ -3294,7 +3294,7 @@ html body .nda-win .nda-lvs::before {
   z-index: 2;
 }
 
-/* v=27chatgpt13 — Codex thinking effort slider, 6 stops, purple Max/Ultra glow */
+/* v=27chatgpt14 — Codex thinking effort slider, 6 stops, purple Max/Ultra glow */
 html body .nda-win .nda-lvs.nda-effort-pop {
   width: min(372px, calc(100vw - 16px)) !important;
   max-width: calc(100% - 12px) !important;
@@ -3320,10 +3320,10 @@ html body .nda-win .nda-effort-preview {
   background: rgba(255, 253, 248, 0.72);
   box-shadow: inset 0 0 0 1px rgba(206, 170, 108, 0.38);
 }
-html body .nda-win .nda-effort-preview .nda-mascot-wrap {
-  width: 36px !important;
-  height: 36px !important;
-  flex: 0 0 36px;
+html body .nda-win .nda-effort-preview .nda-mascot-wrap,
+html body .nda-win .nda-effort-preview img,
+html body .nda-win .nda-c .nda-lv img {
+  display: none !important;
 }
 html body .nda-win .nda-effort-copy {
   min-width: 0;
@@ -3538,4 +3538,52 @@ html body .nda-win .nda-c .nda-lv.nda-lv-ultra {
   html body .nda-win .nda-effort-desc {
     font-size: 12px;
   }
+}
+
+/* v=27chatgpt14 — default light GPT graphic cards, no effort-pill animal avatars */
+html body .nda-win .ted-gc[data-gc-default="1"],
+html body .nda-win .ted-gc.nda-plan-default,
+html body .nda-win .ted-gc.nda-plan[data-gc-default="1"] {
+  background: #ffffff !important;
+  color: #0f172a !important;
+  border-color: #e2e8f0 !important;
+}
+html body .nda-win .ted-gc[data-gc-default="1"] .ted-gc-stage,
+html body .nda-win .ted-gc.nda-plan-default .ted-gc-stage {
+  background: #f8fafc !important;
+  color: #0f172a !important;
+}
+html body .nda-win .ted-gc[data-gc-default="1"] .eye,
+html body .nda-win .ted-gc[data-gc-default="1"] .muted,
+html body .nda-win .ted-gc[data-gc-default="1"] .ted-gc-prog span,
+html body .nda-win .ted-gc.nda-plan-default .eye,
+html body .nda-win .ted-gc.nda-plan-default .muted {
+  color: #64748b !important;
+}
+html body .nda-win .nda-c .nda-lv .nda-lv-mark {
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  width: 10px !important;
+  height: 10px !important;
+  min-width: 10px !important;
+  flex: 0 0 10px !important;
+  color: #16a34a;
+}
+html body .nda-win .nda-c .nda-lv.nda-lv-purple .nda-lv-mark,
+html body .nda-win .nda-c .nda-lv.nda-lv-ultra .nda-lv-mark {
+  color: #7c3aed !important;
+}
+html body .nda-win .nda-c .nda-lv img,
+html body .nda-win .nda-lvs img,
+html body .nda-win .nda-lvs .nda-mascot-wrap,
+html body .nda-win .nda-effort-preview img,
+html body .nda-win .nda-effort-preview .nda-mascot-wrap {
+  display: none !important;
+}
+html body .nda-win .nda-effort-preview {
+  justify-content: flex-start;
+}
+html body .nda-win .nda-effort-name {
+  font-size: 18px;
 }
