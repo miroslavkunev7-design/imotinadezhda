@@ -281,4 +281,32 @@ async function files(list, o = {}) {
   };
 }
 
-module.exports = { READ, changed, label, questionOf, confirmed, guard, finish, files };
+
+/* ---- снимка по заявка: сървърът (Onyx) понякога отговаря със собствена слаба картинка (512 px, /api/v1/site-media) или без снимка.
+   Тогава сайтът я прави с images.generate (GPT Image 2 / Gemini / FLUX) и слага готовата снимка в отговора като [Снимка](url) –
+   чатът я показва направо. Снимка, вече направена от images.generate, не се повтаря. ---- */
+const IMAGE_ASK = /(генерирай|създай|направи|нарисувай|изрисувай|сложи|искам|дай|покажи)[^.!?\n]{0,60}(изображени|картинк|снимк|илюстрац|рисунк|постер|визуализац|лого)|^(снимка|картинка|изображение)\s*[:–-]/i;
+const SRV_PIC = /\[([^\]]*)\]\((https?:\/\/[^\s)]+\/api\/v1\/(?:site-media|media|files)\/[^\s)]*)\)|https?:\/\/[^\s)]+\/api\/v1\/(?:site-media|media|files)\/[^\s)]+/gi;
+function wantsPicture(userText) { return IMAGE_ASK.test(String(userText || "")); }
+function picturePrompt(userText) {
+  return String(userText || "").replace(/^\s*(моля|тед|ted)[,!]?\s*/i, "").replace(/^(генерирай|създай|направи|нарисувай|изрисувай|дай ми|искам|покажи ми|покажи)\s+(ми\s+)?(една?\s+|нова?\s+)?(изображение|картинка|снимка|илюстрация|рисунка|постер|визуализация)\s*(на|с|за|,|:)?\s*/i, "").trim().slice(0, 1500);
+}
+async function ensurePicture(text, ctx, userText, run) {
+  const t = String(text || "");
+  if (!wantsPicture(userText)) return t;
+  if ((ctx.actions || []).some((a) => a === "images.generate")) return t;           /* вече е направена от сайта */
+  const hasOwn = /\((https:\/\/(?:db\.169-58-15-6\.sslip\.io|imotinadezhda\.bg)\/[^\s)]+\.(?:png|jpe?g|webp)[^\s)]*)\)/i.test(t);
+  if (hasOwn) return t;
+  const prompt = picturePrompt(userText) || String(userText || "").slice(0, 1500);
+  let r = null;
+  try { r = await run({ name: "crm", args: { tool: "images.generate", input_json: JSON.stringify({ prompt, aspect: /портрет|вертикал|9:16|story|стори/i.test(userText) ? "9:16" : /квадрат|1:1|лого|аватар/i.test(userText) ? "1:1" : "4:3" }) } }); } catch (e) { r = { ok: false, error: String(e && e.message || e) }; }
+  const img = r && r.ok && r.result && Array.isArray(r.result.images) && r.result.images[0];
+  if (!img || !img.download_url) {
+    const why = (r && (r.error || (r.result && r.result.error))) || "";
+    return t.replace(SRV_PIC, "").trim() + (why ? "\n\nБележка: снимката не е направена – " + String(why).slice(0, 200) : "");
+  }
+  const clean = t.replace(SRV_PIC, "").replace(/\n{3,}/g, "\n\n").trim();
+  const lead = clean && !/^(ето|готово|снимк)/i.test(clean) ? clean : "Ето снимката:";
+  return lead + "\n\n[Снимка](" + img.download_url + ")" + (r.result.model ? "\n\n_" + r.result.model + " · AI визуализация_" : "");
+}
+module.exports = { READ, changed, label, questionOf, confirmed, guard, finish, files, ensurePicture, wantsPicture, IMAGE_ASK };
