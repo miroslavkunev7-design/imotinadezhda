@@ -197,15 +197,18 @@ export function mountShell(ctx) {
   if (!win.querySelector(".nda-side")) {
     const side = document.createElement("aside");
     side.className = "nda-side";
-    side.innerHTML = '<div class="nda-side-h"><b class="nda-word">DeepShark · Тед</b><button type="button" class="nda-ico" data-act="search" aria-label="Търсене">⌕</button><button type="button" class="nda-ico" data-act="collapse" aria-label="Прибери менюто">⇤</button></div>' +
-      '<div class="nda-side-scroll"><button type="button" class="nda-nav" data-act="new"><span>Нов чат</span></button>' +
-      '<button type="button" class="nda-nav" data-act="dot"><span>Dot</span></button>' +
-      '<button type="button" class="nda-nav" data-act="agents"><span>Агенти</span></button>' +
-      '<button type="button" class="nda-nav" data-act="plugins"><span>Плъгини</span></button>' +
-      '<button type="button" class="nda-nav" data-act="computer"><span>Компютър</span></button>' +
-      '<button type="button" class="nda-nav" data-act="cards"><span>Карти / Планове</span></button>' +
-      '<button type="button" class="nda-nav" data-act="learn"><span>Научено</span></button>' +
-      '<div class="nda-kicker">Закачени</div><div class="nda-kicker">Проекти</div><div class="nda-kicker">Скорошни</div></div>' +
+    side.innerHTML = '<div class="nda-side-h"><b class="nda-word nda-glass-text">DeepShark</b><button type="button" class="nda-ico" data-act="search" aria-label="Търсене">⌕</button><button type="button" class="nda-ico" data-act="collapse" aria-label="Прибери менюто">⇤</button></div>' +
+      '<div class="nda-side-scroll"><button type="button" class="nda-nav" data-act="new"><span>✨ Нов чат</span></button>' +
+      '<button type="button" class="nda-nav" data-act="dot"><span>🐾 Dot</span></button>' +
+      '<button type="button" class="nda-nav" data-act="agents"><span>🤖 Агенти</span></button>' +
+      '<button type="button" class="nda-nav" data-act="site"><span>🌐 Сайт</span></button>' +
+      '<button type="button" class="nda-nav" data-act="code"><span>💻 Кодекс</span></button>' +
+      '<button type="button" class="nda-nav" data-act="projects"><span>📁 Проекти</span></button>' +
+      '<button type="button" class="nda-nav" data-act="plugins"><span>🔌 Плъгини</span></button>' +
+      '<button type="button" class="nda-nav" data-act="computer"><span>🖥️ Компютър</span></button>' +
+      '<button type="button" class="nda-nav" data-act="cards"><span>📊 Карти / Планове</span></button>' +
+      '<button type="button" class="nda-nav" data-act="learn"><span>🧠 Научено</span></button>' +
+      '<div class="nda-kicker">📌 Закачени</div><div class="nda-kicker">🕒 Скорошни</div></div>' +
       '<div class="nda-side-f"><button type="button" class="nda-user"><i>MK</i><span>Miroslav Kunev<br><small>Onyx 7.3</small></span></button><button type="button" class="nda-ico" data-act="settings" aria-label="Настройки">⚙</button></div>';
     win.insertBefore(side, win.firstChild);
     const shade = document.createElement("button");
@@ -223,6 +226,9 @@ export function mountShell(ctx) {
       if (a === "plugins") showPage(win, "plugins", token);
       if (a === "settings") showPage(win, "settings", token, prefs, savePrefs);
       if (a === "dot" || a === "agents") showDotHub(win, token, ctx);
+      if (a === "site") openSiteMode(win, draft);
+      if (a === "code") showCodePage(win, draft);
+      if (a === "projects") showProjectsPage(win, draft);
       if (a === "computer" && openTedTool) openTedTool("computer");
       if (a === "learn" && openTedTool) openTedTool("learn");
       if (a === "cards" && draft) draft("/graphic-card ");
@@ -237,7 +243,11 @@ export function mountShell(ctx) {
     header.insertBefore(menu, header.firstChild);
     const close = header.querySelector(".nda-x");
     if (close) { close.setAttribute("aria-label", "Към CRM"); close.title = "Към CRM"; }
+    const title = header.querySelector(".nda-t b");
+    if (title) { title.classList.add("nda-glass-text"); if (!title.textContent || title.textContent === "Нов чат") title.textContent = "DeepShark"; }
   }
+  mountMoreMenu(win);
+  wireDesktopAlerts(win);
   paintHome(win);
   setTimeout(() => { paintHome(win); unifyShell(win); }, 50);
   setTimeout(() => { paintHome(win); unifyShell(win); }, 400);
@@ -249,6 +259,138 @@ export function mountShell(ctx) {
   unifyShell(win);
   wireMessageChrome(win);
   hideLegacyPills();
+}
+
+function notifyPref() {
+  try { return localStorage.getItem("deepshark-desktop-notify") === "1"; } catch (e) { return false; }
+}
+function setNotifyPref(on) {
+  try { localStorage.setItem("deepshark-desktop-notify", on ? "1" : "0"); } catch (e) {}
+}
+function bubbleBadge(n) {
+  const fab = document.querySelector(".nda-fab");
+  if (!fab) return;
+  let b = fab.querySelector(".n");
+  if (!n) { if (b) b.remove(); return; }
+  if (!b) { b = document.createElement("span"); b.className = "n"; fab.appendChild(b); }
+  b.textContent = n > 99 ? "99+" : String(n);
+}
+function fireDeepSharkNotice(body) {
+  bubbleBadge((Number(document.querySelector(".nda-fab .n") && document.querySelector(".nda-fab .n").textContent) || 0) + 1);
+  if (!notifyPref() || typeof Notification === "undefined" || Notification.permission !== "granted") return;
+  if (!document.hidden && !window._deepSharkBubble) return;
+  try {
+    const note = new Notification("DeepShark · Onyx 7.3", { body: String(body || "Нов отговор").slice(0, 140), icon: "/mobile/crm/assets/ted-avatar-v1.webp" });
+    note.onclick = () => { try { window.focus(); } catch (e) {} note.close(); };
+  } catch (e) {}
+}
+function wireDesktopAlerts(win) {
+  const list = win.querySelector(".nda-list");
+  if (!list || list._gptNotify) return;
+  list._gptNotify = true;
+  new MutationObserver((records) => {
+    records.forEach((rec) => {
+      rec.addedNodes.forEach((node) => {
+        if (!node.classList || !node.classList.contains("nda-m") || !node.classList.contains("a") || node.classList.contains("wait")) return;
+        const text = (node.innerText || "").replace(/\s+/g, " ").trim();
+        if (!text || /С какво да помогна|Здравейте! Аз съм/.test(text)) return;
+        fireDeepSharkNotice(text);
+      });
+    });
+  }).observe(list, { childList: true });
+}
+async function ensureNotifyPermission() {
+  if (typeof Notification === "undefined") return "unsupported";
+  if (Notification.permission === "granted") return "granted";
+  try { return await Notification.requestPermission(); } catch (e) { return Notification.permission; }
+}
+async function launchDesktopBubble(win) {
+  await ensureNotifyPermission();
+  setNotifyPref(true);
+  window._deepSharkBubble = true;
+  const restore = () => {
+    window._deepSharkBubble = false;
+    if (win && win.parentElement !== document.body) document.body.appendChild(win);
+    win.hidden = false;
+    win.classList.remove("nda-gpt-compact");
+  };
+  if (window.documentPictureInPicture && window.documentPictureInPicture.requestWindow) {
+    try {
+      const pip = await window.documentPictureInPicture.requestWindow({ width: 420, height: 640 });
+      [...document.styleSheets].forEach((sheet) => {
+        try {
+          if (sheet.href) {
+            const link = pip.document.createElement("link");
+            link.rel = "stylesheet";
+            link.href = sheet.href;
+            pip.document.head.appendChild(link);
+          }
+        } catch (e) {}
+      });
+      pip.document.body.style.margin = "0";
+      pip.document.body.style.background = "#1E0B13";
+      pip.document.body.appendChild(win);
+      win.hidden = false;
+      pip.addEventListener("pagehide", restore);
+      return;
+    } catch (e) {}
+  }
+  try { window.open(location.href, "DeepSharkBubble", "popup=yes,width=420,height=660"); } catch (e) {}
+  win.hidden = true;
+  const fab = document.querySelector(".nda-fab");
+  if (fab) fab.hidden = false;
+  win._bubbleRestore = restore;
+}
+function mountMoreMenu(win) {
+  const header = win.querySelector(".nda-h");
+  if (!header || header.querySelector("[data-gpt-more-btn]")) return;
+  const more = document.createElement("button");
+  more.type = "button";
+  more.className = "nda-ico";
+  more.setAttribute("data-gpt-more-btn", "1");
+  more.setAttribute("aria-label", "Още");
+  more.textContent = "⋯";
+  const close = header.querySelector(".nda-x");
+  if (close) header.insertBefore(more, close);
+  else header.appendChild(more);
+  more.addEventListener("click", (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    let menu = win.querySelector("[data-gpt-more-menu]");
+    if (menu) { menu.remove(); return; }
+    menu = document.createElement("div");
+    menu.setAttribute("data-gpt-more-menu", "1");
+    menu.className = "nda-more";
+    const on = notifyPref() && typeof Notification !== "undefined" && Notification.permission === "granted";
+    menu.innerHTML =
+      '<button type="button" data-more="bubble"><span>🫧 Балонче на десктопа</span><small>Плаващ прозорец над всички приложения</small></button>' +
+      '<button type="button" data-more="notify"><span>🔔 Десктоп известия</span><small data-notify-state>' + (on ? "ВКЛ" : "ИЗКЛ") + "</small></button>" +
+      '<button type="button" data-more="screen"><span>⛶ Цял екран / Компактен</span><small>' + (win.classList.contains("nda-gpt-compact") ? "Компактен" : "Цял екран") + "</small></button>";
+    header.appendChild(menu);
+    menu.addEventListener("click", async (ev) => {
+      const btn = ev.target.closest("[data-more]");
+      if (!btn) return;
+      const kind = btn.getAttribute("data-more");
+      if (kind === "bubble") { menu.remove(); await launchDesktopBubble(win); }
+      if (kind === "notify") {
+        const perm = await ensureNotifyPermission();
+        const next = !(notifyPref() && perm === "granted");
+        setNotifyPref(next && perm === "granted");
+        const state = menu.querySelector("[data-notify-state]");
+        if (state) state.textContent = notifyPref() ? "ВКЛ" : "ИЗКЛ";
+      }
+      if (kind === "screen") {
+        win.classList.toggle("nda-gpt-compact");
+        menu.remove();
+      }
+    });
+  });
+  document.addEventListener("click", (e) => {
+    const menu = win.querySelector("[data-gpt-more-menu]");
+    if (!menu) return;
+    if (e.target.closest("[data-gpt-more-btn]") || e.target.closest("[data-gpt-more-menu]")) return;
+    menu.remove();
+  });
 }
 
 function hideLegacyPills() {
@@ -290,9 +432,9 @@ function paintHome(win) {
   if (!home) {
     home = document.createElement("div");
     home.className = "nda-home";
-    home.innerHTML = '<h1 class="nda-greet">Откъде да започнем?</h1><div class="nda-tips"></div>';
+    home.innerHTML = '<h1 class="nda-greet nda-glass-text">Откъде да започнем?</h1><div class="nda-tips"></div>';
     const tips = home.querySelector(".nda-tips");
-    [["Интерактивна план-карта", "/graphic-card Направи план за оглед"], ["Облачен компютър", "Отвори облачния компютър"], ["Правна проверка на имот", "Направи правна проверка на имот"]].forEach(([label, q]) => {
+    [["📊 Интерактивна план-карта", "/graphic-card Направи план за оглед"], ["🖥️ Облачен компютър", "Отвори облачния компютър"], ["⚖️ Правна проверка на имот", "Направи правна проверка на имот"], ["🌐 Сайт и обяви", "Отвори imotinadezhda.bg и помогни със сайта и обявите"], ["💻 Кодекс", "Отвори режим Кодекс: Basic · Pro · Ultra · UltraCode"]].forEach(([label, q]) => {
       const b = document.createElement("button");
       b.type = "button"; b.className = "nda-tip"; b.innerHTML = "<span>" + label + '</span><span class="x" aria-label="Скрий">×</span>';
       b.onclick = (e) => { if (e.target.classList.contains("x")) { b.remove(); return; } const ta = win.querySelector(".nda-c textarea"); if (ta) { ta.value = q; ta.dispatchEvent(new Event("input")); ta.focus(); } };
@@ -314,7 +456,7 @@ function wireComposer(win, ctx) {
   const sync = () => {
     const c = foot.querySelector(".nda-c"); if (!c) return;
     const ta = c.querySelector("textarea"), snd = c.querySelector(".snd"), orb = c.querySelector(".dotcall");
-    if (ta) ta.placeholder = "Попитай Onyx 7.3...";
+    if (ta) ta.placeholder = "Попитайте DeepShark...";
     const has = !!(ta && ta.value.trim());
     if (snd) snd.hidden = !has;
     if (orb) orb.hidden = has;
@@ -326,6 +468,12 @@ function wireComposer(win, ctx) {
   foot.addEventListener("input", sync);
   new MutationObserver(sync).observe(foot, { childList: true, subtree: true });
   sync();
+  if (!foot.querySelector(".nda-disclaimer")) {
+    const note = document.createElement("p");
+    note.className = "nda-disclaimer";
+    note.textContent = "DeepShark може да греши. Проверявайте важното.";
+    foot.appendChild(note);
+  }
   const att = foot.querySelector(".att");
   if (att && !att._gpt) {
     att._gpt = true;
@@ -338,6 +486,52 @@ function wireComposer(win, ctx) {
 function hidePage(win) {
   const page = win.querySelector(".nda-page");
   if (page) page.hidden = true;
+}
+
+function fillDraft(win, draft, text) {
+  hidePage(win);
+  if (draft) { draft(text); return; }
+  const ta = win.querySelector(".nda-c textarea");
+  if (ta) { ta.value = text; ta.dispatchEvent(new Event("input")); ta.focus(); }
+}
+
+function openSiteMode(win, draft) {
+  fillDraft(win, draft, "Отвори imotinadezhda.bg и помогни със сайта, CRM и обявите.");
+}
+
+function showCodePage(win, draft) {
+  const page = pageRoot(win);
+  page.classList.remove("nda-dot-page");
+  const presets = [
+    ["Basic", "Бърз код и кратки поправки"],
+    ["Pro", "По-дълбока проверка и структура"],
+    ["Ultra", "Пълен преглед на модул и тестове"],
+    ["UltraCode", "Максимален coding режим за сайтове и CRM"]
+  ];
+  page.innerHTML = '<div class="nda-code-page"><button type="button" class="nda-nav" data-back>← Назад към чата</button><h2 class="nda-glass-text">💻 Кодекс</h2><p>Избери coding preset: Basic · Pro · Ultra · UltraCode</p><div class="nda-code-grid">' +
+    presets.map((p) => '<button type="button" data-preset="' + p[0] + '"><span>' + p[0] + "</span><small>" + p[1] + "</small></button>").join("") +
+    "</div></div>";
+  page.querySelector("[data-back]").onclick = () => { page.hidden = true; };
+  page.querySelectorAll("[data-preset]").forEach((b) => {
+    b.onclick = () => fillDraft(win, draft, "Кодекс · " + b.getAttribute("data-preset") + ": ");
+  });
+}
+
+function showProjectsPage(win, draft) {
+  const page = pageRoot(win);
+  page.classList.remove("nda-dot-page");
+  const items = [
+    ["📁 Имоти Надежда", "Сайт, обяви и CRM на imotinadezhda.bg", "Отвори проекта Имоти Надежда и обобщи сайта и CRM."],
+    ["📁 Огледи и карти", "Интерактивни план-карти за оглед", "/graphic-card Направи план за оглед"],
+    ["📁 Кодекс", "Сайтове, код и UltraCode задачи", "Отвори режим Кодекс: Basic · Pro · Ultra · UltraCode"]
+  ];
+  page.innerHTML = '<div class="nda-proj-page"><button type="button" class="nda-nav" data-back>← Назад към чата</button><h2 class="nda-glass-text">📁 Проекти</h2><div class="nda-proj-grid">' +
+    items.map((p, i) => '<button type="button" data-proj="' + i + '"><span>' + p[0] + "</span><small>" + p[1] + "</small></button>").join("") +
+    "</div></div>";
+  page.querySelector("[data-back]").onclick = () => { page.hidden = true; };
+  page.querySelectorAll("[data-proj]").forEach((b) => {
+    b.onclick = () => fillDraft(win, draft, items[+b.getAttribute("data-proj")][2]);
+  });
 }
 
 function showPage(win, kind, token, prefs, savePrefs) {
@@ -371,7 +565,7 @@ function showPage(win, kind, token, prefs, savePrefs) {
       });
       return;
     }
-    body.innerHTML = "<h2>" + (sections.find((s) => s[0] === id) || ["", "Настройки"])[1] + "</h2><p>Настройките на Тед остават свързани със същия чат, глас и модели.</p>";
+    body.innerHTML = "<h2>" + (sections.find((s) => s[0] === id) || ["", "Настройки"])[1] + "</h2><p>Настройките на DeepShark остават свързани със същия чат, глас и модели.</p>";
   }
   page.querySelectorAll("[data-sec]").forEach((b) => { b.onclick = () => show(b.getAttribute("data-sec")); });
   show("general");
@@ -380,26 +574,31 @@ function showPage(win, kind, token, prefs, savePrefs) {
 export function attachPlusMenu(win, token, pickChat) {
   const foot = win.querySelector(".nda-foot");
   if (!foot) return;
-  foot.addEventListener("click", async (e) => {
-    const att = e.target.closest(".att");
+  let plusAt = 0;
+  const openPlus = async (e) => {
+    const att = e.target.closest && e.target.closest(".att");
     if (!att) return;
+    const now = Date.now();
+    if (now - plusAt < 450) { e.preventDefault(); e.stopPropagation(); return; }
+    plusAt = now;
     e.preventDefault(); e.stopPropagation();
     let menu = win.querySelector(".nda-plus");
     if (menu) { menu.remove(); return; }
     menu = document.createElement("div");
     menu.className = "nda-plus";
-    const plugins = await loadPlugins(token);
-    menu.innerHTML = '<input type="search" placeholder="Търси плъгини...">' +
-      '<button type="button" class="on" data-tool="files"><span>Качи снимки и файлове<small>Снимка, PDF, аудио</small></span><kbd>Ctrl+U</kbd></button>' +
-      '<button type="button" data-tool="image"><span>Създай изображение<small>Картина по описание</small></span></button>' +
-      '<button type="button" data-tool="web"><span>Търсене в интернет<small>Публични страници</small></span></button>' +
-      '<button type="button" data-tool="computer"><span>Облачен компютър<small>Браузър на Onyx</small></span></button>' +
-      '<button type="button" data-tool="card"><span>Интерактивна план-карта<small>Етапи и прогрес</small></span></button>' +
-      '<button type="button" data-tool="research"><span>Дълбоко проучване<small>Повече проверка</small></span></button>' +
-      '<div class="nda-kicker">Плъгини</div>' +
-      plugins.map((p) => '<button type="button" data-plug="' + p.id + '"><span>' + escapeHtml(p.name) + "<small>" + escapeHtml(p.connected ? "Свързан · " + (p.saved_username_masked || "") : p.subtitle) + "</small></span></button>").join("");
     const c = foot.querySelector(".nda-c");
     (c || foot).appendChild(menu);
+    menu.innerHTML = '<input type="search" placeholder="Търси плъгини..." aria-label="Търси плъгини">';
+    const plugins = await loadPlugins(token);
+    menu.innerHTML = '<input type="search" placeholder="Търси плъгини...">' +
+      '<button type="button" class="on" data-tool="files"><span>📎 Качи снимки и файлове<small>Снимка, PDF, аудио</small></span><kbd>Ctrl+U</kbd></button>' +
+      '<button type="button" data-tool="image"><span>🖼️ Създай изображение<small>Картина по описание</small></span></button>' +
+      '<button type="button" data-tool="web"><span>🔎 Търсене в интернет<small>Публични страници</small></span></button>' +
+      '<button type="button" data-tool="computer"><span>🖥️ Облачен компютър<small>Браузър на Onyx</small></span></button>' +
+      '<button type="button" data-tool="card"><span>📊 Интерактивна план-карта<small>Етапи и прогрес</small></span></button>' +
+      '<button type="button" data-tool="research"><span>🧠 Дълбоко проучване<small>Повече проверка</small></span></button>' +
+      '<div class="nda-kicker">🔌 Плъгини</div>' +
+      plugins.map((p) => '<button type="button" data-plug="' + p.id + '"><span>🔌 ' + escapeHtml(p.name) + "<small>" + escapeHtml(p.connected ? "Свързан · " + (p.saved_username_masked || "") : p.subtitle) + "</small></span></button>").join("");
     menu.onclick = (ev) => {
       const tool = ev.target.closest("[data-tool]"), plug = ev.target.closest("[data-plug]");
       if (tool) {
@@ -418,15 +617,28 @@ export function attachPlusMenu(win, token, pickChat) {
         if (p) openConnectModal(win, p, token);
       }
     };
+  };
+  let attPress = false;
+  foot.addEventListener("pointerdown", (e) => {
+    attPress = !!(e.target.closest && e.target.closest(".att"));
+  }, true);
+  foot.addEventListener("pointerup", (e) => {
+    if (!attPress) return;
+    attPress = false;
+    const fake = { target: foot.querySelector(".att") || e.target, preventDefault() { e.preventDefault(); }, stopPropagation() { e.stopPropagation(); } };
+    openPlus(fake);
+  }, true);
+  foot.addEventListener("click", (e) => {
+    if (e.target.closest && e.target.closest(".att")) openPlus(e);
   }, true);
 }
 
 const FALLBACK_AGENTS = [
-  { id: "dot", name: "Dot", description: "Личният агент на екипа", last_message: "Готов съм да поема задача.", avatar_color: "yellow", avatar_shape: "star", updated_at: Date.now() - 60000, hidden: false, notifications: true, linked_ids: ["ted", "onyx"] },
-  { id: "ted", name: "Тед", description: "CRM асистент на Имоти Надежда", last_message: "Мога да търся клиенти, имоти и огледи.", avatar_color: "orange", avatar_shape: "cloud", updated_at: Date.now() - 180000, hidden: false, notifications: true, linked_ids: ["dot", "onyx"] },
-  { id: "onyx", name: "Onyx 7.3", description: "Нашият модел на нашия сървър", last_message: "Basic · Pro · Ultra · UltraCode", avatar_color: "purple", avatar_shape: "drop", updated_at: Date.now() - 420000, hidden: false, notifications: true, linked_ids: ["dot", "ted"] },
-  { id: "n8n-groq", name: "n8n Groq", description: "Агент в n8n", last_message: "Чакам задача от друг агент.", avatar_color: "green", avatar_shape: "gem", updated_at: Date.now() - 86400000, hidden: true, notifications: false, linked_ids: ["ted"] },
-  { id: "n8n-claude", name: "n8n Claude", description: "Агент в n8n", last_message: "Скрит чат.", avatar_color: "pink", avatar_shape: "pill", updated_at: Date.now() - 172800000, hidden: true, notifications: false, linked_ids: ["dot"] }
+  { id: "onyx-7-3", name: "Onyx 7.3", description: "Нашият модел на нашия сървър", last_message: "На линия", avatar_color: "#8b5cf6", avatar_icon: "dot-03-panther.webp", updated_at: Date.now() - 60000, hidden: false, notifications: true, linked_ids: ["imoti-nadezhda", "code-sites"] },
+  { id: "imoti-nadezhda", name: "Имоти Надежда", description: "CRM асистент на Имоти Надежда", last_message: "CRM е готов.", avatar_color: "#f97316", avatar_icon: "dot-10-lion.webp", updated_at: Date.now() - 180000, hidden: false, notifications: true, linked_ids: ["onyx-7-3", "legal-auto"] },
+  { id: "legal-auto", name: "Правен и Авто Експерт", description: "Правни въпроси и автомобили", last_message: "Правни въпроси.", avatar_color: "#10b981", avatar_icon: "dot-02-owl.webp", updated_at: Date.now() - 240000, hidden: false, notifications: true, linked_ids: ["imoti-nadezhda"] },
+  { id: "translator", name: "Преводач", description: "Превод на документи", last_message: "Превод на документи.", avatar_color: "#ec4899", avatar_icon: "dot-08-chameleon.webp", updated_at: Date.now() - 420000, hidden: false, notifications: true, linked_ids: ["onyx-7-3"] },
+  { id: "code-sites", name: "Код и Сайтове", description: "Сайтове и код", last_message: "Сайтове и код.", avatar_color: "#3b82f6", avatar_icon: "dot-04-wolf.webp", updated_at: Date.now() - 540000, hidden: false, notifications: true, linked_ids: ["onyx-7-3"] }
 ];
 const SEED_AGENTS = FALLBACK_AGENTS;
 const BLOB_COLORS = { yellow: "#FACC15", orange: "#F97316", pink: "#EC4899", purple: "#8B5CF6", green: "#10B981", blue: "#3B82F6", magenta: "#F43F5E" };
@@ -501,17 +713,39 @@ function mascotFile(agent) {
   for (let i = 0; i < id.length; i++) n = (n + id.charCodeAt(i) * (i + 1)) % MASCOT_CYCLE.length;
   return MASCOT_CYCLE[n] || MASCOTS[0];
 }
-function mascotHtml(agent, size) {
+function mascotHtml(agent, size, index) {
   const file = mascotFile(agent);
-  const s = size || 44;
+  const s = size || 60;
+  const i = Number(index) || 0;
   const alt = (agent && agent.name) || "Dot";
-  return '<span class="nda-mascot-frame" style="width:' + s + "px;height:" + s + 'px"><img class="nda-mascot" src="/mobile/avatars/dot/' + file + '" alt="' + escapeHtml(alt) + '" width="' + s + '" height="' + s + '"></span>';
+  return '<span class="nda-mascot-wrap" style="--nda-i:' + i + ";width:" + s + "px;height:" + s + 'px"><span class="nda-mascot-frame"><img class="nda-mascot" src="/mobile/avatars/dot/' + file + '" alt="' + escapeHtml(alt) + '" width="' + s + '" height="' + s + '"></span></span>';
 }
 function mascotPicker(selected) {
   const cur = mascotFile({ avatar_icon: selected });
   return '<input type="hidden" name="avatar_icon" value="' + escapeHtml(cur) + '"><div class="nda-mascot-grid" role="listbox" aria-label="Избери аватар">' +
-    MASCOTS.map((file) => '<button type="button" class="nda-mascot-pick' + (file === cur ? " on" : "") + '" data-mascot="' + file + '" aria-label="' + file + '"><img class="nda-mascot" src="/mobile/avatars/dot/' + file + '" alt=""></button>').join("") +
+    MASCOTS.map((file, i) => '<button type="button" class="nda-mascot-pick nda-mascot-wrap' + (file === cur ? " on" : "") + '" data-mascot="' + file + '" aria-label="' + file + '" style="--nda-i:' + i + '"><span class="nda-mascot-frame"><img class="nda-mascot" src="/mobile/avatars/dot/' + file + '" alt=""></span></button>').join("") +
     "</div>";
+}
+function bindMascotTilt(root) {
+  if (!root) return;
+  const reduce = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+  root.querySelectorAll(".nda-mascot-wrap").forEach((wrap) => {
+    if (wrap._tilt) return;
+    wrap._tilt = true;
+    if (reduce) return;
+    wrap.addEventListener("mousemove", (e) => {
+      const r = wrap.getBoundingClientRect();
+      if (!r.width || !r.height) return;
+      const x = (e.clientX - r.left) / r.width - 0.5;
+      const y = (e.clientY - r.top) / r.height - 0.5;
+      wrap.style.setProperty("--ry", (x * 18).toFixed(2) + "deg");
+      wrap.style.setProperty("--rx", (-y * 14).toFixed(2) + "deg");
+    });
+    wrap.addEventListener("mouseleave", () => {
+      wrap.style.setProperty("--ry", "0deg");
+      wrap.style.setProperty("--rx", "0deg");
+    });
+  });
 }
 function bindMascotPicker(form) {
   const hidden = form.querySelector("[name=avatar_icon]");
@@ -521,6 +755,7 @@ function bindMascotPicker(form) {
       form.querySelectorAll("[data-mascot]").forEach((x) => x.classList.toggle("on", x === b));
     };
   });
+  bindMascotTilt(form);
 }
 
 function stamp(at) {
@@ -573,7 +808,7 @@ function pageRoot(win) {
 
 function showDotHub(win, token, ctx) {
   const page = pageRoot(win);
-  page.innerHTML = '<div class="nda-dot-hub"><header class="nda-dot-top"><span class="nda-dot-me">MK</span><h1>Dot Агенти</h1><button type="button" class="nda-dot-plus" data-new aria-label="Създай нов агент">+</button></header>' +
+  page.innerHTML = '<div class="nda-dot-hub"><header class="nda-dot-top"><span class="nda-dot-me">MK</span><h1 class="nda-glass-text">Dot Агенти</h1><button type="button" class="nda-dot-plus" data-new aria-label="Създай нов агент">+</button></header>' +
     '<div class="nda-dot-list" data-list></div>' +
     '<button type="button" class="nda-dot-hidden" data-hidden>Скрити чатове &gt; <b>0</b></button>' +
     '<div class="nda-dot-hidden-list" data-hidden-list hidden></div>' +
@@ -585,13 +820,14 @@ function showDotHub(win, token, ctx) {
     const vis = agents.filter((a) => !a.hidden && (!term || (a.name + " " + a.last_message).toLowerCase().includes(term)));
     const hid = agents.filter((a) => a.hidden && (!term || (a.name + " " + a.last_message).toLowerCase().includes(term)));
     hiddenBtn.querySelector("b").textContent = String(hid.length);
-    const row = (a) => '<button type="button" class="nda-dot-row" data-id="' + escapeHtml(a.id) + '">' + mascotHtml(a, 48) +
+    const row = (a, i) => '<button type="button" class="nda-dot-row" data-id="' + escapeHtml(a.id) + '">' + mascotHtml(a, 60, i) +
       '<span class="nda-dot-meta"><b>' + escapeHtml(a.name) + "</b><small>" + escapeHtml(a.last_message || a.description || "") + "</small></span>" +
       '<time>' + escapeHtml(stamp(a.updated_at)) + "</time>" +
       '<span class="nda-dot-info" data-info="' + escapeHtml(a.id) + '" title="Профил">i</span></button>';
     list.innerHTML = vis.map(row).join("") || "<p class=\"nda-dot-empty\">Няма агенти.</p>";
     hiddenList.innerHTML = hid.map(row).join("");
     hiddenList.hidden = !showHidden;
+    bindMascotTilt(page);
   }
   q.oninput = paint;
   hiddenBtn.onclick = () => { showHidden = !showHidden; hiddenBtn.classList.toggle("on", showHidden); paint(); };
@@ -640,10 +876,10 @@ function showAgentProfile(win, token, agent, agents, ctx) {
   const page = pageRoot(win);
   const others = (agents || []).filter((a) => a.id !== agent.id);
   page.innerHTML = '<div class="nda-bot"><header class="nda-bot-top"><button type="button" class="nda-ico" data-back aria-label="Назад">‹</button><button type="button" class="nda-ico" data-share aria-label="Сподели">↗</button><button type="button" class="nda-ico" data-more aria-label="Още">…</button></header>' +
-    '<div class="nda-bot-hero">' + mascotHtml(agent, 88) + "<h2>" + escapeHtml(agent.name) + '</h2><button type="button" class="nda-editpill" data-edit>Редактирай</button></div>' +
+    '<div class="nda-bot-hero">' + mascotHtml(agent, 108, 0) + '<h2 class="nda-glass-text">' + escapeHtml(agent.name) + '</h2><button type="button" class="nda-editpill" data-edit>Редактирай</button></div>' +
     '<section class="nda-bot-card"><button type="button" data-row="coding"><span>Coding</span><small>0 working &gt;</small></button><button type="button" data-row="library"><span>Library</span><small>&gt;</small></button><button type="button" data-row="computer"><span>Computer</span><small>Active &gt;</small></button></section>' +
     '<section class="nda-bot-card"><h3>Свързани агенти</h3><label class="nda-bot-toggle"><span>Всички агенти са свързани</span><input type="checkbox" data-linkall ' + (agent.link_all ? "checked" : "") + "></label>" +
-    '<div class="nda-bot-chips">' + others.map((a) => '<button type="button" class="nda-chip" data-peer="' + escapeHtml(a.id) + '">' + mascotHtml(a, 22) + escapeHtml(a.name) + "</button>").join("") + "</div>" +
+    '<div class="nda-bot-chips">' + others.map((a, i) => '<button type="button" class="nda-chip" data-peer="' + escapeHtml(a.id) + '">' + mascotHtml(a, 28, i) + escapeHtml(a.name) + "</button>").join("") + "</div>" +
     '<button type="button" class="nda-sendpeer" data-sendpeer>Изпрати задача към друг агент</button></section>' +
     '<section class="nda-bot-card"><h3>Настройки на бота</h3><button type="button" data-row="channels"><span>Канали / Slack</span><small>&gt;</small></button><button type="button" data-row="routines"><span>Рутини</span><small>0 on &gt;</small></button><button type="button" data-row="skills"><span>Умения (Skills)</span><small>&gt;</small></button>' +
     '<label class="nda-bot-toggle"><span>Известия</span><input type="checkbox" data-notify ' + (agent.notifications ? "checked" : "") + "></label></section></div>";
@@ -662,6 +898,7 @@ function showAgentProfile(win, token, agent, agents, ctx) {
   };
   page.querySelector("[data-sendpeer]").onclick = () => openAgentMessage(win, token, agent, others);
   page.querySelectorAll("[data-peer]").forEach((b) => { b.onclick = () => openAgentMessage(win, token, agent, others, b.getAttribute("data-peer")); });
+  bindMascotTilt(page);
 }
 
 function openEditAgent(win, token, agent, onDone) {
@@ -734,7 +971,8 @@ function wireMentions(win, token) {
     const hits = agents.filter((a) => !term || a.name.toLowerCase().includes(term) || a.id.toLowerCase().includes(term)).slice(0, 6);
     if (!hits.length) { close(); return; }
     if (!pop) { pop = document.createElement("div"); pop.className = "nda-mention"; (ta.closest(".nda-c") || foot).appendChild(pop); }
-    pop.innerHTML = hits.map((a) => '<button type="button" data-id="' + escapeHtml(a.id) + '">' + mascotHtml(a, 22) + escapeHtml(a.name) + "</button>").join("");
+    pop.innerHTML = hits.map((a, i) => '<button type="button" data-id="' + escapeHtml(a.id) + '">' + mascotHtml(a, 28, i) + escapeHtml(a.name) + "</button>").join("");
+    bindMascotTilt(pop);
     pop.onclick = (ev) => {
       const b = ev.target.closest("[data-id]"); if (!b) return;
       const agent = agents.find((x) => x.id === b.getAttribute("data-id"));
@@ -750,7 +988,7 @@ function wireMentions(win, token) {
     const to = agents.find((a) => a.name.toLowerCase() === m[1].toLowerCase() || a.id.toLowerCase() === m[1].toLowerCase());
     if (!to) return;
     e.preventDefault(); e.stopPropagation();
-    const from = win._activeAgent || agents.find((a) => a.id === "ted") || { id: "ted", name: "Тед" };
+    const from = win._activeAgent || agents.find((a) => a.id === "ted") || { id: "ted", name: "DeepShark" };
     const j = await api(token, { action: "agents_message", from_id: from.id, to_id: to.id, text: m[2], from_agent_id: from.id, to_agent_id: to.id, message: m[2] });
     const reply = (j && (j.reply || j.text)) || (j && j.fallback ? to.name + " получи задачата локално (Onyx офлайн)." : ((j && j.error) || "Няма отговор."));
     paintAgentExchange(win, from, to, m[2], reply);
@@ -768,6 +1006,12 @@ function wireMessageChrome(win) {
   const paint = () => {
     list.querySelectorAll(".nda-m").forEach((msg) => {
       if (msg.querySelector(".nda-reacts")) return;
+      if (msg.classList.contains("u") && !msg.querySelector(".nda-stamp")) {
+        const stampEl = document.createElement("div");
+        stampEl.className = "nda-stamp";
+        stampEl.innerHTML = "<time>" + new Date().toLocaleTimeString("bg-BG", { hour: "2-digit", minute: "2-digit" }) + "</time><span aria-label=\"Доставено\">✓✓</span>";
+        msg.appendChild(stampEl);
+      }
       const bar = document.createElement("div");
       bar.className = "nda-reacts";
       bar.innerHTML = '<button type="button" data-react="copy" aria-label="Копирай">Копирай</button><button type="button" data-react="up" aria-label="Харесва ми">👍</button><button type="button" data-react="down" aria-label="Не ми харесва">👎</button>';

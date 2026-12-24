@@ -575,7 +575,11 @@ test("graphic_card themes sanitize hex colors, apply scoped CSS vars, and keep i
   assert.match(injected, /--gc-accent:#06b6d4/); assert.doesNotMatch(injected, /javascript:|url\(|#11223344|#abcd/);
   assert.match(injected, /--gc-bg:#071018/); assert.match(injected, /--gc-text:#e0f2fe/);
   const light = render([{ type: "graphic_card", id: "lite", colors: { mode: "light", accent: "#2563eb" }, sections: [{ type: "header", title: "Светла" }, { type: "stages", stages: [{ id: "s1", title: "Етап", subtasks: [{ id: "t1", title: "A", done: true }] }] }] }]);
-  assert.match(light, /data-gc-mode="light"/); assert.match(light, /--gc-bg:#f8fafc/); assert.match(light, /--gc-accent:#2563eb/);
+  assert.match(light, /data-gc-mode="light"/); assert.match(light, /--gc-bg:#ffffff/); assert.match(light, /--gc-accent:#2563eb/);
+  const plain = render([{ type: "graphic_card", id: "plain-default", variant: "kpi", label: "Доходност", value: "12%" }]);
+  assert.match(plain, /data-gc-mode="light"/); assert.match(plain, /--gc-bg:#ffffff/); assert.match(plain, /--gc-text:#0f172a/); assert.match(plain, /--gc-border:#e2e8f0/); assert.match(plain, /--gc-muted:#475569/);
+  const darkCream = render([{ type: "graphic_card", id: "dark-cream", variant: "kpi", value: "1", theme: { preset: "burgundy-gold" } }]);
+  assert.match(darkCream, /data-gc-mode="dark"/); assert.match(darkCream, /--gc-muted:#f5e2b0/); assert.match(darkCream, /--gc-bg-text:#fdf6e7/);
   assert.match(light, /Добави етап/); assert.match(light, /data-gc-check/);
   const pair = render([
     { type: "graphic_card", id: "a", variant: "kpi", value: "1", theme: "crimson" },
@@ -586,7 +590,7 @@ test("graphic_card themes sanitize hex colors, apply scoped CSS vars, and keep i
   assert.match(src, /--gc-bg/); assert.match(src, /--gc-surface/); assert.match(src, /--gc-accent-2/);
   assert.match(src, /state\.theme/); assert.match(src, /gcPersistTheme/);
   const htmls = ["mobile/ilj.html", "mobile/crm/crm-chat.html", "mobile/crm/crm-nachalo.html"].map((f) => fs.readFileSync(path.join(__dirname, "..", f), "utf8"));
-  htmls.forEach((h) => { assert.match(h, /ash\.js\?v=27chatgpt3/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt2/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt1/); assert.doesNotMatch(h, /ash\.js\?v=26gc5/); });
+  htmls.forEach((h) => { assert.match(h, /ash\.js\?v=27chatgpt4/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt3/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt2/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt1/); assert.doesNotMatch(h, /ash\.js\?v=26gc5/); });
   const two = render([{ type: "graphic_card", id: "two-tone", theme: { bg: "#5c1022", surface: "#ffffff", text: "#ffffff" }, sections: [{ type: "header", title: "План", subtitle: "Етапи" }, { type: "stages", stages: [{ id: "s1", title: "Етап", subtasks: [{ id: "t1", title: "A", done: true }] }] }] }]);
   assert.match(two, /--gc-bg-text:#ffffff/); assert.match(two, /--gc-surface-text:#111827/);
 });

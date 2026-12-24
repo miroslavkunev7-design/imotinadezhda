@@ -432,8 +432,8 @@ html body .nda-win.tg-app .nda-c textarea {
   border-radius: 0 !important;
 }
 html body .nda-win.nda-gpt .nda-c textarea::placeholder { color: var(--gpt-muted-2); }
-html body .nda-win.nda-gpt .nda-c button,
-html body .nda-win.tg-app .nda-c button {
+html body .nda-win.nda-gpt .nda-c > button,
+html body .nda-win.tg-app .nda-c > button {
   width: 36px !important;
   height: 36px !important;
   border: 0 !important;
@@ -537,7 +537,7 @@ html body .nda-win .nda-page {
   overflow: hidden;
 }
 html body .nda-win.nda-gpt .nda-page {
-  top: 52px;
+  top: 56px;
 }
 html body .nda-win .nda-page[hidden] { display: none !important; }
 html body .nda-win .nda-setnav {
@@ -851,10 +851,10 @@ html body .nda-win.tg-app .nda-c textarea {
   color: #241118 !important;
 }
 html body .nda-win.nda-gpt .nda-c textarea::placeholder { color: #7A5A48; }
-html body .nda-win.nda-gpt .nda-c button,
-html body .nda-win.tg-app .nda-c button { color: #241118 !important; }
-html body .nda-win.nda-gpt .nda-c button[hidden],
-html body .nda-win.tg-app .nda-c button[hidden] { display: none !important; }
+html body .nda-win.nda-gpt .nda-c > button,
+html body .nda-win.tg-app .nda-c > button { color: #FBF5E6 !important; }
+html body .nda-win.nda-gpt .nda-c > button[hidden],
+html body .nda-win.tg-app .nda-c > button[hidden] { display: none !important; }
 html body .nda-win.nda-gpt .nda-c .att { background: #F3E6C8 !important; }
 html body .nda-win.nda-gpt .nda-c .snd,
 html body .nda-win.nda-gpt .nda-c .dotcall,
@@ -1002,3 +1002,555 @@ html body .nda-win .nda-mascot-pick:hover img {
   transform: scale(1.04);
 }
 html body .nda-win .nda-card { max-height: min(86vh, 720px); overflow: auto; }
+
+/* v=27chatgpt4 — large type, emoji nav, diagonal glass-mirror headings, 3D Dot avatars */
+html body .nda-win .nda-glass-text {
+  background-image: linear-gradient(125deg, #F5E2B0 0%, #FFFFFF 22%, rgba(255, 255, 255, 0.98) 38%, #E8C988 64%, #F5E2B0 100%);
+  background-size: 260% 260%;
+  background-position: 0% 0%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent !important;
+  -webkit-text-fill-color: transparent !important;
+  filter: drop-shadow(0 2px 10px rgba(0, 0, 0, 0.45)) drop-shadow(0 0 18px rgba(245, 226, 176, 0.22));
+  animation: ndaGlassSweep 4.2s linear infinite;
+}
+@keyframes ndaGlassSweep {
+  0% { background-position: 0% 0%; }
+  100% { background-position: 100% 100%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html body .nda-win .nda-glass-text {
+    animation: none !important;
+    background-position: 42% 38%;
+  }
+}
+
+html body .nda-win.nda-gpt .nda-side,
+html body .nda-win.tg-app .nda-side {
+  width: 280px;
+}
+html body .nda-win.nda-gpt .nda-side-h {
+  height: 58px;
+  padding: 0 12px;
+}
+html body .nda-win.nda-gpt .nda-word,
+html body .nda-win.tg-app .tg-brand span {
+  font: 800 20px/1.15 var(--gpt-font) !important;
+  letter-spacing: 0.02em;
+}
+html body .nda-win.nda-gpt .nda-nav,
+html body .nda-win.tg-app .tg-row {
+  height: auto !important;
+  min-height: 44px;
+  margin: 2px 8px;
+  padding: 10px 14px !important;
+  font: 700 16px/1.25 var(--gpt-font) !important;
+  letter-spacing: 0.01em;
+}
+html body .nda-win.nda-gpt .nda-kicker,
+html body .nda-win.tg-app .tg-kicker,
+html body .nda-win.tg-app .tg-group {
+  padding: 14px 16px 6px;
+  font: 700 13px/1.2 var(--gpt-font) !important;
+  color: rgba(245, 226, 176, 0.78) !important;
+  letter-spacing: 0.04em;
+}
+html body .nda-win.nda-gpt .nda-user {
+  font: 700 14px/1.25 var(--gpt-font) !important;
+}
+html body .nda-win.nda-gpt .nda-t b {
+  font: 800 18px/1.2 var(--gpt-font) !important;
+}
+html body .nda-win.nda-gpt .nda-h {
+  min-height: 56px;
+}
+html body .nda-win.nda-gpt .nda-greet,
+html body .nda-win.tg-app .tg-empty > b {
+  font-family: var(--gpt-font) !important;
+  font-size: clamp(36px, 5vw, 56px) !important;
+  font-weight: 800 !important;
+  line-height: 1.08 !important;
+  letter-spacing: -0.035em !important;
+}
+html body .nda-win.nda-gpt .nda-tips,
+html body .nda-win.tg-app .tg-tips {
+  flex-direction: row;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+}
+html body .nda-win.nda-gpt .nda-tip,
+html body .nda-win.tg-app .tg-tips .tg-row {
+  width: auto;
+  min-height: 44px;
+  padding: 10px 16px !important;
+  border: 1px solid rgba(245, 226, 176, 0.28) !important;
+  border-radius: 9999px !important;
+  background: rgba(38, 13, 23, 0.68) !important;
+  color: #FBF5E6 !important;
+  font: 700 15.5px/1.25 var(--gpt-font) !important;
+  box-shadow: 0 8px 18px rgba(12, 4, 8, 0.28) !important;
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  transition: transform 180ms var(--gpt-ease), box-shadow 180ms var(--gpt-ease), background 180ms var(--gpt-ease);
+}
+html body .nda-win.nda-gpt .nda-tip:hover,
+html body .nda-win.tg-app .tg-tips .tg-row:hover {
+  background: rgba(58, 22, 34, 0.82) !important;
+  transform: translateY(-2px);
+  box-shadow: 0 12px 22px rgba(12, 4, 8, 0.38) !important;
+}
+html body .nda-win.nda-gpt .nda-c textarea,
+html body .nda-win.tg-app .nda-c textarea {
+  font: 600 17px/1.4 var(--gpt-font) !important;
+}
+html body .nda-win.nda-gpt .nda-c .nda-lv,
+html body .nda-win.tg-app .nda-c .nda-lv {
+  font: 700 14px/1 var(--gpt-font) !important;
+}
+html body .nda-win .nda-dot-top h1 {
+  font: 800 30px/1.15 var(--gpt-font) !important;
+}
+html body .nda-win .nda-dot-meta b {
+  font: 800 18px/1.2 var(--gpt-font) !important;
+}
+html body .nda-win .nda-dot-meta small {
+  font: 500 14.5px/1.35 var(--gpt-font) !important;
+}
+html body .nda-win .nda-bot-hero h2 {
+  font: 800 28px/1.15 var(--gpt-font) !important;
+}
+html body .nda-win .nda-code-page,
+html body .nda-win .nda-proj-page {
+  width: 100%;
+  height: 100%;
+  overflow: auto;
+  padding: 20px 18px 28px;
+  box-sizing: border-box;
+}
+html body .nda-win .nda-code-page h2,
+html body .nda-win .nda-proj-page h2 {
+  margin: 0 0 12px;
+  font: 800 28px/1.15 var(--gpt-font);
+}
+html body .nda-win .nda-code-grid,
+html body .nda-win .nda-proj-grid {
+  display: grid;
+  gap: 10px;
+}
+html body .nda-win .nda-code-grid button,
+html body .nda-win .nda-proj-grid button {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  width: 100%;
+  padding: 14px 16px;
+  border: 1px solid rgba(245, 226, 176, 0.28);
+  border-radius: 16px;
+  background: rgba(38, 13, 23, 0.68);
+  color: #FBF5E6;
+  font: 800 16px/1.25 var(--gpt-font);
+  text-align: left;
+  cursor: pointer;
+}
+html body .nda-win .nda-code-grid small,
+html body .nda-win .nda-proj-grid small {
+  font: 500 14px/1.35 var(--gpt-font);
+  color: #E8D7B0;
+}
+
+html body .nda-win .nda-mascot-wrap {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  position: relative;
+  perspective: 700px;
+  transform-style: preserve-3d;
+  --rx: 0deg;
+  --ry: 0deg;
+  --nda-i: 0;
+  animation: ndaAvatar3DFloat 4.6s ease-in-out infinite;
+  animation-delay: calc(var(--nda-i) * 0.28s);
+}
+html body .nda-win .nda-mascot-frame {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border-radius: 50%;
+  transform-style: preserve-3d;
+  transform: rotateX(var(--rx)) rotateY(var(--ry));
+  background:
+    radial-gradient(circle at 32% 24%, rgba(255, 255, 255, 0.28), transparent 42%),
+    #1E0B13;
+  box-shadow:
+    0 12px 18px rgba(8, 2, 6, 0.55),
+    0 0 0 3px #C9A45A,
+    0 0 0 5px rgba(245, 226, 176, 0.38),
+    inset 0 2px 8px rgba(255, 255, 255, 0.28);
+  transition: transform 180ms var(--gpt-ease), box-shadow 180ms var(--gpt-ease);
+}
+html body .nda-win .nda-mascot-frame::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 30% 24%, rgba(255, 255, 255, 0.62), transparent 38%),
+    linear-gradient(125deg, rgba(255, 255, 255, 0.34), transparent 46%, rgba(245, 226, 176, 0.2));
+  mix-blend-mode: screen;
+  transform: translateZ(12px);
+}
+html body .nda-win .nda-mascot-frame { position: relative; }
+@keyframes ndaAvatar3DFloat {
+  0%, 100% { transform: translateY(0) rotateY(-10deg) rotateX(5deg) scale(1); }
+  50% { transform: translateY(-7px) rotateY(10deg) rotateX(-4deg) scale(1.045); }
+}
+html body .nda-win .nda-mascot-wrap:hover,
+html body .nda-win .nda-mascot-wrap:active,
+html body .nda-win .nda-dot-row:hover .nda-mascot-wrap,
+html body .nda-win .nda-chip:hover .nda-mascot-wrap,
+html body .nda-win .nda-mascot-pick:hover {
+  animation-play-state: paused;
+  transform: scale(1.12) rotateY(14deg) rotateX(-6deg);
+}
+html body .nda-win .nda-mascot-wrap:hover .nda-mascot-frame::after,
+html body .nda-win .nda-dot-row:hover .nda-mascot-frame::after {
+  background:
+    radial-gradient(circle at 28% 20%, rgba(255, 255, 255, 0.82), transparent 40%),
+    linear-gradient(125deg, rgba(255, 255, 255, 0.48), transparent 42%, rgba(245, 226, 176, 0.28));
+}
+html body .nda-win .nda-dot-row .nda-mascot-wrap {
+  width: 60px !important;
+  height: 60px !important;
+}
+html body .nda-win .nda-bot-hero .nda-mascot-wrap {
+  width: 108px !important;
+  height: 108px !important;
+  margin: 0 auto;
+}
+html body .nda-win .nda-bot-hero .nda-mascot-frame {
+  width: 108px;
+  height: 108px;
+  animation: none;
+}
+html body .nda-win .nda-mascot-pick.nda-mascot-wrap,
+html body .nda-win .nda-mascot-pick {
+  width: 56px;
+  height: 56px;
+}
+html body .nda-win .nda-mascot-pick .nda-mascot-frame,
+html body .nda-win .nda-mascot-pick img {
+  width: 56px;
+  height: 56px;
+}
+html body .nda-win .nda-chip .nda-mascot-wrap {
+  width: 28px !important;
+  height: 28px !important;
+  animation-duration: 5.2s;
+}
+@media (max-width: 768px) {
+  html body .nda-win.nda-gpt .nda-side,
+  html body .nda-win.tg-app .tg-side {
+    width: 280px !important;
+  }
+  html body .nda-win.nda-gpt .nda-greet,
+  html body .nda-win.tg-app .tg-empty > b {
+    font-size: 36px !important;
+  }
+  html body .nda-win .nda-dot-top h1 { font-size: 28px !important; }
+  html body .nda-win .nda-dot-row .nda-mascot-wrap {
+    width: 56px !important;
+    height: 56px !important;
+  }
+  html body .nda-win .nda-tip { font-size: 15px !important; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html body .nda-win .nda-mascot-wrap,
+  html body .nda-win .nda-bot-hero .nda-mascot-frame,
+  html body .nda-win .nda-bot-hero .nda-blob {
+    animation: none !important;
+  }
+}
+
+/* v=27chatgpt4b — DeepShark brand, luxury glass bubbles/header/composer, fixed + menu, light plan-cards */
+html body .nda-win.nda-gpt .nda-h,
+html body .nda-win.tg-app .tg-header {
+  background: rgba(30, 11, 19, 0.72) !important;
+  backdrop-filter: blur(18px) saturate(140%);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+  border-bottom: 1px solid rgba(245, 226, 176, 0.28) !important;
+}
+html body .nda-win.nda-gpt .nda-t b.nda-glass-text,
+html body .nda-win.nda-gpt .nda-t b {
+  font: 800 18px/1.2 var(--gpt-font) !important;
+}
+html body .nda-win.nda-gpt .nda-t b.nda-glass-text {
+  background-image: linear-gradient(125deg, #F5E2B0 0%, #FFFFFF 22%, rgba(255, 255, 255, 0.98) 38%, #E8C988 64%, #F5E2B0 100%) !important;
+  background-size: 260% 260% !important;
+  -webkit-background-clip: text !important;
+  background-clip: text !important;
+  color: transparent !important;
+  -webkit-text-fill-color: transparent !important;
+  filter: drop-shadow(0 2px 10px rgba(0, 0, 0, 0.45)) drop-shadow(0 0 18px rgba(245, 226, 176, 0.22)) !important;
+  animation: ndaGlassSweep 4.2s linear infinite;
+}
+html body .nda-win.nda-gpt .nda-ico,
+html body .nda-win.nda-gpt .nda-x,
+html body .nda-win.nda-gpt [data-gpt-menu] {
+  border-radius: 50% !important;
+  background: rgba(42, 12, 24, 0.55) !important;
+  box-shadow: 0 0 0 1px rgba(245, 226, 176, 0.28), 0 0 14px rgba(245, 226, 176, 0.16) !important;
+}
+html body .nda-win.nda-gpt .nda-m.u,
+html body .nda-win.tg-app .nda-list .nda-m.u {
+  background: linear-gradient(135deg, rgba(24, 58, 128, 0.92), rgba(13, 33, 79, 0.94)) !important;
+  color: #FFFFFF !important;
+  border: 1.5px solid rgba(96, 165, 250, 0.78) !important;
+  box-shadow: 0 0 20px rgba(59, 130, 246, 0.32), inset 0 1px 0 rgba(191, 219, 254, 0.35) !important;
+  border-radius: 20px !important;
+  padding: 10px 16px 8px !important;
+}
+html body .nda-win.nda-gpt .nda-m.a,
+html body .nda-win.tg-app .nda-list .nda-m.a {
+  align-self: stretch;
+  max-width: min(92%, 720px) !important;
+  background: linear-gradient(180deg, rgba(255, 253, 247, 0.97), rgba(247, 237, 218, 0.95)) !important;
+  color: #1A1216 !important;
+  border: 1.5px solid rgba(218, 178, 102, 0.72) !important;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.35), 0 0 18px rgba(235, 198, 125, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.9) !important;
+  border-radius: 20px !important;
+  padding: 12px 16px !important;
+}
+html body .nda-win .nda-stamp {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+  margin-top: 6px;
+  color: rgba(255, 255, 255, 0.82);
+  font: 600 11px/1 var(--gpt-font);
+}
+html body .nda-win .nda-m.u .nda-reacts button {
+  background: rgba(13, 33, 79, 0.72);
+  color: #FFFFFF;
+  border-color: rgba(96, 165, 250, 0.55);
+}
+html body .nda-win .nda-m.a .nda-reacts button {
+  background: rgba(255, 253, 247, 0.92);
+  color: #1A1216;
+  border-color: rgba(218, 178, 102, 0.55);
+}
+html body .nda-win.nda-gpt .nda-c,
+html body .nda-win.tg-app .nda-c {
+  background: rgba(42, 12, 24, 0.86) !important;
+  border: 1.5px solid rgba(235, 198, 125, 0.65) !important;
+  color: #FBF5E6 !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 10px 28px rgba(12, 4, 8, 0.38) !important;
+  position: relative;
+}
+html body .nda-win.nda-gpt .nda-c textarea,
+html body .nda-win.tg-app .nda-c textarea {
+  color: #FBF5E6 !important;
+}
+html body .nda-win.nda-gpt .nda-c textarea::placeholder { color: rgba(245, 226, 176, 0.72) !important; }
+html body .nda-win.nda-gpt .nda-c > button,
+html body .nda-win.tg-app .nda-c > button { color: #FBF5E6 !important; }
+html body .nda-win.nda-gpt .nda-c .att {
+  background: radial-gradient(circle at 35% 28%, #F5E2B0, #C9A45A 62%, #7A1228) !important;
+  color: #1A1216 !important;
+  box-shadow: 0 0 16px rgba(245, 226, 176, 0.45) !important;
+}
+html body .nda-win.nda-gpt .nda-c .mic {
+  background: rgba(245, 226, 176, 0.12) !important;
+  color: #F5E2B0 !important;
+}
+html body .nda-win.nda-gpt .nda-c .snd,
+html body .nda-win.nda-gpt .nda-c .dotcall,
+html body .nda-win.tg-app .nda-c .snd,
+html body .nda-win.tg-app .nda-c .dotcall {
+  background: radial-gradient(circle at 35% 28%, #A31B38, #7A1228 58%, #4A0E1B) !important;
+  color: #F5E2B0 !important;
+  box-shadow: 0 0 0 1.5px rgba(235, 198, 125, 0.7), 0 0 18px rgba(122, 18, 40, 0.55) !important;
+}
+html body .nda-win.nda-gpt .nda-c .nda-lv,
+html body .nda-win.tg-app .nda-c .nda-lv {
+  background: rgba(245, 226, 176, 0.14) !important;
+  color: #F5E2B0 !important;
+}
+html body .nda-win .nda-disclaimer {
+  margin: 8px auto 0;
+  width: min(768px, 100%);
+  text-align: center;
+  color: rgba(245, 226, 176, 0.78);
+  font: 600 12.5px/1.3 var(--gpt-font);
+}
+html body .nda-win .nda-plus {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 6px !important;
+  position: absolute !important;
+  z-index: 60 !important;
+  left: 8px !important;
+  right: auto !important;
+  bottom: calc(100% + 10px) !important;
+  width: min(360px, calc(100vw - 24px)) !important;
+  max-width: calc(100vw - 24px) !important;
+  max-height: min(65vh, 420px) !important;
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
+  padding: 10px !important;
+  border-radius: 18px !important;
+  background: #240A14 !important;
+  color: #FBF5E6 !important;
+  border: 1.5px solid rgba(235, 198, 125, 0.65) !important;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.42), 0 0 18px rgba(235, 198, 125, 0.18) !important;
+  backdrop-filter: blur(18px) saturate(140%);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+}
+html body .nda-win .nda-plus input,
+html body .nda-win .nda-plus button,
+html body .nda-win .nda-plus .nda-kicker,
+html body .nda-win .nda-plus span,
+html body .nda-win .nda-plus small,
+html body .nda-win .nda-plus kbd {
+  position: static !important;
+  float: none !important;
+  inset: auto !important;
+}
+html body .nda-win .nda-plus input {
+  flex: none;
+  height: 44px !important;
+  min-height: 44px !important;
+  color: #FBF5E6 !important;
+  background: rgba(245, 226, 176, 0.12) !important;
+}
+html body .nda-win.nda-gpt .nda-c .nda-plus button,
+html body .nda-win .nda-plus button {
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  gap: 10px !important;
+  position: static !important;
+  width: 100% !important;
+  height: auto !important;
+  min-width: 0 !important;
+  min-height: 48px !important;
+  max-width: none !important;
+  padding: 10px 12px !important;
+  border: 0 !important;
+  border-radius: 12px !important;
+  background: transparent !important;
+  color: #FBF5E6 !important;
+  -webkit-text-fill-color: #FBF5E6 !important;
+  white-space: normal !important;
+  overflow: hidden !important;
+  font: 700 15px/1.25 var(--gpt-font) !important;
+  box-shadow: none !important;
+}
+html body .nda-win .nda-plus button span {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  flex: 1;
+  min-width: 0;
+  white-space: normal;
+  overflow: hidden;
+}
+html body .nda-win .nda-plus button small {
+  display: block;
+  margin-top: 2px;
+  color: rgba(245, 226, 176, 0.88) !important;
+  -webkit-text-fill-color: rgba(245, 226, 176, 0.88) !important;
+  font-weight: 500 !important;
+  white-space: normal;
+}
+html body .nda-win .nda-plus button:hover,
+html body .nda-win .nda-plus button.on { background: rgba(245, 226, 176, 0.12) !important; }
+html body .nda-win .ted-gc[data-gc-mode="light"] {
+  background: #FFFFFF !important;
+  color: #0F172A !important;
+  border-color: #E2E8F0 !important;
+}
+html body .nda-win .ted-gc[data-gc-mode="light"] .eye,
+html body .nda-win .ted-gc[data-gc-mode="light"] .muted,
+html body .nda-win .ted-gc[data-gc-mode="light"] .ted-gc-prog span {
+  color: #475569 !important;
+}
+html body .nda-win .ted-gc[data-gc-mode="light"] .ted-gc-stage {
+  background: #FFFFFF !important;
+}
+html body .nda-win .ted-gc[data-gc-mode="dark"] .eye,
+html body .nda-win .ted-gc[data-gc-mode="dark"] .muted,
+html body .nda-win .ted-gc[data-gc-mode="dark"] .sub,
+html body .nda-win .ted-gc[data-gc-mode="dark"] .ted-gc-prog,
+html body .nda-win .ted-gc[data-gc-mode="dark"] .ted-gc-prog span,
+html body .nda-win .ted-gc[data-gc-mode="dark"] .ted-gc-add,
+html body .nda-win .ted-gc[data-gc-mode="dark"] [data-gc-overall-label] {
+  color: #FDF6E7 !important;
+}
+html body .nda-win .ted-gc input[type=checkbox]:checked {
+  background-color: #16A34A !important;
+  border-color: #16A34A !important;
+}
+html body .nda-win.nda-gpt .nda-h { position: relative; }
+html body .nda-win [data-gpt-more-btn] {
+  width: 40px !important;
+  height: 40px !important;
+  border-radius: 50% !important;
+  font: 800 22px/1 var(--gpt-font) !important;
+}
+html body .nda-win .nda-more {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 8px;
+  z-index: 70;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: min(320px, calc(100vw - 24px));
+  max-width: calc(100vw - 24px);
+  padding: 10px;
+  border-radius: 18px;
+  background: rgba(42, 12, 24, 0.96);
+  color: #FBF5E6;
+  border: 1.5px solid rgba(235, 198, 125, 0.65);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.42), 0 0 18px rgba(235, 198, 125, 0.18);
+}
+html body .nda-win .nda-more button {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  position: static;
+  width: 100%;
+  min-height: 48px;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: #FBF5E6;
+  text-align: left;
+  cursor: pointer;
+  font: 700 15px/1.25 var(--gpt-font);
+}
+html body .nda-win .nda-more button small {
+  color: rgba(245, 226, 176, 0.82);
+  font: 600 12.5px/1.3 var(--gpt-font);
+}
+html body .nda-win .nda-more button:hover { background: rgba(245, 226, 176, 0.12); }
+html body .nda-win.nda-gpt.nda-gpt-compact {
+  inset: auto !important;
+  top: auto !important;
+  left: auto !important;
+  right: 12px !important;
+  bottom: 12px !important;
+  width: min(420px, calc(100vw - 24px)) !important;
+  height: min(680px, calc(100dvh - 24px)) !important;
+  max-width: calc(100vw - 24px) !important;
+  max-height: calc(100dvh - 24px) !important;
+  border-radius: 22px !important;
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.45) !important;
+}
