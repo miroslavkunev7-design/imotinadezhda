@@ -95,7 +95,7 @@
     ".nda-c{display:flex;align-items:flex-end;gap:8px;padding:8px 12px 12px}" +
     ".nda-c textarea{flex:1;min-height:44px;max-height:120px;resize:none;border-radius:22px;border:1.5px solid transparent;background:linear-gradient(180deg,#fffefb,#fff8ef) padding-box,linear-gradient(135deg,#f3cf86,#e3b25e 45%,#d9a24a) border-box;padding:11px 16px;font:16px/1.3 'Roboto Condensed','Roboto Condensed Local',Arial,sans-serif;color:#3a0c12;outline:none;box-shadow:inset 0 2px 4px rgba(94,10,26,.07),0 0 10px rgba(255,214,150,.35);transition:box-shadow .2s}" +
     ".nda-c textarea:focus{box-shadow:inset 0 2px 4px rgba(94,10,26,.07),0 0 0 3px rgba(243,207,134,.38),0 0 18px rgba(255,214,150,.7)}.nda-c textarea::placeholder{color:#a08070}" +
-    ".nda-c button{flex:none;width:44px;height:44px;border-radius:50%;border:1.5px solid #e3b25e;display:grid;place-items:center;cursor:pointer;padding:0;transition:transform .2s,box-shadow .2s}.nda-c button svg{width:20px;height:20px}.nda-c button:active{transform:scale(.93)}" +
+    ".nda-c>button{flex:none;width:44px;height:44px;border-radius:50%;border:1.5px solid #e3b25e;display:grid;place-items:center;cursor:pointer;padding:0;transition:transform .2s,box-shadow .2s}.nda-c>button svg{width:20px;height:20px}.nda-c>button:active{transform:scale(.93)}" +
     ".nda-c .att,.nda-c .mic,.nda-c .dotcall{background:linear-gradient(180deg,#fffefb,#fbeee0);color:#7a0f22;border-color:#edc47a;box-shadow:inset 0 1px 0 #fff,0 3px 8px -3px rgba(94,10,26,.28),0 0 10px rgba(255,214,150,.45)}.nda-c .att:hover,.nda-c .mic:hover,.nda-c .dotcall:hover{box-shadow:inset 0 1px 0 #fff,0 3px 8px -3px rgba(94,10,26,.28),0 0 16px rgba(255,214,150,.85)}.nda-c .dotcall[hidden]{display:none}" +
     ".nda-c .snd{background:radial-gradient(circle at 35% 28%,#fffbe6 0%,#ffe9a3 22%,#f3c85f 55%,#d99a2b 100%);color:#5e0a1a;border-color:#f6d68c;box-shadow:inset 0 -3px 6px rgba(150,85,10,.3),inset 0 2px 3px rgba(255,255,255,.85),0 0 0 3px rgba(243,207,134,.22),0 0 16px rgba(255,190,90,.75)}.nda-c .snd:hover{transform:scale(1.06);box-shadow:inset 0 -3px 6px rgba(150,85,10,.3),inset 0 2px 3px rgba(255,255,255,.85),0 0 0 4px rgba(243,207,134,.3),0 0 24px rgba(255,190,90,.95)}" +
     ".nda-c .mic.rec{background:radial-gradient(circle at 35% 30%,#e0425f,#a3112f 60%,#6b0a1c);color:#fff;border-color:#ffd27a;animation:ndaRec 1.2s ease-in-out infinite}" +
@@ -191,7 +191,7 @@
     ".ted-map a{color:#7a0f22;font-weight:700}.ted-chart svg{display:block;width:100%;height:auto;max-height:220px}" +
     "@media(max-width:430px){.ted-md-table,.ted-ui-table{font-size:12.5px}.ted-code pre{font-size:12px}.nda-m.a:has(.ted-ui),.nda-m.a:has(.ted-gc){max-width:100%}}" +
     /* graphic_card: теми чрез --gc-* на всяка карта, 390px без хоризонтален overflow */
-    ".ted-gc{--gc-bg:#0d0e11;--gc-surface:#16181d;--gc-accent:#22c55e;--gc-accent-2:#86efac;--gc-text:#f5f5f7;--gc-bg-text:#ffffff;--gc-surface-text:#f5f5f7;--gc-muted:rgba(255,255,255,.55);--gc-border:rgba(255,255,255,.10);--gc-on-accent:#0d0e11;--gc-btn-fg:#f5f5f7;--gc-file-fg:#f5f5f7;--gc-badge-bg:#1d3a28;--gc-badge-fg:#86efac;--gc-done:#4ade80;--gc-todo:#fbbf24;display:block;width:100%;max-width:100%;box-sizing:border-box;margin:8px 0;padding:16px;border-radius:16px;background:linear-gradient(180deg,color-mix(in srgb,var(--gc-bg-text) 7%,var(--gc-bg)),var(--gc-bg));color:var(--gc-bg-text);border:2px solid var(--gc-border);box-shadow:0 12px 28px rgba(0,0,0,.28),inset 0 1px 0 color-mix(in srgb,#fff 16%,transparent);white-space:normal;overflow:hidden;font:500 14px/1.45 -apple-system,BlinkMacSystemFont,'SF Pro Text','Roboto Condensed',Arial,sans-serif}" +
+    ".ted-gc{--gc-bg:#ffffff;--gc-surface:#ffffff;--gc-accent:#16a34a;--gc-accent-2:#86efac;--gc-text:#0f172a;--gc-bg-text:#0f172a;--gc-surface-text:#0f172a;--gc-muted:#475569;--gc-border:#e2e8f0;--gc-on-accent:#ffffff;--gc-btn-fg:#0f172a;--gc-file-fg:#0f172a;--gc-badge-bg:#ecfdf5;--gc-badge-fg:#166534;--gc-done:#16a34a;--gc-todo:#d97706;display:block;width:100%;max-width:100%;box-sizing:border-box;margin:8px 0;padding:16px;border-radius:16px;background:var(--gc-bg);color:var(--gc-bg-text);border:1.5px solid var(--gc-border);box-shadow:0 8px 24px rgba(15,23,42,.08);white-space:normal;overflow:hidden;font:500 14px/1.45 -apple-system,BlinkMacSystemFont,'SF Pro Text','Roboto Condensed',Arial,sans-serif}" +
     ".ted-gc *{box-sizing:border-box}.ted-ui .ted-gc button,.ted-gc button{cursor:pointer;border:0;border-radius:0;padding:0;background:transparent;color:inherit;font:inherit}" +
     ".ted-gc h4,.ted-gc .ttl{margin:0 0 4px;font:800 17px/1.25 -apple-system,BlinkMacSystemFont,Arial,sans-serif;color:var(--gc-bg-text)}" +
     ".ted-gc .sub,.ted-gc .muted,.ted-gc .eye{color:var(--gc-muted);font-size:12.5px;font-weight:600}.ted-gc .eye{letter-spacing:.08em;text-transform:uppercase;font-weight:800;margin:0 0 10px}" +
@@ -317,7 +317,7 @@
   function savePrefs() { try { localStorage.setItem(PREF_KEY, JSON.stringify(prefs)); } catch (e) {} if (window.ND && window.ND.setPref && window.ND.user) { try { window.ND.setPref("ted:" + window.ND.user.id, prefs).catch(function () {}); } catch (e) {} } }
   function applyPrefs() { if (win) win.classList.toggle("big", !!prefs.big); modelId = prefs.model || ""; }
   var VOICES = [
-    { id: "male", name: "Мъжки – спокоен", note: "сегашният глас на Тед", g: "Charon" },
+    { id: "male", name: "Мъжки – спокоен", note: "сегашният глас на DeepShark", g: "Charon" },
     { id: "female", name: "Женски – мек", note: "топъл, спокоен, същият начин на изразяване", g: "Achernar" },
     { id: "female2", name: "Женски – гладък", note: "по-плътен и уверен", g: "Despina" },
     { id: "male2", name: "Мъжки – енергичен", note: "по-бодър и бърз", g: "Puck" }
@@ -421,7 +421,7 @@
     var html = '<div class="sh"><b>Настройки на чата</b><button type="button" class="nda-x" data-sx aria-label="Затвори настройките">' + I.x + "</button></div>" +
       '<div class="nda-tabs">' + TABS.map(function (t) { return '<button type="button" data-st="' + t[0] + '"' + (setTab === t[0] ? ' class="on"' : "") + ">" + (t[2].length > 2 ? t[2] : "<span>" + t[2] + "</span>") + t[1] + "</button>"; }).join("") + "</div><div class=\"nda-sb\">";
     if (setTab === "voice") {
-      html += '<div class="nda-sec"><h4>' + I.spk + "Глас на Тед</h4><p>Същият начин на изразяване, различен тембър. Натиснете ▶, за да чуете.</p>" +
+      html += '<div class="nda-sec"><h4>' + I.spk + "Глас на DeepShark</h4><p>Същият начин на изразяване, различен тембър. Натиснете ▶, за да чуете.</p>" +
         VOICES.map(function (v) { return '<button type="button" class="nda-opt' + (prefs.voice === v.id ? " on" : "") + '" data-voice="' + v.id + '"><i></i><span class="d">' + esc(v.name) + "<small>" + esc(v.note) + '</small></span><span class="pl" data-play="' + v.id + '" title="Чуй">' + I.spk + "</span></button>"; }).join("") + "</div>" +
         '<div class="nda-sec"><h4>Стил на говорене</h4>' + STYLES.map(function (x) { return '<button type="button" class="nda-opt' + (prefs.style === x[0] ? " on" : "") + '" data-style="' + x[0] + '"><i></i><span class="d">' + x[1] + "</span></button>"; }).join("") + "</div>" +
         '<div class="nda-sec"><h4>Кога да говори</h4>' + [["voice", "Само след гласов въпрос"], ["always", "Чете всеки отговор на глас"], ["never", "Никога – само бутона ▶"]].map(function (x) { return '<button type="button" class="nda-opt' + (prefs.autoSpeak === x[0] ? " on" : "") + '" data-auto="' + x[0] + '"><i></i><span class="d">' + x[1] + "</span></button>"; }).join("") + "</div>";
@@ -440,17 +440,17 @@
       var ua = navigator.userAgent, isWin = /Windows/i.test(ua), isMac = /Macintosh|Mac OS X/i.test(ua) && !(navigator.maxTouchPoints > 1);
       /* 0.1.14: „Тед за iPhone/iPad“ и Android – уеб Тед (/mobile/ted/) като приложение на началния екран; връзката отваря Тед с картичка с указанията (install.js). */
       var isIos = /iPhone|iPad|iPod/i.test(ua) || (/Macintosh/i.test(ua) && navigator.maxTouchPoints > 1), isAndroid = /Android/i.test(ua);
-      var iosA = '<a class="nda-opt nda-pc" href="' + TED_WEB_INSTALL_URL + '"><span class="d">Добави на iPhone / iPad<small>Тед като приложение на началния екран · Safari → „Споделяне“ → „Добави към Начален екран“</small></span><em>Apple</em></a>';
-      var iosP = "<p><b>iPhone / iPad:</b> натиснете бутона – Тед се отваря и показва стъпките: „Споделяне“ (квадрат със стрелка) → „Добави към Начален екран“ → „Добави“. После Тед се пуска от иконката, без лентата на браузъра, с вашия акаунт.</p>";
+      var iosA = '<a class="nda-opt nda-pc" href="' + TED_WEB_INSTALL_URL + '"><span class="d">Добави на iPhone / iPad<small>DeepShark като приложение на началния екран · Safari → „Споделяне“ → „Добави към Начален екран“</small></span><em>Apple</em></a>';
+      var iosP = "<p><b>iPhone / iPad:</b> натиснете бутона – DeepShark се отваря и показва стъпките: „Споделяне“ (квадрат със стрелка) → „Добави към Начален екран“ → „Добави“. После DeepShark се пуска от иконката, без лентата на браузъра, с вашия акаунт.</p>";
       var andA = '<a class="nda-opt nda-pc" href="' + TED_WEB_INSTALL_URL + '"><span class="d">Добави на Android<small>Chrome: „Инсталиране на приложение“ / „Добавяне към началния екран“</small></span><em>Android</em></a>';
       var winA = '<a class="nda-opt nda-pc" href="' + PC_SETUP_URL + '" target="_blank" rel="noopener"><span class="d">Инсталирай за Windows<small>Ted-Setup-x64.exe · Windows 10/11</small></span><em>.exe</em></a>';
       var macA = '<a class="nda-opt nda-pc" href="' + MAC_SETUP_URL + '" target="_blank" rel="noopener"><span class="d">Инсталирай за Mac<small>Ted-Mac.dmg · Intel и Apple Silicon · macOS 13 Ventura и по-нови</small></span><em>.dmg</em></a>';
       var winP = "<p>При първо стартиране Windows може да покаже „Windows защити компютъра ви“ – изберете „Повече информация“ → „Изпълни въпреки това“.</p>";
       var macP = "<p><b>Mac – първо пускане:</b> отворете Ted-Mac.dmg и плъзнете Ted Imoti Nadezhda в Applications (не я пускайте от прозореца на диска). Отворете я от Applications – Mac казва „Apple cannot check it…“ → натиснете Done / OK. После  → System Settings → Privacy &amp; Security → най-долу при „Ted Imoti Nadezhda was blocked“ натиснете „Open Anyway“ → паролата на Mac → „Open“. Само веднъж – после се отваря нормално, както на Windows.</p>" +
         "<p style=\"opacity:.85\">Ако „Open Anyway“ не се появи: Terminal → <code>xattr -dr com.apple.quarantine \"/Applications/Ted Imoti Nadezhda.app\"</code> → Enter, после отворете програмата.</p>";
-      html += '<div class="nda-sec"><h4>💻 Тед за компютър – пълна версия</h4><p>Отделна програма за Windows и Mac. Влизате със същия имейл или телефон и парола като в CRM и работите със същите клиенти, имоти, договори и документи според вашите права.</p>' +
+      html += '<div class="nda-sec"><h4>💻 DeepShark за компютър – пълна версия</h4><p>Отделна програма за Windows и Mac. Влизате със същия имейл или телефон и парола като в CRM и работите със същите клиенти, имоти, договори и документи според вашите права.</p>' +
         (isMac ? macA + macP + winA : isWin ? winA + winP + macA : "<p><b>Програмата е за компютър (Windows или Mac).</b> Отворете CRM на компютъра и изберете ⚙ → „Пълна версия“, за да я изтеглите.</p>" + winA + macA) + "</div>" +
-        '<div class="nda-sec"><h4>📱 Тед на телефона – на началния екран</h4><p>Същият Тед с вашия акаунт, като отделно приложение на iPhone, iPad и Android – без изтегляне от магазин.</p>' +
+        '<div class="nda-sec"><h4>📱 DeepShark на телефона – на началния екран</h4><p>Същият DeepShark с вашия акаунт, като отделно приложение на iPhone, iPad и Android – без изтегляне от магазин.</p>' +
         (isIos ? iosA + iosP + andA : isAndroid ? andA + iosA : iosA + iosP + andA) + "</div>";
     } else {
       html += '<div class="nda-sec"><h4>Диктовка</h4><p>Микрофонът в чата и във всяко поле за бележка разпознава дословно на български.</p>' + sw("dictAuto", "Изпращай гласовия въпрос веднага", "иначе първо виждате текста и го пращате вие") + "</div>" +
@@ -476,10 +476,10 @@
   function voiceOf(id) { return VOICES.filter(function (v) { return v.id === id; })[0] || VOICES[0]; }
   function previewVoice(id, btn) {
     var v = voiceOf(id); btn.style.opacity = ".5";
-    token().then(function (tk) { return fetch("/api/tts", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + tk }, body: JSON.stringify({ text: "Здравейте, аз съм Тед – асистентът на Имоти Надежда. С този глас ще ви чета отговорите.", voice: v.g, style: prefs.style }) }); })
+    token().then(function (tk) { return fetch("/api/tts", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + tk }, body: JSON.stringify({ text: "Здравейте, аз съм DeepShark – асистентът на Имоти Надежда. С този глас ще ви чета отговорите.", voice: v.g, style: prefs.style }) }); })
       .then(function (r) { if (!r.ok) throw new Error("tts"); return r.blob(); })
       .then(function (bl) { if (!player) player = new Audio(); player.src = URL.createObjectURL(bl); return player.play(); })
-      .catch(function () { try { var u = new SpeechSynthesisUtterance("Здравейте, аз съм Тед."); u.lang = "bg-BG"; speechSynthesis.speak(u); } catch (e) {} })
+      .catch(function () { try { var u = new SpeechSynthesisUtterance("Здравейте, аз съм DeepShark."); u.lang = "bg-BG"; speechSynthesis.speak(u); } catch (e) {} })
       .then(function () { btn.style.opacity = ""; });
   }
   /* вашият агент в n8n (същият като в публичния сайт): текстът отива към webhook-а, n8n ползва /api/tools с токена на брокера */
@@ -582,7 +582,7 @@
   }
   /* грешка, която служителят може да оправи сам (няма такъв клиент, няколко клиенти, негоден файл) → показва се; всичко друго → агентът */
   function fcUserError(j) { return j && !j.ok && (j.status === 400 || j.status === 404 || j.status === 409) && j.error && !/Unknown tool|Invalid input/i.test(j.error); }
-  function fcDone(text, tools, bad) { return { ok: true, text: text, actions: tools.map(function (x) { return x + (bad ? " ✗" : ""); }), model: "n8n", model_name: "Тед" }; }
+  function fcDone(text, tools, bad) { return { ok: true, text: text, actions: tools.map(function (x) { return x + (bad ? " ✗" : ""); }), model: "n8n", model_name: "DeepShark" }; }
   function fcSkipped(sk) { return sk && sk.length ? "\nПропуснати: " + sk.map(function (x) { return x.name + " – " + x.reason; }).join("; ") : ""; }
   function runFileCommand(tok, cmd, signal) {
     var where = function (x) { return x && x.saved_to ? x.saved_to : ""; };
@@ -681,7 +681,7 @@
     var ctrl = new AbortController(), timer = null, heard = "", sent = false;
     return token().then(function (tok) {
       var att = [];
-      if (!tok) throw uErr("Влезте в CRM, за да говорите с Тед.");
+      if (!tok) throw uErr("Влезте в CRM, за да говорите с DeepShark.");
       if (!fl.length && N8N_AFFIRM.test(text) && /изпратя ли/i.test(lastAssistantText(history))) return sendDraft(tok).then(function (r) { return { done: r }; });
       if (!text && !fl.length) throw uErr("Напишете съобщение или прикачете файл.");
       var aud = fl.filter(function (f) { return /^audio\//.test(String(f.mime)); });
@@ -816,7 +816,7 @@
         if (j && (j.text || j.error || j.ok === false || j.privateControl)) return j;
         return post(tok, chatBody()).then(read);
       });
-    }).catch(function (e) { cancelJob(); return { ok: false, error: e && e.name === "AbortError" ? "Отговорът се забави твърде дълго и спря. Проверете в CRM дали действието не е вече изпълнено, преди да опитате отново." : "Няма връзка със сървъра. Ако Тед вече е започнал действие, то може да е изпълнено – проверете в CRM, преди да опитате отново." }; });
+    }).catch(function (e) { cancelJob(); return { ok: false, error: e && e.name === "AbortError" ? "Отговорът се забави твърде дълго и спря. Проверете в CRM дали действието не е вече изпълнено, преди да опитате отново." : "Няма връзка със сървъра. Ако DeepShark вече е започнал действие, то може да е изпълнено – проверете в CRM, преди да опитате отново." }; });
   }
   function readSse(res, onEvent) {
     if (!res.body || !res.body.getReader) return res.text().then(function (t) { return t; });
@@ -870,7 +870,7 @@
       if (!runtimeCfg || !runtimeCfg.available) return askSiteJson(history, extra);
       return askSiteStream(history, extra).then(function (j) { return j || askSiteJson(history, extra); }, function () {
         if (!extra.taskId) return askSiteJson(history, extra);
-        return { ok: false, error: "Връзката прекъсна, докато Тед отговаряше. Проверете в CRM дали действието не е вече изпълнено, преди да опитате отново." }; /* задачата вече е започнала – не се изпраща втори път */
+        return { ok: false, error: "Връзката прекъсна, докато DeepShark отговаряше. Проверете в CRM дали действието не е вече изпълнено, преди да опитате отново." }; /* задачата вече е започнала – не се изпраща втори път */
       });
     });
   }
@@ -991,7 +991,7 @@
           k === "doc" ? '<iframe src="https://docs.google.com/gview?embedded=1&url=' + encodeURIComponent(f.url) + '" title="' + esc(f.name) + '"></iframe>' :
           '<div class="vmsg">Този вид файл не може да се покаже тук.<br>Натиснете „Изтегли“.</div>') + "</div>" +
         (items.length > 1 ? '<div class="vnav">' + items.map(function (x, j) { return '<button type="button" data-vi="' + j + '"' + (j === idx ? ' class="on"' : "") + ">" + esc(x.name) + "</button>"; }).join("") + "</div>" : "");
-      var im = v.querySelector(".vb img"); if (im) im.onerror = function () { v.querySelector(".vb").innerHTML = '<div class="vmsg">Файлът не се отвори – линкът може да е изтекъл.<br>Поискайте нов линк от Тед.</div>'; };
+      var im = v.querySelector(".vb img"); if (im) im.onerror = function () { v.querySelector(".vb").innerHTML = '<div class="vmsg">Файлът не се отвори – линкът може да е изтекъл.<br>Поискайте нов линк от DeepShark.</div>'; };
     }
     v.onclick = function (e) {
       if (e.target.closest("[data-vx]")) { v.remove(); return; }
@@ -1041,10 +1041,10 @@
     [fab, document.querySelector("#ndside .sb-ted")].forEach(function (el) {
       if (!el) return;
       var b = el.querySelector(".n");
-      if (!n) { if (b) b.remove(); el.setAttribute("aria-label", "Тед Асистент"); return; }
+      if (!n) { if (b) b.remove(); el.setAttribute("aria-label", "DeepShark"); return; }
       if (!b) { b = document.createElement("span"); b.className = "n"; b.setAttribute("aria-hidden", "true"); el.appendChild(b); }
       b.textContent = n > 99 ? "99+" : String(n);
-      el.setAttribute("aria-label", "Тед Асистент – " + n + (n === 1 ? " ново известие" : " нови известия"));
+      el.setAttribute("aria-label", "DeepShark – " + n + (n === 1 ? " ново известие" : " нови известия"));
     });
   }
   function inboxShow(items) {
@@ -1543,7 +1543,7 @@
   }
   function gcEnforceTheme(theme) {
     var t = theme && typeof theme === "object" ? theme : {};
-    var bg = gcHex6(t.bg) || "#0d0e11", surface = gcHex6(t.surface) || bg;
+    var bg = gcHex6(t.bg) || "#ffffff", surface = gcHex6(t.surface) || bg;
     var textPref = gcHex6(t.text), textPick, mutedPref;
     var twoTone = /^(#5c1022|#8f1d2c)$/.test(bg) && surface === "#ffffff";
     if (twoTone) {
@@ -1574,13 +1574,30 @@
     t.file_fg = pickReadableText(bg, t.text);
     t.badge_bg = gcMix(surface, gcHex6(t.accent) || "#22c55e", 0.28);
     t.badge_fg = (gcHex6(t.accent) && contrastRatio(t.accent, t.badge_bg) >= 4.5) ? t.accent : pickReadableText(t.badge_bg, t.text);
-    t.done = t.mode === "light" ? "#15803d" : "#4ade80";
-    t.todo = t.mode === "light" ? "#b45309" : "#fcd34d";
+    t.done = t.mode === "light" ? "#16a34a" : "#4ade80";
+    t.todo = t.mode === "light" ? "#d97706" : "#fcd34d";
     if (!gcHex6(t.border) || contrastRatio(gcHex6(t.border), bg) < 1.35) t.border = gcMix(bg, gcHex6(t.text) || "#ffffff", 0.32);
+    if (t.mode === "dark") {
+      t.bg_text = "#fdf6e7";
+      t.surface_text = (gcHex6(t.surface) && relLum(gcHex6(t.surface)) >= 0.45) ? (t.surface_text || "#0f172a") : "#fdf6e7";
+      t.muted = "#f5e2b0";
+      if (contrastRatio(gcHex6(t.text) || "", surface) < 7) t.text = t.surface_text;
+      t.btn_fg = t.surface_text;
+      t.file_fg = t.bg_text;
+    } else {
+      t.bg = t.bg || "#ffffff";
+      t.surface = t.surface || "#ffffff";
+      t.text = t.text || "#0f172a";
+      t.bg_text = t.bg_text || "#0f172a";
+      t.surface_text = t.surface_text || "#0f172a";
+      t.muted = "#475569";
+      if (!t.preset) t.border = "#e2e8f0";
+      else if (!gcHex6(t.border)) t.border = "#e2e8f0";
+    }
     return t;
   }
-  var GC_DARK = { bg: "#0d0e11", surface: "#16181d", text: "#f5f5f7", muted: "#8e8e93", border: "#2c2e33" };
-  var GC_LIGHT = { bg: "#f8fafc", surface: "#ffffff", text: "#0f172a", muted: "#64748b", border: "#e2e8f0" };
+  var GC_DARK = { bg: "#0d0e11", surface: "#16181d", text: "#fdf6e7", muted: "#f5e2b0", border: "#2c2e33" };
+  var GC_LIGHT = { bg: "#ffffff", surface: "#ffffff", text: "#0f172a", muted: "#475569", border: "#e2e8f0" };
   var GC_PRESETS = {
     emerald: { mode: "dark", bg: "#0d0e11", surface: "#16181d", accent: "#22c55e", accent_secondary: "#86efac", text: "#f5f5f7", muted: "#8e8e93", border: "#2c2e33" },
     gold: { mode: "dark", bg: "#0a0a0a", surface: "#16140f", accent: "#d4af37", accent_secondary: "#f0d78c", text: "#f8f1de", muted: "#b8a57a", border: "#3d3420" },
@@ -1607,9 +1624,9 @@
     var src = input && typeof input === "object" && !Array.isArray(input) ? input : (typeof input === "string" ? { preset: input } : {});
     var presetName = String(src.preset || "").toLowerCase().replace(/_/g, "-");
     var preset = GC_PRESETS[presetName] || null;
-    var mode = String(src.mode || (preset && preset.mode) || "dark").toLowerCase() === "light" ? "light" : "dark";
-    var base = preset ? Object.assign({}, preset) : Object.assign({ mode: mode, accent: mode === "light" ? "#2563eb" : "#22c55e", accent_secondary: mode === "light" ? "#93c5fd" : "#86efac" }, mode === "light" ? GC_LIGHT : GC_DARK);
-    if (src.mode && mode !== (preset && preset.mode || "dark")) {
+    var mode = String(src.mode || (preset && preset.mode) || "light").toLowerCase() === "dark" ? "dark" : "light";
+    var base = preset ? Object.assign({}, preset) : Object.assign({ mode: mode, accent: mode === "light" ? "#16a34a" : "#22c55e", accent_secondary: mode === "light" ? "#86efac" : "#86efac" }, mode === "light" ? GC_LIGHT : GC_DARK);
+    if (src.mode && mode !== (preset && preset.mode || "light")) {
       var tone = mode === "light" ? GC_LIGHT : GC_DARK;
       ["bg", "surface", "text", "muted", "border"].forEach(function (k) { if (!gcHex(src[k])) base[k] = tone[k]; });
     }
@@ -2197,7 +2214,7 @@
     if (hist.length) { /* local cache already painted */ }
     else if (inCrmPath()) api.add("a", "<b>С какво да помогна?</b>\nМога да потърся имот или клиент, да проверя огледите Ви и да подготвя документ или имейл." +
       "\nНапример: „Намери тристаен в Шумен до 100 000 €.“");
-    else api.add("a", "Здравейте! Аз съм <b>Тед Асистент</b> на Имоти Надежда.\nПитайте ме за клиенти, имоти, огледи, сделки, ипотека или комисионна – работя с реалните данни в CRM." +
+    else api.add("a", "Здравейте! Аз съм <b>DeepShark</b> на Имоти Надежда.\nПитайте ме за клиенти, имоти, огледи, сделки, ипотека или комисионна – работя с реалните данни в CRM." +
       "\nНапример: „Намери тристайни в Шумен до 100 000 €“, „Добави клиент Мария, 0888…, търси двустаен под наем във Варна“, „Какво имам утре?“\nКажете „запомни …“ и ще го помня завинаги; от 📁 можете да отворите казус с безкрайна памет." +
       (staffCtx ? "\nВсичко е тук, в чата: <b>качване на имот</b> от папка (📎 или „качи имот“), <b>събиране на обяви</b> от собственици, <b>имейли</b> от вашата поща (ABV, Gmail…), и роли – юрист, секретар, старши брокер, анализатор, търговец. Избирам ролята сама или от „✨ Умения и роли“." : ""));
   }
@@ -2252,7 +2269,7 @@
     var old=win.querySelector('.ted-panel');if(old)old.remove();
     var opener=document.activeElement;
     var box=document.createElement('section');box.className='ted-panel';box.setAttribute('role','dialog');box.setAttribute('aria-label',title);
-    box.innerHTML='<header><h3>'+esc(title)+'</h3><button type="button" data-close aria-label="Назад към Тед">×</button></header><div class="ted-panel-body"></div>';
+    box.innerHTML='<header><h3>'+esc(title)+'</h3><button type="button" data-close aria-label="Назад към DeepShark">×</button></header><div class="ted-panel-body"></div>';
     box.closePanel=function(){box.remove();if(opener&&opener.isConnected)opener.focus({preventScroll:true})};
     var close=box.querySelector('[data-close]');close.onclick=box.closePanel;
     win.appendChild(box);close.focus({preventScroll:true});return box;
@@ -2328,12 +2345,12 @@
   }
 
   var chatSkill = {
-    id: "chat", name: "Чат с Тед Асистент", sub: "Клиенти, имоти, календар, сделки, изчисления",
+    id: "chat", name: "Чат с DeepShark", sub: "Клиенти, имоти, календар, сделки, изчисления",
     intro: function (api) { caseIntro(api, this); },
     footer: function () {
       var cases = '<button type="button" class="nda-case-btn" aria-haspopup="listbox"></button><button type="button" class="nda-case-btn role" aria-haspopup="listbox" hidden></button>';
-      var actions = inCrmPath() ? '<div class="nda-case ted-action-rail" role="group" aria-label="Действия на Тед"><button type="button" data-ted-property>'+TED_HOUSE+'Имоти</button><button type="button" data-ted-docs>'+TED_DOC+'Документи</button></div><div class="nda-case-pop" hidden></div><div class="ted-case-row">'+cases+'</div>' : '<div class="nda-case">'+cases+'<div class="nda-case-pop" hidden></div></div>';
-      return actions + '<div class="nda-files"></div><div class="nda-c"><button type="button" class="att" aria-label="Прикачи снимка, PDF или аудио">+</button><textarea rows="1" placeholder="Попитай Onyx 7.3..." aria-label="Съобщение до Тед Асистент"></textarea><button type="button" class="mic" aria-label="Гласово съобщение">' + I.mic + '</button><button type="button" class="dotcall" aria-label="Гласов разговор с DeepShark">' + I.wave + '</button><button type="button" class="snd" aria-label="Изпрати" hidden>↑</button></div>';
+      var actions = inCrmPath() ? '<div class="nda-case ted-action-rail" role="group" aria-label="Действия на DeepShark"><button type="button" data-ted-property>'+TED_HOUSE+'Имоти</button><button type="button" data-ted-docs>'+TED_DOC+'Документи</button></div><div class="nda-case-pop" hidden></div><div class="ted-case-row">'+cases+'</div>' : '<div class="nda-case">'+cases+'<div class="nda-case-pop" hidden></div></div>';
+      return actions + '<div class="nda-files"></div><div class="nda-c"><button type="button" class="att" aria-label="Прикачи снимка, PDF или аудио">+</button><textarea rows="1" placeholder="Попитайте DeepShark..." aria-label="Съобщение до DeepShark"></textarea><button type="button" class="mic" aria-label="Гласово съобщение">' + I.mic + '</button><button type="button" class="dotcall" aria-label="Гласов разговор с DeepShark">' + I.wave + '</button><button type="button" class="snd" aria-label="Изпрати" hidden>↑</button></div>';
     },
     bind: function (api, el) {
       var ta = el.querySelector("textarea"), files = [], fl = el.querySelector(".nda-files"), busy = false, me = this;
@@ -2589,10 +2606,10 @@
   skills.push(chatSkill);
   /* „n8n Agent“: самият агент от n8n (същият разговорен прозорец; отговаря агентът в n8n). Иначе името остава „Тед“. */
   var n8nSkill = Object.create(chatSkill);
-  n8nSkill.id = "n8n"; n8nSkill.name = "Чат с n8n Agent"; n8nSkill.sub = "Самият агент от n8n – реалните данни в CRM"; n8nSkill.placeholder = "Пишете на Тед…"; n8nSkill.crmOnly = true; /* само в CRM (за служители), не и в публичния сайт */
+  n8nSkill.id = "n8n"; n8nSkill.name = "Чат с n8n Agent"; n8nSkill.sub = "Самият агент от n8n – реалните данни в CRM"; n8nSkill.placeholder = "Попитайте DeepShark..."; n8nSkill.crmOnly = true; /* само в CRM (за служители), не и в публичния сайт */
   n8nSkill.intro0 = function (api) {
     if (hist.length) hist.forEach(function (m) { api.add(m.role === "user" ? "u" : "a", paintMsg(m)); });
-    else api.add("a", "Здравейте! Аз съм <b>Тед.</b>\nВашият асистент в Имоти Надежда.\nПомагам с клиенти, имоти, огледи, документи и преводи.\nИзпратете текст, снимка, PDF или гласово съобщение.");
+    else api.add("a", "Здравейте! Аз съм <b>DeepShark.</b>\nВашият асистент в Имоти Надежда.\nПомагам с клиенти, имоти, огледи, документи и преводи.\nИзпратете текст, снимка, PDF или гласово съобщение.");
   };
   skills.push(n8nSkill);
   /* експертните роли са вградени в „Чат с Тед“ (бутон „Роля“ до казуса); без избор Тед разпознава ролята от въпроса (api/_ted-modes.js) */
@@ -2653,14 +2670,14 @@
     if (!pop.hidden && pop._kind === "skills") { pop.hidden = true; return; }
     pop._kind = "skills"; pop.hidden = false;
     pop.innerHTML = (staffCtx ?
-      '<div class="nda-case-h">Моят Тед</div>' +
-      '<button type="button" class="nda-case-i" data-emb="ted-learn">Правила и умения<small>Научи Тед как да работи с теб</small></button>' +
+      '<div class="nda-case-h">Моят DeepShark</div>' +
+      '<button type="button" class="nda-case-i" data-emb="ted-learn">Правила и умения<small>Научи DeepShark как да работи с теб</small></button>' +
       '<button type="button" class="nda-case-i" data-emb="ted-computer">Облачен компютър<small>Вход в сайт и запазени сесии</small></button>' +
       '<button type="button" class="nda-case-i" data-emb="ted-daily">Всекидневни проверки<small>Промени в сайтове и търсене на фраза</small></button>' : "") +
       (embedded.length ? '<div class="nda-case-h">Вградени умения</div>' + embedded.map(function (x) { return '<button type="button" class="nda-case-i" data-emb="' + esc(x.id) + '">' + (x.icon || "✨") + " " + esc(x.name) + "<small>" + esc(x.sub || "") + "</small></button>"; }).join("") : "") +
-      '<button type="button" class="nda-case-i" data-emb="mail">✉️ Моята поща за изпращане<small>ABV, Gmail, Mail.bg… – Тед праща имейлите от вашата поща</small></button>' +
-      '<div class="nda-case-g">Роля на Тед</div>' +
-      '<button type="button" class="nda-case-i' + (!curMode ? " on" : "") + '" data-role="">✨ Автоматично<small>Тед избира сам: юрист, секретар, брокер, анализатор…</small></button>' +
+      '<button type="button" class="nda-case-i" data-emb="mail">✉️ Моята поща за изпращане<small>ABV, Gmail, Mail.bg… – DeepShark праща имейлите от вашата поща</small></button>' +
+      '<div class="nda-case-g">Роля на DeepShark</div>' +
+      '<button type="button" class="nda-case-i' + (!curMode ? " on" : "") + '" data-role="">✨ Автоматично<small>DeepShark избира сам: юрист, секретар, брокер, анализатор…</small></button>' +
       MODES.map(function (m) { return '<button type="button" class="nda-case-i' + (curMode === m[0] ? " on" : "") + '" data-role="' + m[0] + '">' + m[4] + " " + esc(m[1]) + "<small>" + esc(m[2]) + "</small></button>"; }).join("");
     pop.onclick = function (e) {
       var em = e.target.closest("[data-emb]"), ro = e.target.closest("[data-role]"); if (!em && !ro) return;
@@ -2708,7 +2725,7 @@
         [].forEach.call(d.querySelectorAll(".row button"), function (x) { x.disabled = false; });
         if (!r.ok) { st.innerHTML = '<span class="er">' + esc(r.error || "Неуспешно") + "</span>"; return; }
         q("pass").value = "";
-        st.innerHTML = r.warning ? "⚠️ Ключът е приет" + (a === "save" ? " и запазен" : "") + ". " + esc(r.warning) : a === "save" ? "✅ Запазено. Тед изпраща от <b>" + esc(r.settings.email) + "</b>. Напишете „изпрати“, за да тръгне имейлът." : "✅ Работи! Изпратих тестов имейл до <b>" + esc(r.sent_to || r.settings.email) + "</b> – проверете пощата. Натиснете „Запази“.";
+        st.innerHTML = r.warning ? "⚠️ Ключът е приет" + (a === "save" ? " и запазен" : "") + ". " + esc(r.warning) : a === "save" ? "✅ Запазено. DeepShark изпраща от <b>" + esc(r.settings.email) + "</b>. Напишете „изпрати“, за да тръгне имейлът." : "✅ Работи! Изпратих тестов имейл до <b>" + esc(r.sent_to || r.settings.email) + "</b> – проверете пощата. Натиснете „Запази“.";
       });
     };
   }
@@ -2738,7 +2755,7 @@
   function setSkill(s) {
     if (deskBusy && desk) { desk.toast("Изчакай отговора или натисни „Спри“."); return; }
     skill = s; win.querySelector(".nda-skill span").textContent = skillLabel(s); list.innerHTML = "";
-    var tb = win.querySelector(".nda-t b"); if (tb) tb.textContent = "Нов чат";
+    var tb = win.querySelector(".nda-t b"); if (tb) { tb.textContent = "DeepShark"; tb.classList.add("nda-glass-text"); }
     foot.innerHTML = s.footer ? s.footer() : ""; s.intro(api); if (s.bind) s.bind(api, foot); if(desk)desk.changed();
   }
   function renderMenu() {
@@ -2889,11 +2906,11 @@
   function boot() {
     if (booted) return; booted = true;
     var st = document.createElement("style"); st.textContent = css; document.head.appendChild(st);
-    var gptCss = document.createElement("link"); gptCss.rel = "stylesheet"; gptCss.href = "/mobile/ted-chatgpt.css?v=27chatgpt3"; document.head.appendChild(gptCss);
-    fab = document.createElement("button"); fab.type = "button"; fab.className = "nda-fab"; fab.setAttribute("aria-label", "Тед Асистент"); fab.title = "Тед Асистент";
+    var gptCss = document.createElement("link"); gptCss.rel = "stylesheet"; gptCss.href = "/mobile/ted-chatgpt.css?v=27chatgpt4"; document.head.appendChild(gptCss);
+    fab = document.createElement("button"); fab.type = "button"; fab.className = "nda-fab"; fab.setAttribute("aria-label", "DeepShark"); fab.title = "DeepShark";
     fab.innerHTML = '<img src="' + BOT + '" alt="">';
-    win = document.createElement("section"); win.className = "nda-win nda-gpt"; win.hidden = true; win.tabIndex = -1; win.setAttribute("role", "dialog"); win.setAttribute("aria-label", "Тед Асистент");
-    win.innerHTML = '<div class="nda-main"><header class="nda-h"><span class="nda-av"><img src="' + BOT + '" alt=""></span><div class="nda-t"><b>Нов чат</b><button type="button" class="nda-skill" aria-haspopup="listbox" aria-expanded="false"><span></span>' + I.chev + "</button></div>" +
+    win = document.createElement("section"); win.className = "nda-win nda-gpt"; win.hidden = true; win.tabIndex = -1; win.setAttribute("role", "dialog"); win.setAttribute("aria-label", "DeepShark");
+    win.innerHTML = '<div class="nda-main"><header class="nda-h"><span class="nda-av"><img src="' + BOT + '" alt=""></span><div class="nda-t"><b class="nda-glass-text">DeepShark</b><button type="button" class="nda-skill" aria-haspopup="listbox" aria-expanded="false"><span></span>' + I.chev + "</button></div>" +
       '<button type="button" class="nda-gear" aria-label="Настройки на чата" title="Настройки"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg></button>' +
       '<button type="button" class="nda-x" aria-label="Към CRM" title="Към CRM">' + I.x + '</button><div class="nda-menu" role="listbox" hidden></div></header><div class="nda-list" aria-live="polite"></div><div class="nda-foot"></div><div class="nda-set" hidden></div></div>';
     if(inCrmPath()) { win.classList.add('nd-lux');var lux=document.createElement('link');lux.rel='stylesheet';lux.href='/mobile/crm/ted-lux.css?v=4';lux.onload=fitChatViewport;document.head.appendChild(lux); }
@@ -2963,7 +2980,7 @@
       }
     }
     inboxStart();
-    var gptReady = import("/mobile/ted-chatgpt.mjs?v=27chatgpt3").then(function (gpt) {
+    var gptReady = import("/mobile/ted-chatgpt.mjs?v=27chatgpt4").then(function (gpt) {
       gpt.mountShell({ win: win, token: token, prefs: prefs, savePrefs: savePrefs, closeChat: closeChat, openDotCall: openDotCall, pickChat: function () { if (foot && foot._pick) foot._pick(); }, openTedTool: openTedTool, draft: function (t) { var ta = foot && foot.querySelector("textarea"); if (ta) { ta.value = t; ta.focus(); } } });
       gpt.attachPlusMenu(win, token, function () { if (foot && foot._pick) foot._pick(); });
       gpt.unifyShell(win);
@@ -2971,11 +2988,11 @@
     }).catch(function () { return null; });
     if(inCrmPath() && !window.NDAshNoWidget){
       const sheet=document.createElement("link");
-      sheet.rel="stylesheet";sheet.href="/mobile/ted-desk.css?v=27chatgpt3";
+      sheet.rel="stylesheet";sheet.href="/mobile/ted-desk.css?v=27chatgpt4";
       const styled=new Promise((resolve,reject)=>{sheet.onload=resolve;sheet.onerror=reject;});
       document.head.append(sheet);
-      Promise.all([gptReady, import("/mobile/ted-desk.mjs?v=27chatgpt3"),styled]).then(function(parts){
-        var gptAgain=document.createElement("link");gptAgain.rel="stylesheet";gptAgain.href="/mobile/ted-chatgpt.css?v=27chatgpt3";document.head.appendChild(gptAgain);
+      Promise.all([gptReady, import("/mobile/ted-desk.mjs?v=27chatgpt4"),styled]).then(function(parts){
+        var gptAgain=document.createElement("link");gptAgain.rel="stylesheet";gptAgain.href="/mobile/ted-chatgpt.css?v=27chatgpt4";document.head.appendChild(gptAgain);
         desk=parts[1].mount({
           initialChatLink,win,foot,list,menu,fab,token,fmt,esc,plain,fileData,tedImages,api,BOT,prefs,VOICES,STYLES,
           inCrmPath,savePrefs,previewVoice,loadModels,curModel,n8nModelName,chatSkill,n8nSkill,N8N_MODELS,n8nModelId,
