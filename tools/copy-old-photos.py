@@ -12,7 +12,8 @@
 Правила:
 - От старата Supabase само ЧЕТЕ. С публичния ключ вижда само публикуваните обяви;
   ако в /root/.old-supabase-key (права 600) е служебният ключ на старата Supabase, вижда всичко.
-- На сървъра качва само файлове, които липсват. Нищо не презаписва и не трие.
+- На сървъра качва само файлове, които реално не могат да се свалят оттам (празни записи от
+  преместването на базата се попълват). Съществуващи реални файлове не пипа. Нищо не трие.
 - Служебният ключ на сървъра се чете от /opt/supabase-crm/.env и не се показва.
 - Лог: /root/copy-old-photos.log
 """
@@ -100,8 +101,9 @@ def old_list(prefix):
 
 
 def new_exists(path):
-    s, _ = req(NEW_URL + "/storage/v1/object/authenticated/" + BUCKET + "/" + path, NEW_KEY, "HEAD", timeout=60)
-    return s == 200
+    # Истинско сваляне: след преместването на базата има записи за файлове без самия файл (HEAD казва 200, GET дава 500).
+    s, b = req(NEW_URL + "/storage/v1/object/authenticated/" + BUCKET + "/" + path, NEW_KEY, "GET", timeout=120)
+    return s == 200 and len(b) > 50
 
 
 def copy_one(path):
@@ -111,15 +113,13 @@ def copy_one(path):
     ext = path.rsplit(".", 1)[-1].lower()
     ctype = {"jpg": "image/jpeg", "jpeg": "image/jpeg", "png": "image/png", "webp": "image/webp", "gif": "image/gif",
              "pdf": "application/pdf", "mp4": "video/mp4", "html": "text/html"}.get(ext, "application/octet-stream")
-    h = {"apikey": NEW_KEY, "Authorization": "Bearer " + NEW_KEY, "Content-Type": ctype, "x-upsert": "false",
+    h = {"apikey": NEW_KEY, "Authorization": "Bearer " + NEW_KEY, "Content-Type": ctype, "x-upsert": "true",
          "cache-control": "31536000"}
     r = urllib.request.Request(NEW_URL + "/storage/v1/object/" + BUCKET + "/" + path, data=data, headers=h, method="POST")
     try:
         with urllib.request.urlopen(r, timeout=180) as resp:
             return "ok" if resp.status in (200, 201) else "ново: HTTP %s" % resp.status
     except urllib.error.HTTPError as e:
-        if e.code == 409:
-            return "ok"
         return "ново: HTTP %s %s" % (e.code, e.read()[:120].decode("utf-8", "ignore"))
     except Exception as e:
         return "ново: " + str(e)[:100]
