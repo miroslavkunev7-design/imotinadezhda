@@ -78,8 +78,33 @@ async function findDoc(q, input, timed) {
   const best = (orig.length && orig[0].s >= ranked[0].s - 1 ? orig : ranked)[0];
   return { id: best.d.id, name: best.d.name };
 }
+const LINK_ID = /\/f\/([0-9a-f]{32})\.[a-z0-9]{2,5}(?:[?#]|$)/i;
+const ID_KEYS = ["doc_id", "id", "url", "download_url", "link", "path", "file", "document", "document_id"];
+/* линк „/f/<id>.pdf?k=…“ или път „clients/…/file.pdf“ от предишен отговор → id на документа */
+async function idFromLinkOrPath(tool, input, timed) {
+  const takesPath = /^documents\.(translate|translate_for_bank|merge)$/.test(tool);
+  for (const k of ID_KEYS) {
+    const v = input[k]; if (typeof v !== "string" || !v.trim()) continue;
+    const m = v.match(LINK_ID); if (m) return { id: m[1].toLowerCase(), key: k };
+    if (!takesPath && /\//.test(v) && !/^https?:/i.test(v)) {
+      const args = { query: "", limit: 200 }; if (input.client_id && IS_ID(input.client_id)) args.client_id = input.client_id; else if (input.client_name) args.client_name = String(input.client_name).slice(0, 120);
+      const r = await timed({ name: "crm", args: { tool: "documents.find", input_json: JSON.stringify(args) } });
+      const docs = r && r.ok && r.result && Array.isArray(r.result.documents) ? r.result.documents : [];
+      const hit = docs.find((d) => d.path === v.replace(/^\/+/, "")) || docs.find((d) => String(d.path || "").endsWith("/" + v.split("/").pop()));
+      if (hit) return { id: hit.id, key: k };
+    }
+  }
+  return null;
+}
 async function resolveDocs(tool, input, timed) {
   let touched = false, error = "";
+  const direct = await idFromLinkOrPath(tool, input, timed);
+  if (direct) {
+    const key = /download_link$/.test(tool) ? "id" : "doc_id";
+    if (/inspect$/.test(tool)) input.doc_ids = [direct.id]; else input[key] = direct.id;
+    ID_KEYS.concat(NAME_KEYS).forEach((k) => { if (k !== key && k !== "doc_ids") delete input[k]; });
+    return { input, error: "" };
+  }
   const want = (v) => typeof v === "string" && v.trim() && !IS_ID(v) && !/^\d+$/.test(v.trim());
   const nameFrom = () => { for (const k of NAME_KEYS) if (want(input[k])) return input[k]; return ""; };
   const single = /^documents\.(inspect|extract_text|translate|translate_for_bank|split|download_link)$/.test(tool);
@@ -96,6 +121,7 @@ async function resolveDocs(tool, input, timed) {
   if (Array.isArray(input.doc_ids) && input.doc_ids.length) {
     const out = [];
     for (const v of input.doc_ids) {
+      const lm = typeof v === "string" && v.match(LINK_ID); if (lm) { out.push(lm[1].toLowerCase()); touched = true; continue; }
       if (!want(v)) { out.push(v); continue; }
       const f = await findDoc(v, input, timed); touched = true;
       if (f.error) { error = error || f.error; continue; }
