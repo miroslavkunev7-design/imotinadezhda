@@ -100,7 +100,7 @@ export async function openHabits({token,mode='learn',url='',goal='',task='',desk
   if(pending||document.querySelector('[data-ted-modal],#ted-computer')) return;
   if(mode==='computer'){
     pending=true;
-    try{return (await import('/mobile/ted-computer.js?v=26live3')).openComputer({token,url,task});}
+    try{return (await import('/mobile/ted-computer.js?v=27chatgpt8')).openComputer({token,url,task});}
     finally{pending=false;}
   }
   const daily=mode==='daily';
@@ -131,7 +131,7 @@ export async function openHabits({token,mode='learn',url='',goal='',task='',desk
         const api=desk();
         choices.replaceChildren();
         if(!api?.dotSkills?.length){
-          choices.append(el('p','Отвори Тед, за да заредиш командите.'));return;
+          choices.append(el('p','Отвори DeepShark, за да заредиш командите.'));return;
         }
         cap.textContent='Умения на Dot · '+api.dotSkills.length;
         for(const s of api.dotSkills){
@@ -154,7 +154,7 @@ export async function openHabits({token,mode='learn',url='',goal='',task='',desk
     const res=await fetch('/api/assistant',{method:'POST',cache:'no-store',redirect:'error',
       headers:{'Content-Type':'application/json',Authorization:'Bearer '+t},body:JSON.stringify({action,...fields})});
     const result=await res.json().catch(()=>({}));
-    if(!res.ok||!result.ok)throw Error(result.error||'Няма потвърждение от Тед. Обнови списъка.');
+    if(!res.ok||!result.ok)throw Error(result.error||'Няма потвърждение от DeepShark. Обнови списъка.');
     return result;
   }
   const info=(text,error=false)=>{status.textContent=text;status.className=error?'err':'';};
@@ -202,9 +202,9 @@ export async function openHabits({token,mode='learn',url='',goal='',task='',desk
     const address=el('input'),phrase=el('input');
     address.inputMode='url';address.placeholder='https://…';address.required=true;address.value=url;address.maxLength=1500;address.autocapitalize='off';
     phrase.placeholder='По избор';phrase.maxLength=140;phrase.value=goal.slice(0,140);
-    form.append(el('h3','Добави страница'),el('p','Тед проверява до 5 страници веднъж дневно около 07 ч. през зимата и 08 ч. през лятото по българско време.'),
+    form.append(el('h3','Добави страница'),el('p','DeepShark проверява до 5 страници веднъж дневно около 07 ч. през зимата и 08 ч. през лятото по българско време.'),
       field('Адрес на страницата',address),field('Търсена фраза',phrase),
-      el('small','Остави фразата празна, за да следиш промените във видимия текст. Тед чете страницата със запазената сесия за сайта, ако има такава. Резултатът се показва тук.'),controls);
+      el('small','Остави фразата празна, за да следиш промените във видимия текст. DeepShark чете страницата със запазената сесия за сайта, ако има такава. Резултатът се показва тук.'),controls);
     form.onsubmit=e=>{e.preventDefault();run(async()=>{
       const u=address.value.trim();
       const data=await api('daily_create',{url:/^https?:/i.test(u)?u:'https://'+u,goal:phrase.value.trim()});
@@ -217,7 +217,7 @@ export async function openHabits({token,mode='learn',url='',goal='',task='',desk
     }
     input.rows=3;input.required=true;input.maxLength=2400;
     input.placeholder='При превод на фактури запази таблиците и върни PDF.';
-    form.append(el('h3','Как да работи Тед'),el('p','Можеш и направо в чата да кажеш „Запази това като умение“. Тед ще използва последното ти указание при сходни задачи. Правилата важат за всяка задача в чата.'),
+    form.append(el('h3','Как да работи DeepShark'),el('p','Можеш и направо в чата да кажеш „Запази това като умение“. DeepShark ще използва последното ти указание при сходни задачи. Правилата важат за всяка задача в чата.'),
       field('Вид',kind),field('Указание',input),el('small','Опиши стъпките без лични данни, пароли или програмен код.'),controls);
     form.onsubmit=e=>{e.preventDefault();run(async()=>{
       const message=(kind.value==='rule'?'Запази като постоянно правило ':'Запази като умение ')+input.value.trim();
@@ -227,7 +227,7 @@ export async function openHabits({token,mode='learn',url='',goal='',task='',desk
     });};
     const check=el('form'),query=el('input'),result=el('output'),test=btn('Провери избора',null);
     query.placeholder='Преведи тези фактури';query.required=true;query.maxLength=1000;test.type='submit';
-    check.append(field('Кои инструкции ще избере Тед?',query),test,result);
+    check.append(field('Кои инструкции ще избере DeepShark?',query),test,result);
     check.onsubmit=e=>{e.preventDefault();run(async()=>{
       result.textContent='';
       const data=await api('learn_match',{message:query.value.trim()});
