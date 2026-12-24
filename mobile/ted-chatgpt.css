@@ -152,7 +152,7 @@ html body .nda-win.tg-app .tg-group {
   font: 500 12px/1 var(--gpt-font);
   color: var(--gpt-muted-2);
 }
-html body .nda-win.nda-gpt .nda-side-scroll { flex: 1; overflow: auto; min-height: 0; }
+html body .nda-win.nda-gpt .nda-side-scroll { flex: 1; overflow-x: hidden; overflow-y: auto; min-height: 0; max-width: 100%; box-sizing: border-box; }
 html body .nda-win.nda-gpt .nda-side-f,
 html body .nda-win.tg-app .tg-end {
   flex: none;
@@ -2723,7 +2723,7 @@ html body .nda-win.nda-gpt .nda-main:has(.nda-page:not([hidden])) .nda-h .nda-t 
   animation: none !important;
 }
 
-/* v=27chatgpt11 — luxury blended sunlit interior on every menu, panel, sidebar, modal */
+/* v=27chatgpt12 — luxury blended sunlit interior on every menu, panel, sidebar, modal */
 :root,
 html body .nda-win {
   --nda-lux-ivory: #fdf7ec;
@@ -2748,10 +2748,9 @@ html body .nda-win .nda-case-pop {
   background-color: #fdf7ec !important;
   background-image:
     var(--nda-lux-fade-y),
-    var(--nda-lux-fade-x),
-    var(--nda-lux-interior) !important;
-  background-position: center, center, right top !important;
-  background-size: 100% 100%, 100% 100%, 115% auto !important;
+    var(--nda-lux-fade-x) !important;
+  background-position: center, center !important;
+  background-size: 100% 100%, 100% 100% !important;
   background-repeat: no-repeat !important;
   color: #261612 !important;
   border: 1px solid rgba(206, 170, 108, 0.55) !important;
@@ -2766,10 +2765,9 @@ html body .nda-win.tg-app .nda-side {
   background-color: #fdf7ec !important;
   background-image:
     linear-gradient(180deg, rgba(253, 247, 236, 0.12) 0%, rgba(253, 247, 236, 0.34) 26%, rgba(253, 247, 236, 0.76) 46%, rgba(253, 247, 236, 0.96) 60%, #fdf7ec 74%),
-    linear-gradient(90deg, rgba(253, 247, 236, 0.80) 0%, rgba(253, 247, 236, 0.36) 46%, rgba(253, 247, 236, 0.08) 100%),
-    url("/mobile/luxury-interior-hd.webp?v=hd1") !important;
-  background-position: center, center, right top !important;
-  background-size: 100% 100%, 100% 100%, 115% auto !important;
+    linear-gradient(90deg, rgba(253, 247, 236, 0.80) 0%, rgba(253, 247, 236, 0.36) 46%, rgba(253, 247, 236, 0.08) 100%) !important;
+  background-position: center, center !important;
+  background-size: 100% 100%, 100% 100% !important;
   background-repeat: no-repeat !important;
   color: #261612 !important;
   border-right: 1px solid rgba(206, 170, 108, 0.55) !important;
@@ -2785,10 +2783,9 @@ html body .nda-win .nda-modelpop {
   background-color: #fdf7ec !important;
   background-image:
     linear-gradient(180deg, rgba(253, 247, 236, 0.12) 0%, rgba(253, 247, 236, 0.34) 34%, rgba(253, 247, 236, 0.78) 58%, rgba(253, 247, 236, 0.96) 76%, #fdf7ec 100%),
-    linear-gradient(90deg, rgba(253, 247, 236, 0.84) 0%, rgba(253, 247, 236, 0.38) 42%, rgba(253, 247, 236, 0.08) 100%),
-    url("/mobile/luxury-interior-hd.webp?v=hd1") !important;
-  background-position: center, center, right top !important;
-  background-size: 100% 100%, 100% 100%, 115% auto !important;
+    linear-gradient(90deg, rgba(253, 247, 236, 0.84) 0%, rgba(253, 247, 236, 0.38) 42%, rgba(253, 247, 236, 0.08) 100%) !important;
+  background-position: center, center !important;
+  background-size: 100% 100%, 100% 100% !important;
   background-repeat: no-repeat !important;
   color: #261612 !important;
   border: 1px solid rgba(206, 170, 108, 0.55) !important;
@@ -2895,10 +2892,9 @@ html body .nda-win.nda-gpt .nda-main:has(.nda-agents-page) {
   background-color: #fdf7ec !important;
   background-image:
     linear-gradient(180deg, rgba(253, 247, 236, 0.12) 0%, rgba(253, 247, 236, 0.42) 28%, rgba(253, 247, 236, 0.90) 50%, #fdf7ec 68%),
-    linear-gradient(90deg, rgba(253, 247, 236, 0.84) 0%, rgba(253, 247, 236, 0.38) 46%, rgba(253, 247, 236, 0.10) 100%),
-    url("/mobile/luxury-interior-hd.webp?v=hd1") !important;
-  background-position: center, center, right top !important;
-  background-size: 100% 100%, 100% 100%, 115% auto !important;
+    linear-gradient(90deg, rgba(253, 247, 236, 0.84) 0%, rgba(253, 247, 236, 0.38) 46%, rgba(253, 247, 236, 0.10) 100%) !important;
+  background-position: center, center !important;
+  background-size: 100% 100%, 100% 100% !important;
   background-repeat: no-repeat !important;
   color: #261612 !important;
   filter: none !important;
@@ -2952,7 +2948,7 @@ html body .nda-win .nda-opt-title {
   font-weight: 700 !important;
 }
 
-/* v=27chatgpt11 — HD luxury interior, mobile 390px polish (desktop layout unchanged) */
+/* v=27chatgpt12 — HD luxury interior, mobile 390px polish (desktop layout unchanged) */
 html body .nda-win .nda-lux-sheet,
 html body .nda-win .nda-plus,
 html body .nda-win .nda-more,
@@ -3175,4 +3171,125 @@ html body .nda-win .nda-bot {
     color: #261612 !important;
     -webkit-text-fill-color: #261612 !important;
   }
+}
+
+/* v=27chatgpt12 — silky HD interior fade, no sidebar horizontal scrollbar */
+html body .nda-win.nda-gpt .nda-side-scroll {
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
+  max-width: 100% !important;
+  box-sizing: border-box !important;
+}
+html body .nda-win.nda-gpt .nda-side-scroll > * {
+  max-width: 100% !important;
+  box-sizing: border-box !important;
+}
+html body .nda-win.nda-gpt .nda-side-scroll > .nda-nav {
+  width: calc(100% - 16px) !important;
+  max-width: calc(100% - 16px) !important;
+  margin-left: 8px !important;
+  margin-right: 8px !important;
+  box-sizing: border-box !important;
+}
+html body .nda-win .nda-card,
+html body .nda-win:not(.nd-lux) .ted-panel,
+html body .nda-win .nda-dot-hub,
+html body .nda-win .nda-bot,
+html body .nda-win .nda-code-page,
+html body .nda-win .nda-proj-page,
+html body .nda-win .nda-agents-page,
+html body .nda-win .nda-setbody {
+  position: relative;
+}
+html body .nda-win .nda-plus,
+html body .nda-win .nda-more,
+html body .nda-win .nda-lvs,
+html body .nda-win .nda-modelpop,
+html body .nda-win .nda-card,
+html body .nda-win .ted-panel,
+html body .nda-win .nda-case-pop,
+html body .nda-win.nda-gpt .nda-side,
+html body .nda-win.tg-app .tg-side,
+html body .nda-win.tg-app .nda-side,
+html body .nda-win .nda-page,
+html body .nda-win .nda-dot-hub,
+html body .nda-win .nda-bot,
+html body .nda-win .nda-code-page,
+html body .nda-win .nda-proj-page,
+html body .nda-win .nda-agents-page,
+html body .nda-win .nda-setbody {
+  isolation: isolate;
+  overflow-x: hidden !important;
+}
+html body .nda-win .nda-plus::after,
+html body .nda-win .nda-more::after,
+html body .nda-win .nda-lvs::after,
+html body .nda-win .nda-modelpop::after,
+html body .nda-win .nda-card::after,
+html body .nda-win .ted-panel::after,
+html body .nda-win .nda-case-pop::after,
+html body .nda-win.nda-gpt .nda-side::after,
+html body .nda-win.tg-app .tg-side::after,
+html body .nda-win.tg-app .nda-side::after,
+html body .nda-win .nda-page::after,
+html body .nda-win .nda-dot-hub::after,
+html body .nda-win .nda-bot::after,
+html body .nda-win .nda-code-page::after,
+html body .nda-win .nda-proj-page::after,
+html body .nda-win .nda-agents-page::after,
+html body .nda-win .nda-setbody::after {
+  content: "" !important;
+  display: block !important;
+  position: absolute !important;
+  top: 0 !important;
+  right: 0 !important;
+  left: auto !important;
+  width: 115% !important;
+  height: auto !important;
+  aspect-ratio: 1152 / 864 !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  pointer-events: none !important;
+  z-index: 0 !important;
+  background-color: transparent !important;
+  background-image:
+    linear-gradient(90deg, rgba(253, 247, 236, 0.78) 0%, rgba(253, 247, 236, 0.30) 42%, rgba(253, 247, 236, 0.04) 100%),
+    url("/mobile/luxury-interior-hd.webp?v=hd1") !important;
+  background-position: center, center !important;
+  background-size: 100% 100%, 100% 100% !important;
+  background-repeat: no-repeat !important;
+  mask-image: linear-gradient(180deg, #000 0%, #000 45%, transparent 100%) !important;
+  -webkit-mask-image: linear-gradient(180deg, #000 0%, #000 45%, transparent 100%) !important;
+  mask-size: 100% 100% !important;
+  -webkit-mask-size: 100% 100% !important;
+  mask-repeat: no-repeat !important;
+  -webkit-mask-repeat: no-repeat !important;
+}
+html body .nda-win .nda-plus > *,
+html body .nda-win .nda-more > *,
+html body .nda-win .nda-lvs > *,
+html body .nda-win .nda-modelpop > *,
+html body .nda-win .nda-card > *,
+html body .nda-win .ted-panel > *,
+html body .nda-win .nda-case-pop > *,
+html body .nda-win.nda-gpt .nda-side > *,
+html body .nda-win.tg-app .tg-side > *,
+html body .nda-win.tg-app .nda-side > *,
+html body .nda-win .nda-page > *,
+html body .nda-win .nda-dot-hub > *,
+html body .nda-win .nda-bot > *,
+html body .nda-win .nda-code-page > *,
+html body .nda-win .nda-proj-page > *,
+html body .nda-win .nda-agents-page > *,
+html body .nda-win .nda-setbody > * {
+  position: relative;
+  z-index: 1;
+}
+html body .nda-win .nda-plus::before,
+html body .nda-win .nda-more::before,
+html body .nda-win .nda-lvs::before {
+  position: relative;
+  z-index: 2;
 }
