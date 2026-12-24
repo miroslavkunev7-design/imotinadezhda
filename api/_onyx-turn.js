@@ -98,6 +98,17 @@ async function idFromLinkOrPath(tool, input, timed) {
 }
 async function resolveDocs(tool, input, timed) {
   let touched = false, error = "";
+  /* моделът подава параметрите в най-различен вид: doc_ids като текст, doc_id вместо doc_ids, id вместо doc_id, name/file… */
+  if (typeof input.doc_ids === "string") { input.doc_ids = input.doc_ids.split(/\s*[,;|]\s*|\n/).map((x) => x.trim()).filter(Boolean); touched = true; }
+  if (/^documents\.(inspect|merge)$/.test(tool)) {
+    if (!(Array.isArray(input.doc_ids) && input.doc_ids.length)) { const one = ["doc_id", "id", "document_id", "document", "file", "name", "url", "path"].map((k) => input[k]).find((v) => typeof v === "string" && v.trim()); if (one) { input.doc_ids = [one]; touched = true; } }
+  } else if (/^documents\.download_link$/.test(tool)) {
+    if (!input.id) { const one = ["doc_id", "document_id", "document", "file", "name", "url", "path"].map((k) => input[k]).find((v) => typeof v === "string" && v.trim()); if (one) { input.id = one; touched = true; } }
+  } else if (!input.doc_id && !input.job_id) {
+    const one = ["id", "document_id", "document", "file", "name", "doc", "filename"].map((k) => input[k]).find((v) => typeof v === "string" && v.trim());
+    if (one) { input.doc_id = one; touched = true; }
+    else if (Array.isArray(input.doc_ids) && input.doc_ids.length === 1 && typeof input.doc_ids[0] === "string") { input.doc_id = input.doc_ids[0]; delete input.doc_ids; touched = true; }
+  }
   const direct = await idFromLinkOrPath(tool, input, timed);
   if (direct) {
     const key = /download_link$/.test(tool) ? "id" : "doc_id";
@@ -130,6 +141,9 @@ async function resolveDocs(tool, input, timed) {
     input.doc_ids = out;
   }
   if (!touched) return null;
+  /* остатъци от името (doc_id: „Лична карта…“, name, file, url…) не се подават на инструмента */
+  const own = /download_link$/.test(tool) ? "id" : /^documents\.(inspect|merge)$/.test(tool) ? "doc_ids" : "doc_id";
+  for (const k of ID_KEYS.concat(NAME_KEYS, ["doc", "filename"])) if (k !== own && typeof input[k] === "string" && !IS_ID(input[k]) && !(k === "path" && /^documents\.(translate|translate_for_bank|merge)$/.test(tool))) delete input[k];
   return { input, error };
 }
 
