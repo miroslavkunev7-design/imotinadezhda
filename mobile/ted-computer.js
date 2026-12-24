@@ -185,7 +185,7 @@ dialog.manual {
 `;
 const icon=d=>'<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+d+'"/></svg>';
 const markup=`<dialog aria-labelledby="heading" lang="bg">
-<header>${icon('M2 4h20v13H2zM12 17v4M7 21h10')}<h2 id="heading">Компютърът на Тед</h2>
+<header>${icon('M2 4h20v13H2zM12 17v4M7 21h10')}<h2 id="heading">Компютърът на DeepShark</h2>
 <button id="close" type="button" aria-label="Затвори компютъра">${icon('M6 6l12 12M6 18 18 6')}</button></header>
 <main>
 <section id="home">

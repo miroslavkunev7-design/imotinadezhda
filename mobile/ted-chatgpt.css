@@ -2265,3 +2265,63 @@ html body .nda-win .nda-proj-grid button {
     font-size: 36px !important;
   }
 }
+
+/* v=27chatgpt7 — espresso + menu titles, cream MK monogram */
+html body .nda-win.nda-gpt .nda-c .nda-plus,
+html body .nda-win.nda-gpt .nda-plus,
+html body .nda-win .nda-plus {
+  background: #fffdf8 !important;
+  background-image: linear-gradient(180deg, #fffdf8 0%, #faf3e4 100%) !important;
+  color: #261612 !important;
+}
+html body .nda-win.nda-gpt .nda-c .nda-plus button,
+html body .nda-win.nda-gpt .nda-plus button,
+html body .nda-win .nda-plus button,
+html body .nda-win.nda-gpt .nda-c .nda-plus button span,
+html body .nda-win.nda-gpt .nda-plus button span,
+html body .nda-win .nda-plus button span,
+html body .nda-win.nda-gpt .nda-c .nda-plus input,
+html body .nda-win .nda-plus input {
+  color: #261612 !important;
+  -webkit-text-fill-color: #261612 !important;
+  font-weight: 700 !important;
+}
+html body .nda-win.nda-gpt .nda-c .nda-plus button small,
+html body .nda-win.nda-gpt .nda-plus button small,
+html body .nda-win .nda-plus button small,
+html body .nda-win.nda-gpt .nda-c .nda-plus kbd,
+html body .nda-win .nda-plus kbd {
+  color: #5a4438 !important;
+  -webkit-text-fill-color: #5a4438 !important;
+}
+html body .nda-win.nda-gpt .nda-c .nda-plus .nda-kicker,
+html body .nda-win.nda-gpt .nda-plus .nda-kicker,
+html body .nda-win .nda-plus .nda-kicker {
+  color: #6b0d28 !important;
+  -webkit-text-fill-color: #6b0d28 !important;
+}
+html body .nda-win.nda-gpt .nda-c .nda-plus button:hover,
+html body .nda-win.nda-gpt .nda-c .nda-plus button.on,
+html body .nda-win.nda-gpt .nda-plus button:hover,
+html body .nda-win.nda-gpt .nda-plus button.on,
+html body .nda-win .nda-plus button:hover,
+html body .nda-win .nda-plus button.on {
+  background: rgba(122, 16, 46, 0.08) !important;
+  color: #261612 !important;
+  -webkit-text-fill-color: #261612 !important;
+}
+html body .nda-win.nda-gpt .nda-c .nda-plus button:hover span,
+html body .nda-win.nda-gpt .nda-c .nda-plus button.on span,
+html body .nda-win .nda-plus button:hover span,
+html body .nda-win .nda-plus button.on span {
+  color: #261612 !important;
+  -webkit-text-fill-color: #261612 !important;
+}
+html body .nda-win.nda-gpt .nda-side .nda-user i,
+html body .nda-win.nda-gpt .nda-user i {
+  background: #5e0b22 !important;
+  color: #FFFDF8 !important;
+  -webkit-text-fill-color: #FFFDF8 !important;
+  font-weight: 800 !important;
+  border: 1px solid #d4b072 !important;
+}
