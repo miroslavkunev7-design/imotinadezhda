@@ -794,11 +794,14 @@ const MASCOT_DEFAULTS = {
 };
 const MASCOT_CYCLE = MASCOTS.filter((f) => !["dot-03-panther.webp", "dot-10-lion.webp", "dot-02-owl.webp", "dot-08-chameleon.webp", "dot-04-wolf.webp"].includes(f));
 
+function mascotSrc(file) {
+  return "/mobile/avatars/dot/" + file + "?v=ice3d";
+}
 function mascotFile(agent) {
   const raw = String((agent && (agent.avatar_icon || agent.avatar || agent.avatar_url)) || "").trim();
-  const file = raw.split("/").pop();
+  const file = raw.split("/").pop().split("?")[0];
   if (MASCOTS.includes(file)) return file;
-  const slug = raw.replace(/^dot-/, "").replace(/\.webp$/i, "");
+  const slug = file.replace(/^dot-/, "").replace(/\.webp$/i, "");
   const bySlug = MASCOTS.find((f) => f === "dot-" + slug + ".webp" || f.includes(slug));
   if (raw && bySlug) return bySlug;
   const id = String((agent && agent.id) || "").toLowerCase();
@@ -814,17 +817,17 @@ function mascotHtml(agent, size, index) {
   const s = size || 60;
   const i = Number(index) || 0;
   const alt = (agent && agent.name) || "Dot";
-  return '<span class="nda-mascot-wrap nda-ice-stage" style="--nda-i:' + i + ";width:" + s + "px;height:" + s + 'px"><span class="nda-mascot-frame nda-ice-pedestal"><img class="nda-mascot" src="/mobile/avatars/dot/' + file + '" alt="' + escapeHtml(alt) + '" width="' + s + '" height="' + s + '"></span></span>';
+  return '<span class="nda-mascot-wrap nda-ice-stage" style="--nda-i:' + i + ";width:" + s + "px;height:" + s + 'px"><span class="nda-mascot-frame nda-ice-pedestal"><img class="nda-mascot" src="' + mascotSrc(file) + '" alt="' + escapeHtml(alt) + '" width="' + s + '" height="' + s + '"></span></span>';
 }
 function mascotPicker(selected) {
   const cur = mascotFile({ avatar_icon: selected });
   return '<input type="hidden" name="avatar_icon" value="' + escapeHtml(cur) + '"><div class="nda-mascot-grid" role="listbox" aria-label="Избери аватар">' +
-    MASCOTS.map((file, i) => '<button type="button" class="nda-mascot-pick nda-mascot-wrap nda-ice-stage' + (file === cur ? " on" : "") + '" data-mascot="' + file + '" aria-label="' + file + '" style="--nda-i:' + i + '"><span class="nda-mascot-frame nda-ice-pedestal"><img class="nda-mascot" src="/mobile/avatars/dot/' + file + '" alt=""></span></button>').join("") +
+    MASCOTS.map((file, i) => '<button type="button" class="nda-mascot-pick nda-mascot-wrap nda-ice-stage' + (file === cur ? " on" : "") + '" data-mascot="' + file + '" aria-label="' + file + '" style="--nda-i:' + i + '"><span class="nda-mascot-frame nda-ice-pedestal"><img class="nda-mascot" src="' + mascotSrc(file) + '" alt=""></span></button>').join("") +
     "</div>";
 }
 function mascotGallery() {
   return '<section class="nda-dot-gallery" aria-label="Галерия с 25 ледени фигурки"><h2>Ледени фигурки</h2><div class="nda-mascot-grid">' +
-    MASCOTS.map((file, i) => '<span class="nda-mascot-pick nda-mascot-wrap nda-ice-stage" style="--nda-i:' + i + '"><span class="nda-mascot-frame nda-ice-pedestal"><img class="nda-mascot" src="/mobile/avatars/dot/' + file + '" alt="' + file + '"></span></span>').join("") +
+    MASCOTS.map((file, i) => '<span class="nda-mascot-pick nda-mascot-wrap nda-ice-stage" style="--nda-i:' + i + '"><span class="nda-mascot-frame nda-ice-pedestal"><img class="nda-mascot" src="' + mascotSrc(file) + '" alt="' + file + '"></span></span>').join("") +
     "</div></section>";
 }
 function bindMascotTilt(root) {
