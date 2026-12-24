@@ -59,7 +59,7 @@ export function openConnectModal(win, plugin, token, onDone) {
   const fields = Array.isArray(plugin.fields) && plugin.fields.length ? plugin.fields : DEFAULT_PLUGINS.find((p) => p.id === plugin.id)?.fields || [{ id: "username", label: "Потребител", type: "text" }, { id: "password", label: "Парола", type: "password" }];
   let saveMode = "vault", perm = plugin.permission || "ask";
   box.hidden = false;
-  box.innerHTML = '<form class="nda-card" autocomplete="off">' +
+  box.innerHTML = '<form class="nda-card nda-lux-sheet" autocomplete="off">' +
     '<div style="display:flex;gap:8px;align-items:center"><span aria-hidden="true">🔒</span><span class="nda-plug-ico">' + (plugin.icon || "🔌") + "</span></div>" +
     "<h3>Вписване и свързване с " + escapeHtml(plugin.name || plugin.id) + "</h3>" +
     "<p>Данните се криптират с Fernet AES на Onyx VPS и никога не се показват в чата.</p>" +
@@ -179,11 +179,12 @@ function ensurePage(win) {
   let page = win.querySelector(".nda-page");
   if (!page) {
     page = document.createElement("div");
-    page.className = "nda-page";
+    page.className = "nda-page nda-lux-sheet";
     host.appendChild(page);
   } else if (page.parentElement !== host) {
     host.appendChild(page);
   }
+  page.classList.add("nda-lux-sheet");
   return page;
 }
 
@@ -444,12 +445,12 @@ function mountMoreMenu(win) {
     if (menu) { menu.remove(); return; }
     menu = document.createElement("div");
     menu.setAttribute("data-gpt-more-menu", "1");
-    menu.className = "nda-more";
+    menu.className = "nda-more nda-lux-sheet";
     const on = notifyPref() && typeof Notification !== "undefined" && Notification.permission === "granted";
     menu.innerHTML =
-      '<button type="button" data-more="bubble"><span>🫧 Балонче на десктопа</span><small>Плаващ прозорец над всички приложения</small></button>' +
-      '<button type="button" data-more="notify"><span>🔔 Десктоп известия</span><small data-notify-state>' + (on ? "ВКЛ" : "ИЗКЛ") + "</small></button>" +
-      '<button type="button" data-more="screen"><span>⛶ Цял екран / Компактен</span><small>' + (win.classList.contains("nda-gpt-compact") ? "Компактен" : "Цял екран") + "</small></button>";
+      '<button type="button" data-more="bubble"><span><i class="nda-emo" aria-hidden="true">🫧</i> Балонче на десктопа</span><small>Плаващ прозорец над всички приложения</small></button>' +
+      '<button type="button" data-more="notify"><span><i class="nda-emo" aria-hidden="true">🔔</i> Десктоп известия</span><small data-notify-state>' + (on ? "ВКЛ" : "ИЗКЛ") + "</small></button>" +
+      '<button type="button" data-more="screen"><span><i class="nda-emo" aria-hidden="true">⛶</i> Цял екран / Компактен</span><small>' + (win.classList.contains("nda-gpt-compact") ? "Компактен" : "Цял екран") + "</small></button>";
     header.appendChild(menu);
     menu.addEventListener("click", async (ev) => {
       const btn = ev.target.closest("[data-more]");
@@ -680,20 +681,20 @@ export function attachPlusMenu(win, token, pickChat) {
     let menu = win.querySelector(".nda-plus");
     if (menu) { menu.remove(); return; }
     menu = document.createElement("div");
-    menu.className = "nda-plus";
+    menu.className = "nda-plus nda-lux-sheet";
     const c = foot.querySelector(".nda-c");
     (c || foot).appendChild(menu);
     menu.innerHTML = '<input type="search" placeholder="Търси плъгини..." aria-label="Търси плъгини">';
     const plugins = await loadPlugins(token);
     menu.innerHTML = '<input type="search" placeholder="Търси плъгини...">' +
-      '<button type="button" class="on" data-tool="files"><span>📎 Качи снимки и файлове<small>Снимка, PDF, аудио</small></span><kbd>Ctrl+U</kbd></button>' +
-      '<button type="button" data-tool="image"><span>🖼️ Създай изображение<small>Картина по описание</small></span></button>' +
-      '<button type="button" data-tool="web"><span>🔎 Търсене в интернет<small>Публични страници</small></span></button>' +
-      '<button type="button" data-tool="computer"><span>🖥️ Облачен компютър<small>Браузър на Onyx</small></span></button>' +
-      '<button type="button" data-tool="card"><span>📊 Интерактивна план-карта<small>Етапи и прогрес</small></span></button>' +
-      '<button type="button" data-tool="research"><span>🧠 Дълбоко проучване<small>Повече проверка</small></span></button>' +
-      '<div class="nda-kicker">🔌 Плъгини</div>' +
-      plugins.map((p) => '<button type="button" data-plug="' + p.id + '"><span>🔌 ' + escapeHtml(p.name) + "<small>" + escapeHtml(p.connected ? "Свързан · " + (p.saved_username_masked || "") : p.subtitle) + "</small></span></button>").join("");
+      '<button type="button" class="on" data-tool="files"><span><span class="nda-opt-title"><i class="nda-emo" aria-hidden="true">📎</i> Качи снимки и файлове</span><small>Снимка, PDF, аудио</small></span><kbd>Ctrl+U</kbd></button>' +
+      '<button type="button" data-tool="image"><span><span class="nda-opt-title"><i class="nda-emo" aria-hidden="true">🖼️</i> Създай изображение</span><small>Картина по описание</small></span></button>' +
+      '<button type="button" data-tool="web"><span><span class="nda-opt-title"><i class="nda-emo" aria-hidden="true">🔍</i> Търсене в интернет</span><small>Публични страници</small></span></button>' +
+      '<button type="button" data-tool="computer"><span><span class="nda-opt-title"><i class="nda-emo" aria-hidden="true">🖥️</i> Облачен компютър</span><small>Браузър на Onyx</small></span></button>' +
+      '<button type="button" data-tool="card"><span><span class="nda-opt-title"><i class="nda-emo" aria-hidden="true">📊</i> Интерактивна план-карта</span><small>Етапи и прогрес</small></span></button>' +
+      '<button type="button" data-tool="research"><span><span class="nda-opt-title"><i class="nda-emo" aria-hidden="true">🧠</i> Дълбоко проучване</span><small>Повече проверка</small></span></button>' +
+      '<div class="nda-kicker"><i class="nda-emo" aria-hidden="true">🔌</i> Плъгини</div>' +
+      plugins.map((p) => '<button type="button" data-plug="' + p.id + '"><span><span class="nda-opt-title"><i class="nda-emo" aria-hidden="true">🔌</i> ' + escapeHtml(p.name) + "</span><small>" + escapeHtml(p.connected ? "Свързан · " + (p.saved_username_masked || "") : p.subtitle) + "</small></span></button>").join("");
     menu.onclick = (ev) => {
       const tool = ev.target.closest("[data-tool]"), plug = ev.target.closest("[data-plug]");
       if (tool) {
@@ -984,7 +985,7 @@ function openCreateAgent(win, token, onDone) {
   let box = win.querySelector(".nda-modal");
   if (!box) { box = document.createElement("div"); box.className = "nda-modal"; box.setAttribute("data-ted-modal", "1"); win.appendChild(box); }
   box.hidden = false;
-  box.innerHTML = '<form class="nda-card"><h3>Създай нов агент</h3><label>Име</label><input name="name" maxlength="80" required>' +
+  box.innerHTML = '<form class="nda-card nda-lux-sheet"><h3>Създай нов агент</h3><label>Име</label><input name="name" maxlength="80" required>' +
     '<label>Описание</label><input name="description" maxlength="400"><label>Аватар</label>' + mascotPicker(MASCOT_CYCLE[0]) +
     '<label>Цвят</label><select name="avatar_color"><option>yellow</option><option>orange</option><option>pink</option><option>purple</option><option>green</option><option>blue</option><option>magenta</option></select>' +
     '<label>Системен промпт</label><textarea name="system_prompt" rows="3"></textarea><p class="nda-st"></p>' +
@@ -1038,7 +1039,7 @@ function openEditAgent(win, token, agent, onDone) {
   let box = win.querySelector(".nda-modal");
   if (!box) { box = document.createElement("div"); box.className = "nda-modal"; box.setAttribute("data-ted-modal", "1"); win.appendChild(box); }
   box.hidden = false;
-  box.innerHTML = '<form class="nda-card"><h3>Редактирай агент</h3><label>Име</label><input name="name" maxlength="80" value="' + escapeHtml(agent.name) + '">' +
+  box.innerHTML = '<form class="nda-card nda-lux-sheet"><h3>Редактирай агент</h3><label>Име</label><input name="name" maxlength="80" value="' + escapeHtml(agent.name) + '">' +
     '<label>Описание</label><input name="description" maxlength="400" value="' + escapeHtml(agent.description || "") + '">' +
     '<label>Аватар</label>' + mascotPicker(agent.avatar_icon || agent.avatar) +
     '<label>Цвят</label><select name="avatar_color">' + Object.keys(BLOB_COLORS).map((c) => '<option' + (resolveColor(c) === resolveColor(agent.avatar_color) ? " selected" : "") + ">" + c + "</option>").join("") + "</select>" +
@@ -1059,7 +1060,7 @@ function openAgentMessage(win, token, from, others, preset) {
   let box = win.querySelector(".nda-modal");
   if (!box) { box = document.createElement("div"); box.className = "nda-modal"; box.setAttribute("data-ted-modal", "1"); win.appendChild(box); }
   box.hidden = false;
-  box.innerHTML = '<form class="nda-card nda-agent-msg"><h3>Изпрати задача към друг агент</h3><label>Към агент</label><select name="to">' +
+  box.innerHTML = '<form class="nda-card nda-lux-sheet nda-agent-msg"><h3>Изпрати задача към друг агент</h3><label>Към агент</label><select name="to">' +
     others.map((a) => '<option value="' + escapeHtml(a.id) + '"' + (a.id === preset ? " selected" : "") + ">" + escapeHtml(a.name) + "</option>").join("") +
     '</select><label>Задача</label><textarea name="text" rows="4" placeholder="Напиши задачата..."></textarea><p class="nda-st"></p>' +
     '<button type="submit" class="go">Изпрати</button><button type="button" class="go" data-close style="background:#efefef;color:#0d0d0d;margin-top:8px">Затвори</button></form>';

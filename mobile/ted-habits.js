@@ -9,18 +9,21 @@ dialog{
   color-scheme:light;accent-color:var(--wine);color:var(--ink);
   font:400 15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;
   max-width:none;padding:0;overscroll-behavior:contain;
-  border:0;border-radius:22px;background:#fff;
-  box-shadow:0 20px 68px #39031540,0 3px 12px #3903151c;
+  border:1px solid rgba(206,170,108,.55);border-radius:22px;background-color:#fdf7ec;
+  background-image:linear-gradient(180deg,rgba(253,247,236,.18) 0%,rgba(253,247,236,.42) 38%,rgba(253,247,236,.86) 62%,rgba(253,247,236,.98) 78%,#fdf7ec 100%),linear-gradient(90deg,rgba(253,247,236,.90) 0%,rgba(253,247,236,.48) 42%,rgba(253,247,236,.10) 100%),url("/mobile/crm/assets/co-interior.jpg");
+  background-position:center,center,right top;background-size:100% 100%,100% 100%,cover;background-repeat:no-repeat;
+  box-shadow:0 18px 48px rgba(42,18,12,.26);
   scrollbar-color:#ca9ead transparent;scrollbar-width:thin
 }
 dialog::backdrop{background:#300a194f;-webkit-backdrop-filter:blur(5px);backdrop-filter:blur(5px)}
 header{
   display:flex;align-items:center;gap:10px;padding:13px 17px;min-height:68px;
-  color:#fff;background:linear-gradient(112deg,var(--wine),var(--deep));
-  box-shadow:0 3px 9px #52091e14
+  color:#261612;background:transparent;
+  border-bottom:1px solid rgba(188,152,96,.32);
+  box-shadow:none
 }
 h2,h3,p{margin:0}
-h2{font-size:20px;line-height:1.2;font-weight:700;color:#fff;flex:1;min-width:0;overflow-wrap:anywhere}
+h2{font-size:20px;line-height:1.2;font-weight:700;color:#261612;flex:1;min-width:0;overflow-wrap:anywhere}
 h3{font-size:17px;color:var(--deep)}
 p,small,output{overflow-wrap:anywhere;white-space:pre-wrap;margin:0;color:var(--muted)}
 small,output{display:block;font-size:14px;line-height:1.45}
@@ -48,9 +51,9 @@ button.primary:hover:enabled{background:var(--deep);border-color:var(--deep)}
 button:active:enabled{filter:brightness(.95)}
 :focus-visible{outline:2px solid var(--wine);outline-offset:3px}
 input:focus,textarea:focus,select:focus{border-color:var(--wine);outline:0;box-shadow:0 0 0 3px #740e2d1f}
-header button{border-radius:11px;min-height:39px;width:39px;flex:none;padding:0;font-size:18px;background:#ffffff0f;border:1px solid #ffffff59;color:#fff}
-header button:hover:enabled{background:#ffffff29;border-color:#ffffff99}
-header button:focus-visible{outline-color:#fff}
+header button{border-radius:11px;min-height:39px;width:39px;flex:none;padding:0;font-size:18px;background:rgba(255,253,248,.78);border:1px solid rgba(206,170,108,.55);color:#261612}
+header button:hover:enabled{background:rgba(122,16,46,.08);border-color:rgba(206,170,108,.7)}
+header button:focus-visible{outline-color:#6b0d28}
 @media(max-width:500px){
   header{min-height:62px;padding:11px 13px;gap:8px}h2{font-size:18px}
 }
@@ -100,7 +103,7 @@ export async function openHabits({token,mode='learn',url='',goal='',task='',desk
   if(pending||document.querySelector('[data-ted-modal],#ted-computer')) return;
   if(mode==='computer'){
     pending=true;
-    try{return (await import('/mobile/ted-computer.js?v=27chatgpt9')).openComputer({token,url,task});}
+    try{return (await import('/mobile/ted-computer.js?v=27chatgpt10')).openComputer({token,url,task});}
     finally{pending=false;}
   }
   const daily=mode==='daily';
