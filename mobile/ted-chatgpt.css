@@ -2326,7 +2326,7 @@ html body .nda-win.nda-gpt .nda-user i {
   border: 1px solid #d4b072 !important;
 }
 
-/* v=27chatgpt8 — ice-3D figurines, opaque ivory subpages, composer hide, safe-area */
+/* v=27chatgpt9 — ice-3D figurines, opaque ivory subpages, composer hide, safe-area */
 html, body { overflow-x: hidden; max-width: 100%; }
 html body .nda-win.nda-gpt,
 html body .nda-win.tg-app {
@@ -2673,4 +2673,52 @@ html.nda-ios-standalone body .nda-win .nda-dot-top {
 @media (prefers-reduced-motion: reduce) {
   html body .nda-win .nda-mascot-wrap,
   html body .nda-win .nda-ice-stage { animation: none !important; }
+}
+
+/* v=27chatgpt9 — ice3d cache-bust, composer mini-figurine, crisp subpage title */
+html body .nda-win.nda-gpt .nda-c .nda-lv img.nda-lv-face,
+html body .nda-win.tg-app .nda-c .nda-lv img.nda-lv-face,
+html body .nda-win .nda-c .nda-lv img.nda-mascot.nda-lv-face {
+  width: 22px !important;
+  height: 22px !important;
+  min-width: 22px !important;
+  flex: 0 0 22px !important;
+  object-fit: contain !important;
+  background: transparent !important;
+  border: none !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  filter: none !important;
+}
+html body .nda-win .nda-c .nda-lv .nda-mascot-wrap,
+html body .nda-win .nda-c .nda-lv .nda-ice-stage,
+html body .nda-win .nda-c .nda-lv .nda-mascot-frame,
+html body .nda-win .nda-c .nda-lv .nda-ice-pedestal {
+  display: contents !important;
+  width: auto !important;
+  height: auto !important;
+  min-width: 0 !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  animation: none !important;
+}
+html body .nda-win.nda-subpage .nda-h .nda-t b,
+html body .nda-win.nda-subpage .nda-h .nda-t b.nda-glass-text,
+html body .nda-win.nda-gpt .nda-main:has(.nda-page:not([hidden])) .nda-h .nda-t b,
+html body .nda-win.nda-gpt .nda-main:has(.nda-page:not([hidden])) .nda-h .nda-t b.nda-glass-text {
+  background: none !important;
+  background-image: none !important;
+  -webkit-background-clip: unset !important;
+  background-clip: unset !important;
+  color: #261612 !important;
+  -webkit-text-fill-color: #261612 !important;
+  opacity: 1 !important;
+  text-shadow: none !important;
+  filter: none !important;
+  animation: none !important;
 }
