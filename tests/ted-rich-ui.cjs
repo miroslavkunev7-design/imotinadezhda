@@ -172,8 +172,11 @@ assert.match(composed, /4 документа без уточнен брой ст
 assert.doesNotMatch(composed, /<script>/);
 assert.match(composed, /&lt;script&gt;/);
 assert.match(composed, /data-gc-theme-toggle/);
-assert.match(composed, /--gc-accent:#22c55e/);
-assert.match(src, /--gc-bg:var\(--gc-bg\)|--gc-bg:#0d0e11/);
+assert.match(composed, /color:var\(--gc-text,#0f172a\)/);
+assert.doesNotMatch(composed, /ted-gc-row[\s\S]{0,80}color:#ffffff/);
+assert.doesNotMatch(composed, /ted-gc-stats[\s\S]{0,120}color:#ffffff/);
+assert.match(composed, /--gc-accent:#16a34a/);
+assert.match(src, /--gc-bg:var\(--gc-bg\)|--gc-bg:#0d0e11|--gc-bg:#ffffff/);
 assert.match(src, /gcHex/);
 
 const themed = renderUiBlocks([
@@ -254,5 +257,21 @@ assert.match(src, /audio\/\*,\.wav,\.mp3,\.m4a,\.ogg,\.webm/);
 assert.match(src, /DeepShark · Onyx 7\.3/);
 assert.match(src, /voice_token/);
 assert.match(src, /nda-dot/);
+
+const titled = renderUiBlocks([{
+  type: "graphic_card",
+  title: "Сделка с Имот в Шумен",
+  sections: [{ type: "kpi_hero", rows: [{ label: "Бюджет", value: "120 000 €" }, { label: "Статус", value: "Активна сделка" }] }]
+}]);
+assert.match(titled, /ted-gc-title/);
+assert.match(titled, /Сделка с Имот в Шумен/);
+assert.match(titled, /120 000 €/);
+assert.match(titled, /Активна сделка/);
+assert.match(titled, /color:var\(--gc-text,#0f172a\)/);
+assert.doesNotMatch(titled, /<b style="color:#ffffff">/);
+assert.match(src, /\.nda-m\.a h5\.ted-h\{color:#1a1216\}/);
+const gptCss = fs.readFileSync(path.join(__dirname, "..", "mobile", "ted-chatgpt.css"), "utf8");
+assert.match(gptCss, /v=27chatgpt16/);
+assert.match(gptCss, /\.nda-m\.a h5\.ted-h[\s\S]{0,180}#1a1216/);
 
 console.log("ted-rich-ui: ok");
