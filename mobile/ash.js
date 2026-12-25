@@ -285,14 +285,14 @@
     var ext = ((/\.([a-z0-9]{1,6})$/i.exec(f && f.name || "") || [])[1] || "").toLowerCase();
     return { wav: "audio/wav", mp3: "audio/mpeg", m4a: "audio/mp4", ogg: "audio/ogg", webm: "audio/webm" }[ext] || "";
   }
-  function fileData(f, any) {
+  function fileData(f, any, side) {
     return new Promise(function (ok) {
       var r = new FileReader();
       r.onload = function () {
         var raw = { name: f.name, mime: f.type || "application/octet-stream", data: String(r.result).split(",")[1] };
         var am = audioMimeOf(f); if (am) { raw.mime = am; return ok(raw); }
         if (f.type === "application/pdf" || (any && !/^image\//.test(f.type))) return ok(raw);
-        var im = new Image(); im.onload = function () { var k = Math.min(1, 1400 / Math.max(im.width, im.height)), c = document.createElement("canvas"); c.width = im.width * k; c.height = im.height * k; c.getContext("2d").drawImage(im, 0, 0, c.width, c.height); ok({ name: f.name, mime: "image/jpeg", data: c.toDataURL("image/jpeg", .85).split(",")[1] }); };
+        var im = new Image(); im.onload = function () { var k = Math.min(1, (side || 1400) / Math.max(im.width, im.height)), c = document.createElement("canvas"); c.width = im.width * k; c.height = im.height * k; c.getContext("2d").drawImage(im, 0, 0, c.width, c.height); ok({ name: f.name, mime: "image/jpeg", data: c.toDataURL("image/jpeg", .85).split(",")[1] }); };
         im.onerror = function () { ok(any ? raw : null); }; im.src = r.result;
       };
       r.onerror = function () { ok(null); }; r.readAsDataURL(f);
@@ -589,6 +589,7 @@
   var N8N_SID = (function () { try { var k = "nd-ted-n8n-sid", v = localStorage.getItem(k); if (!v) { v = (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2)); localStorage.setItem(k, v); } return v; } catch (e) { return "s" + Date.now(); } })();
   /* прикачени файлове и глас към агента (само за влезли служители): качват се в nd-files/ted-chat/<гггг-мм>/ (както bank.html),
      получават линк за 7 дни и отиват към n8n в блок [ATTACHMENTS] в текста + поле "attachments" */
+  var CHAT_MAX_FILES = 8;   /* превод, PDF и запис на файлове в CRM чата; за анализ от модела – до 3 */
   var N8N_MAX_FILES = 6, N8N_MAX_MB = 20, ATT_RE = /\n*\[ATTACHMENTS\][\s\S]*?\[\/ATTACHMENTS\]\n*/g;
   var AUTO_TXT = /^(\(гласово съобщение\)|Анализирай прикачените файлове\.)$/;
   var EXT = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/gif": "gif", "application/pdf": "pdf", "audio/webm": "webm", "audio/mp4": "m4a", "audio/aac": "aac", "audio/ogg": "ogg", "audio/mpeg": "mp3", "audio/wav": "wav" };
@@ -660,14 +661,15 @@
     var t = String(text || "").trim(); if (!t || t.length > 240 || AUTO_TXT.test(t)) return null;
     var fresh = !!(att && att.length), files = (fresh ? att : recentFiles()).filter(function (a) { return a && a.path && (a.kind === "image" || a.kind === "pdf"); });
     if (!files.length) return null;
-    var l = t.toLowerCase(); if (FC_ASK.test(l)) return null;                                     /* въпрос или друга задача → агентът */
+    var l = t.toLowerCase(), trAsk = /превед|превежд|превод/.test(l) && !/имейл|мейл|e-?mail|анализ|сравни|обобщ|обясни|какво\s+пише|изпрати\s+(го|ги|я)?\s*(на|до)/.test(l);
+    if (!trAsk && FC_ASK.test(l)) return null;                                     /* въпрос или друга задача → агентът */
     if (!fresh && !FC_REF.test(l)) return null;                                                   /* без нов файл командата трябва да сочи към файловете */
-    var tr = /превед|превод/.test(l), join = /обедин|събери|слей|комбинир|групир|сглоби/.test(l), make = /направи|преобразув|превърни|конвертир|стани|станат/.test(l),
+    var tr = trAsk || /превед|превод/.test(l), join = /обедин|събери|слей|комбинир|групир|сглоби/.test(l), make = /направи|преобразув|превърни|конвертир|стани|станат/.test(l),
       pdfW = /pdf|пдф|(във?|на|един|общ|едно|единен)\s+файл|един\s+документ|общ\s+документ|направи\s+(го\s+|ги\s+)?файл|файл\s+от\s+(снимк|тях|тези)/.test(l), img = files.some(function (f) { return f.kind === "image"; }),
       grp = /по\s+(вид|видове|тип|типове|документ)/.test(l) && /групир|раздел|подреди|сортир|събери/.test(l),
       put = /прикач|добав|запиш|запаз|качи|сложи|вкарай|постав/.test(l), tg = fcTarget(t), fl = files.map(function (f) { return { path: f.path, name: f.name, mime: f.mime }; });
     if (tr) {
-      if (files.length > 4 || (files.length > 1 && (join || /един|общ/.test(l)))) return null;   /* превод + обединяване на много файлове → агентът */
+      if (files.length > CHAT_MAX_FILES || (files.length > 1 && (join || /един\s+(общ|pdf|файл|документ)|общ\s/.test(l)))) return null;   /* превод + обединяване на много файлове → агентът */
       var lm = /на\s+(английски|немски|руски|турски|румънски|гръцки|украински|италиански|френски|испански|български)/.exec(l), LG = { "английски": "en", "немски": "de", "руски": "ru", "турски": "tr", "румънски": "ro", "гръцки": "el", "украински": "uk", "италиански": "it", "френски": "fr", "испански": "es", "български": "bg" };
       return { kind: "translate", files: fl, target: lm ? LG[lm[1]] : "bg", client_name: tg.client_name, orig: /оригинал/.test(l) };
     }
@@ -720,25 +722,27 @@
       });
     }
     if (cmd.kind === "translate") {
-      var ok = [], bad = [], hard2 = false, stop2 = null, k = 0;
-      var nx = function () {
-        if (k >= cmd.files.length || stop2) return Promise.resolve();
-        var f = cmd.files[k++];
-        return toolCall(tok, "documents.translate", { path: f.path, name: f.name, mime: f.mime, target: cmd.target, append_original: !!cmd.orig, client_name: cmd.client_name }, 85000, signal).then(function (j) {
-          if (j.ok && j.result && j.result.download_url) ok.push(j.result);
-          else if (fcUserError(j)) { if (j.status === 404 || j.status === 409) stop2 = j.error; else bad.push(f.name + " – " + j.error); }
-          else if (j.status === 429 || j.status === 502) bad.push(f.name + " – " + (j.error || "AI не отговори"));
-          else hard2 = true;
-          return nx();
+      /* всеки файл е отделна задача: преводът върви в чата с напредък и готовият файл се показва под отговора */
+      var jobs = [], ready = [], bad = [], k = 0;
+      var one = function () {
+        if (k >= cmd.files.length) return Promise.resolve();
+        var f = cmd.files[k++], pic = /^image\//.test(f.mime || "");
+        return toolCall(tok, "documents.translate", { path: f.path, name: f.name, mime: f.mime, append_original: !!cmd.orig, client_name: cmd.client_name, max_ms: 3000 }, 85000, signal).then(function (j) {
+          var x = j && j.ok && j.result;
+          if (x && x.status === "in_progress" && x.job_id) jobs.push({ job_id: x.job_id, name: f.name, total_pages: x.total_pages || 0, picture: pic });
+          else if (x && x.download_url) ready.push(x);
+          else bad.push(f.name + " – " + ((j && j.error) || "преводът не тръгна"));
+          return one();
         });
       };
-      return nx().then(function () {
-        if (stop2 && !ok.length) return fcDone("Не го преведох: " + stop2, ["documents.translate"], true);
-        if (!ok.length) return hard2 || !bad.length ? null : fcDone("Преводът не се получи: " + bad.join("; "), ["documents.translate"], true);
-        rememberFiles(ok.map(function (r) { return { kind: "pdf", name: r.name, mime: "application/pdf", path: r.path }; }));
-        var cl = ok[0].client;
-        return fcDone("✔ Преведох " + ok.length + (ok.length === 1 ? " файл" : " файла") + (cl ? " и записах превода при клиент " + cl.name + " (Документи → Преводи)." : ". Преводът не е записан при клиент – напишете „добави го към клиент <име>“.") +
-          "\n" + ok.map(function (r) { return "[" + r.name + "](" + r.download_url + ")"; }).join("\n") + "\nАвтоматичен превод – за преглед, не е заверен." + (bad.length || hard2 ? "\nНе се преведоха: " + (bad.join("; ") || "останалите файлове – опитайте отново") : ""), ["documents.translate"]);
+      return Promise.all([one(), one()]).then(function () {
+        var n = jobs.length + ready.length;
+        if (!n) return fcDone("Преводът не се получи: " + bad.join("; "), ["documents.translate"], true);
+        if (ready.length) rememberFiles(ready.map(function (r) { return { kind: "pdf", name: r.name, mime: "application/pdf", path: r.path }; }));
+        var d = fcDone((jobs.length ? "Превеждам " + (n === 1 ? "файла" : n + " файла") + " на български. Готовото се показва тук." : "✔ Преведох " + (n === 1 ? "файла." : n + " файла.")) +
+          (ready.length ? "\n" + ready.map(function (r) { return "[" + r.name + "](" + r.download_url + ")"; }).join("\n") : "") +
+          (cmd.target && cmd.target !== "bg" ? "\nПреводът засега е само на български." : "") + (bad.length ? "\nНе се преведоха: " + bad.join("; ") : ""), ["documents.translate"]);
+        d.jobs = jobs; return d;
       });
     }
     return Promise.resolve(null);
@@ -966,8 +970,25 @@
         });
       });
   }
+  /* Onyx: ясна команда върху прикачени файлове (превод, PDF, запис при клиент) се изпълнява направо, без модела. null = към модела. */
+  function filesDirect(history, extra) {
+    var last = history[history.length - 1] || {}, fl = (last.files || []).filter(function (f) { return f && f.data; }), text = String(last.text || "").trim();
+    if (!staffCtx || !inCrmPath() || !fl.length || fl.some(function (f) { return !/^(image\/|application\/pdf)/.test(f.mime || ""); })) return Promise.resolve(null);
+    if (!fileCommand(text, fl.map(function (f) { return { kind: kindOf(f.mime), name: f.name, mime: f.mime, path: "x" }; })))
+      return Promise.resolve(fl.length > 3 ? { ok: false, code: "files", error: "За въпрос към файловете прикачете до 3 наведнъж. Превод, един общ PDF и запис при клиент стават с до " + CHAT_MAX_FILES + "." } : null);
+    return token().then(function (tok) {
+      if (!tok) return null;
+      return Promise.all(fl.map(function (f) { return upFile(tok, f); })).then(function (att) {
+        att = att.filter(Boolean); rememberFiles(att);
+        var cmd = fileCommand(text, att); return cmd ? runFileCommand(tok, cmd, extra.signal) : null;
+      });
+    }).then(function (d) { if (d) { d.model = ONYX_ID; d.model_name = "DeepShark"; } return d; }, function (e) { if (e && e.name === "AbortError") throw e; return { ok: false, code: "files", error: (e && e.message) || "Файловете не се качиха. Опитайте отново." }; });
+  }
   function askSite(history, extra) {
     extra = extra || {};
+    return filesDirect(history, extra).then(function (d) { return d || askSiteModel(history, extra); });
+  }
+  function askSiteModel(history, extra) {
     return sbReady.then(function () {
       if (!runtimeCfg || !runtimeCfg.available) return askSiteJson(history, extra);
       return askSiteStream(history, extra).then(function (j) { return j || askSiteJson(history, extra); }, function () {
@@ -1302,11 +1323,12 @@
   /* markdown links and bare URLs become real links; PDF links get a download badge */
   /* ---- превод за банка във фонов режим: следи задачата през /api/tools (до 240 s на стъпка), показва „Преведени X от Y“ и накрая
      бутон за всеки PDF (над 200 стр. → няколко части). Не зависи от лимита на чата (120 s). ---- */
-  function trJob(w, jb) {
+  function trJob(w, jb, onEnd) {
+    var ended = false; function end() { if (!ended) { ended = true; if (onEnd) onEnd(); } }
     var box = document.createElement("div"); box.className = "nda-trjob";
     box.style.cssText = "margin-top:10px;padding:10px 12px;border-radius:14px;background:rgba(255,255,255,.75);border:1px solid rgba(122,16,40,.18);font-size:14px";
     var bar = '<div style="height:6px;border-radius:6px;background:rgba(122,16,40,.12);overflow:hidden;margin-top:6px"><i style="display:block;height:100%;width:0;background:#7a1028;transition:width .4s"></i></div>';
-    box.innerHTML = '<b>Превод за банка</b> · ' + esc(jb.name || "") + '<div class="st">Започвам… (' + (jb.total_pages || "?") + ' стр.)</div>' + bar;
+    box.innerHTML = '<b>Превод</b> · ' + esc(jb.name || "") + '<div class="st">Започвам… (' + (jb.total_pages || "?") + ' стр.)</div>' + bar;
     w.appendChild(box);
     var st = box.querySelector(".st"), fill = box.querySelector("i"), tries = 0, stopped = false;
     function step() {
@@ -1317,7 +1339,7 @@
         var res = v && v.result;
         if (!v || !v.ok || !res) {
           if (v && v.http >= 500 && tries++ < 3) { st.textContent = "Връзката прекъсна – продължавам…"; setTimeout(step, 3000); return; }
-          stopped = true; st.innerHTML = '<span style="color:#b00020">' + esc((v && v.error) || "Преводът спря.") + '</span> <button type="button" style="margin-left:6px">Продължи</button>';
+          stopped = true; end(); st.innerHTML = '<span style="color:#b00020">' + esc((v && v.error) || "Преводът спря.") + '</span> <button type="button" style="margin-left:6px">Продължи</button>';
           st.querySelector("button").onclick = function () { stopped = false; tries = 0; st.textContent = "Продължавам…"; step(); };
           return;
         }
@@ -1331,8 +1353,12 @@
           return '<a href="' + esc(f.download_url) + '" target="_blank" rel="noopener" style="display:inline-block;margin:6px 6px 0 0;padding:6px 12px;border-radius:999px;background:#7a1028;color:#fff;text-decoration:none">📄 ' + esc(f.name) + "</a>";
         }).join("") + (res.warnings && res.warnings.length ? '<div style="margin-top:6px;font-size:12px;opacity:.75">' + esc(res.warnings.slice(0, 4).join(" · ")) + "</div>" : "");
         tedPdfActions(st, "translation");
+        rememberFiles(files.map(function (f) { return { kind: "pdf", name: f.name, mime: "application/pdf", path: f.path }; }));
+        var ha = hist.filter(function (m) { return m && m.role === "assistant"; }).slice(-1)[0];
+        if (ha) { ha.text += "\n" + files.map(function (f) { return "[" + f.name + "](" + f.download_url + ")"; }).join("\n"); save(); }
+        end();
         try { window.dispatchEvent(new CustomEvent("nd-data-changed")); } catch (e) {}
-      }).catch(function (e) { if (tries++ < 3) { setTimeout(step, 3000); return; } stopped = true; st.textContent = "Няма връзка: " + ((e && e.message) || ""); });
+      }).catch(function (e) { if (tries++ < 3) { setTimeout(step, 3000); return; } stopped = true; end(); st.textContent = "Няма връзка: " + ((e && e.message) || ""); });
     }
     step();
   }
@@ -2524,7 +2550,7 @@
         });
         taSync();
       }
-      function stageProperty(text,attached){if(files.length+attached.length>(isN8n()?N8N_MAX_FILES:3))return false;ta.value=(ta.value?ta.value+'\n\n':'')+text;files=files.concat(attached);showFiles();ta.dispatchEvent(new Event('input'));ta.focus();return true;}
+      function stageProperty(text,attached){if(files.length+attached.length>(isN8n()?N8N_MAX_FILES:staffCtx?CHAT_MAX_FILES:3))return false;ta.value=(ta.value?ta.value+'\n\n':'')+text;files=files.concat(attached);showFiles();ta.dispatchEvent(new Event('input'));ta.focus();return true;}
       var prop=el.querySelector('[data-ted-property]'),docs=el.querySelector('[data-ted-docs]');
       if(prop)prop.onclick=function(){tedProperties(stageProperty,pickChat);};if(docs)docs.onclick=tedDocuments;
       function finishWait(w, html) { w.classList.remove("wait"); busy = false; w.innerHTML = html; followChat(); }
@@ -2613,7 +2639,7 @@
           b = w.querySelector(".nda-rt"); if (b) b.onmousedown = function (e) { e.preventDefault(); };
           if (wrote) try { window.dispatchEvent(new CustomEvent("nd-data-changed")); } catch (e) {}
         }
-        Promise.all(fs.map(function (f) { return fileData(f, anyF); })).then(function (fd) {
+        Promise.all(fs.map(function (f) { return fileData(f, anyF, staffCtx && /превед|превежд|превод/i.test(text || "") ? 2600 : 0); /* снимка за превод – дребният текст да се чете */ })).then(function (fd) {
           var previewFiles=[];
           fd.filter(function(f){return f && /^image\//.test(f.mime);}).forEach(function(f){var im=document.createElement('img');im.className='ted-chat-img';im.alt=f.name;im.src='data:'+f.mime+';base64,'+f.data;ub.appendChild(im);});
           var previewPromise=Promise.all(fs.filter(function(f){return /^image\//.test(f.type);}).map(function(f){return new Promise(function(resolve){var img=new Image(),url=URL.createObjectURL(f);img.onload=function(){var k=Math.min(1,480/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=Math.max(1,Math.round(img.width*k));c.height=Math.max(1,Math.round(img.height*k));c.getContext('2d').drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(url);resolve({name:f.name,preview:c.toDataURL('image/jpeg',.65)});};img.onerror=function(){URL.revokeObjectURL(url);resolve(null);};img.src=url;});})).then(function(items){previewFiles=items.filter(Boolean);});
@@ -2661,7 +2687,7 @@
             if ((voice && prefs.autoSpeak !== "never") || prefs.autoSpeak === "always") { var sb = w.querySelector(".nda-say"); if (sb) sb.click(); } /* гласов въпрос → гласов отговор (според настройката) */
             if (changedData(j.actions)) try { window.dispatchEvent(new CustomEvent("nd-data-changed")); } catch (e) {}
             if (j.video && window.NDVideo) try { window.NDVideo.fromChat(j.video, fs); } catch (e) {} /* „направи видео на обява #…“ → умението „AI Видео на имот“ */
-            if (j.jobs && j.jobs.length) j.jobs.forEach(function (jb) { trJob(w, jb); }); /* /translate-for-bank: дългият превод се довършва тук */
+            if (j.jobs && j.jobs.length) { var jq = j.jobs.slice(), nextJob = function () { var jb = jq.shift(); if (jb) trJob(w, jb, nextJob); }; nextJob(); nextJob(); } /* по две задачи наведнъж */ /* /translate-for-bank: дългият превод се довършва тук */
             if (j.email) { emailCard(w, j.email, function () { ta.value = "Да"; go(); }, function () { ta.value = "Промени имейла: "; ta.focus(); }); list.scrollTop = list.scrollHeight; }
             if (j.ui && j.ui.panel && !j.video) openUi(j.ui.panel); /* вградените умения се отварят тук, в чата */
           });
@@ -2734,7 +2760,7 @@
         var n8 = isN8n(); /* агентът в n8n: до 6 файла, и Word/Excel/аудио */
         var i = document.createElement("input"); i.type = "file"; i.multiple = true; i.accept = mode === "gallery" ? "image/*" : n8 ? "image/*,application/pdf,audio/*,.doc,.docx,.xls,.xlsx,.csv,.txt,.odt,.ods,.rtf" : "image/*,application/pdf,audio/*,.wav,.mp3,.m4a,.ogg,.webm"; i.style.cssText = "position:fixed;left:-999px;opacity:0"; document.body.appendChild(i);
         if(mode==="camera"){i.multiple=false;i.accept="image/*";i.setAttribute("capture","environment");}
-        i.onchange = function () { files = files.concat([].slice.call(i.files || [])).slice(0, n8 ? N8N_MAX_FILES : 3); i.remove(); showFiles(); }; i.click();
+        i.onchange = function () { files = files.concat([].slice.call(i.files || [])).slice(0, n8 ? N8N_MAX_FILES : staffCtx ? CHAT_MAX_FILES : 3); i.remove(); showFiles(); }; i.click();
       }
       el._pick=pickChat;
       el._attach=stageProperty;
@@ -2797,7 +2823,7 @@
   }
   function openTedTool(mode,url,goal) {
     if (!staffCtx) return;
-    return import("/mobile/ted-habits.js?v=27chatgpt16").then(function(m){
+    return import("/mobile/ted-habits.js?v=27chatgpt17").then(function(m){
       return m.openHabits({token:token,mode:mode,url:url||"",goal:goal||"",desk:()=>desk});
     }).catch(function(){window.alert("Панелът не се зареди. Обнови страницата и опитай отново.");});
   }
@@ -3059,7 +3085,7 @@
   function boot() {
     if (booted) return; booted = true;
     var st = document.createElement("style"); st.textContent = css; document.head.appendChild(st);
-    var gptCss = document.createElement("link"); gptCss.rel = "stylesheet"; gptCss.href = "/mobile/ted-chatgpt.css?v=27chatgpt16"; document.head.appendChild(gptCss);
+    var gptCss = document.createElement("link"); gptCss.rel = "stylesheet"; gptCss.href = "/mobile/ted-chatgpt.css?v=27chatgpt17"; document.head.appendChild(gptCss);
     fab = document.createElement("button"); fab.type = "button"; fab.className = "nda-fab"; fab.setAttribute("aria-label", "DeepShark"); fab.title = "DeepShark";
     fab.innerHTML = '<img src="' + BOT + '" alt="">';
     win = document.createElement("section"); win.className = "nda-win nda-gpt"; win.hidden = true; win.tabIndex = -1; win.setAttribute("role", "dialog"); win.setAttribute("aria-label", "DeepShark");
@@ -3133,7 +3159,7 @@
       }
     }
     inboxStart();
-    var gptReady = import("/mobile/ted-chatgpt.mjs?v=27chatgpt16").then(function (gpt) {
+    var gptReady = import("/mobile/ted-chatgpt.mjs?v=27chatgpt17").then(function (gpt) {
       gpt.mountShell({ win: win, token: token, prefs: prefs, savePrefs: savePrefs, closeChat: closeChat, openDotCall: openDotCall, pickChat: function () { if (foot && foot._pick) foot._pick(); }, openTedTool: openTedTool, draft: function (t) { var ta = foot && foot.querySelector("textarea"); if (ta) { ta.value = t; ta.focus(); } } });
       gpt.attachPlusMenu(win, token, function () { if (foot && foot._pick) foot._pick(); });
       gpt.unifyShell(win);
@@ -3141,11 +3167,11 @@
     }).catch(function () { return null; });
     if(inCrmPath() && !window.NDAshNoWidget){
       const sheet=document.createElement("link");
-      sheet.rel="stylesheet";sheet.href="/mobile/ted-desk.css?v=27chatgpt16";
+      sheet.rel="stylesheet";sheet.href="/mobile/ted-desk.css?v=27chatgpt17";
       const styled=new Promise((resolve,reject)=>{sheet.onload=resolve;sheet.onerror=reject;});
       document.head.append(sheet);
-      Promise.all([gptReady, import("/mobile/ted-desk.mjs?v=27chatgpt16"),styled]).then(function(parts){
-        var gptAgain=document.createElement("link");gptAgain.rel="stylesheet";gptAgain.href="/mobile/ted-chatgpt.css?v=27chatgpt16";document.head.appendChild(gptAgain);
+      Promise.all([gptReady, import("/mobile/ted-desk.mjs?v=27chatgpt17"),styled]).then(function(parts){
+        var gptAgain=document.createElement("link");gptAgain.rel="stylesheet";gptAgain.href="/mobile/ted-chatgpt.css?v=27chatgpt17";document.head.appendChild(gptAgain);
         desk=parts[1].mount({
           initialChatLink,win,foot,list,menu,fab,token,fmt,esc,plain,fileData,tedImages,api,BOT,prefs,VOICES,STYLES,
           inCrmPath,savePrefs,previewVoice,loadModels,curModel,n8nModelName,chatSkill,n8nSkill,N8N_MODELS,n8nModelId,
