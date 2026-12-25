@@ -93,6 +93,7 @@ async function translateChunk(deps, chunk, info, target, aiMs) {
     const t = await deps.gemini(parts, { json: true, budgetMs: aiMs });
     let j; try { j = JSON.parse(t); } catch (e) { const m = String(t).match(/\{[\s\S]*\}/); try { j = m ? JSON.parse(m[0]) : null; } catch (e2) { j = null; } }
     const got = j && Array.isArray(j.pages) ? j.pages : [];
+    if (chunk.length === 1 && got.length === 1) got[0].n = chunk[0].n;   /* една страница → отговорът е за нея, дори AI да я е номерирал „1“ */
     const byN = {}; got.forEach((g) => { byN[Number(g.n)] = String(g.text || "").replace(/^\s*=+\s*СТРАНИЦА[^\n]*\n?/gim, ""); });
     if (chunk.length === 1 && byN[chunk[0].n] && byN[chunk[0].n].trim()) raw[chunk[0].n] = byN[chunk[0].n]; /* резерва за единична страница */
     /* страница, върнала текста на друга страница (на живо: на мястото на стр. 9 – текстът на стр. 12), се хваща по числата:
@@ -116,6 +117,14 @@ async function translateChunk(deps, chunk, info, target, aiMs) {
       s.value.pages.forEach((sp) => { if (sp.text.trim()) { const k = last.pages.findIndex((x) => x.n === sp.n); if (k >= 0) last.pages[k] = sp; last.missing = last.missing.filter((m) => m !== sp.n); } });
       last.numbers_missing = last.numbers_missing.concat(s.value.numbers_missing);
       if (!last.lang && s.value.lang) last.lang = s.value.lang;
+    });
+  }
+  /* още липсват → последен опит: самата страница като файл (AI я чете с очи), вместо извлечения текст */
+  if (last && last.missing.length && !scanned.length && info && info.kind === "pdf") {
+    const seen = await Promise.allSettled(last.missing.map((n) => translateChunk(deps, [{ n, text: "" }], info, target, aiMs)));
+    seen.forEach((s) => {
+      if (s.status !== "fulfilled") return;
+      s.value.pages.forEach((sp) => { if (!sp.text.trim()) return; const k = last.pages.findIndex((x) => x.n === sp.n), src = chunk.find((p) => p.n === sp.n); if (k >= 0) last.pages[k] = sp; last.missing = last.missing.filter((m) => m !== sp.n); last.numbers_missing = last.numbers_missing.concat(numbersMissing(src.text, sp.text)); });
     });
   }
   return last;
@@ -226,28 +235,42 @@ async function renderTranslation(job, opts) {
     const width = W - MR - (x0 || ML);
     for (const ln of wrap(safe(txt), font, size, width)) { if (y - size < MB) newPage(); try { page.drawText(ln, { x: x0 || ML, y: y - size, size, font, color: color || ink }); } catch (e) { page.drawText(ln.replace(/[^\u0000-\u04ff€№„“–—«»…]/g, "?"), { x: x0 || ML, y: y - size, size, font, color: color || ink }); } y -= size * 1.5; }
   };
+  let size = SIZE, air = 0;
   const tableRow = (cells) => {
-    const n = cells.length, cw = (W - ML - MR) / n, wrapped = cells.map((c) => wrap(safe(c.trim()), reg, SIZE - 0.4, cw - 6)), h = Math.max(...wrapped.map((w) => w.length)) * (SIZE - 0.4) * 1.45 + 3;
+    const TS = size - 0.4, n = cells.length, cw = (W - ML - MR) / n, wrapped = cells.map((c) => wrap(safe(c.trim()), reg, TS, cw - 6)), h = Math.max(...wrapped.map((w) => w.length)) * (TS) * 1.45 + 3;
     if (y - h < MB) newPage();
-    wrapped.forEach((ls, i) => ls.forEach((ln, k) => { try { page.drawText(ln, { x: ML + i * cw + (i === n - 1 && /^[+\-−]?\s?[\d .,]+$/.test(ln) ? cw - 6 - reg.widthOfTextAtSize(ln, SIZE - 0.4) : 0), y: y - (SIZE - 0.4) - k * (SIZE - 0.4) * 1.45, size: SIZE - 0.4, font: reg, color: ink }); } catch (e) {} }));
+    wrapped.forEach((ls, i) => ls.forEach((ln, k) => { try { page.drawText(ln, { x: ML + i * cw + (i === n - 1 && /^[+\-−]?\s?[\d .,]+$/.test(ln) ? cw - 6 - reg.widthOfTextAtSize(ln, TS) : 0), y: y - (TS) - k * (TS) * 1.45, size: TS, font: reg, color: ink }); } catch (e) {} }));
     y -= h;
   };
-  newPage();
-  const ns = Object.keys(job.done).map(Number).sort((a, b) => a - b);
+  const ns = Object.keys(job.done).map(Number).sort((a, b) => a - b), DECL = 170;
+  const rowsOf = (n) => String(job.done[n]).replace(/\r/g, "").replace(/\n{3,}/g, "\n\n").trim().split("\n").map((raw) => raw.replace(/\s+$/, ""));
+  const isBold = (t) => /^[A-ZА-ЯЁ0-9 .,:;()\-–]{4,60}$/.test(t.trim()) && t.trim().length < 60;
+  const cellsOf = (t) => /\s\|\s/.test(t) ? t.replace(/^\s*\|/, "").replace(/\|\s*$/, "").split("|") : null;
+  /* височината на една страница при даден размер на буквите */
+  const heightOf = (rows, size) => rows.reduce((h, t) => {
+    if (!t.trim()) return h + size * 0.68;
+    const c = cellsOf(t); if (c) { const cw = (W - ML - MR) / c.length; return h + Math.max(...c.map((x) => wrap(safe(x.trim()), reg, size - 0.4, cw - 6).length)) * (size - 0.4) * 1.45 + 3; }
+    return h + wrap(safe(t), isBold(t) ? bold : reg, size, W - ML - MR).length * size * 1.5;
+  }, 0);
+  /* всяка страница от оригинала е на своя страница в превода: буквите се избират така, че да се събере и да стига до долу */
   ns.forEach((n, idx) => {
-    if (job.total > 1) { if (y - LH * 2 < MB) newPage(); line("— Оригинал, стр. " + n + " —", reg, 7, grey); }
-    for (const raw of String(job.done[n]).replace(/\r/g, "").split("\n")) {
-      const t = raw.replace(/\s+$/, "");
-      if (!t.trim()) { y -= LH * 0.45; continue; }
-      if (/\s\|\s/.test(t) && t.split("|").length >= 3) tableRow(t.split("|")); else line(t, /^[A-ZА-ЯЁ0-9 .,:;()\-–]{4,60}$/.test(t.trim()) && t.trim().length < 60 ? bold : reg, SIZE);
+    newPage();
+    const rows = rowsOf(n), room = y - MB - (idx === ns.length - 1 ? DECL : 0) - (job.total > 1 ? LH : 0);
+    if (job.total > 1) line("— Оригинал, стр. " + n + " —", reg, 7, grey);
+    size = [SIZE, 8.2, 7.8, 7.4, 7, 6.6].find((s) => heightOf(rows, s) <= room) || SIZE;
+    const spare = room - heightOf(rows, size), gaps = rows.length - 1;
+    air = spare > 0 && gaps > 0 ? Math.min(spare / gaps, size * 0.9) : 0;
+    for (const t of rows) {
+      if (!t.trim()) y -= size * 0.68; else { const c = cellsOf(t); if (c) tableRow(c); else line(t, isBold(t) ? bold : reg, size); }
+      y -= air;
     }
-    y -= LH * (idx < ns.length - 1 ? 0.6 : 0);
   });
+  if (!ns.length) newPage();
   /* декларация на преводача – последната страница */
   const decl = () => {
     const langs = band.replace(/^Превод /, "").replace(/ на \S+ език$/, ""), tname = langBg(job.target || "bg");
-    const total = pages.length + (y - 230 < MB ? 1 : 0);
-    if (y - 230 < MB) newPage();
+    const need = DECL - 14, extra = y - need < MB, total = pages.length + (extra ? 1 : 0);
+    if (extra) newPage();
     y -= 24; line("ДЕКЛАРАЦИЯ НА ПРЕВОДАЧА", bold, 11);
     y -= 8;
     line("Аз, долуподписаният/ата ........................................................................................, декларирам, че извършеният от мен превод " + langs + " на " + tname + " език на приложения документ" + (job.name ? " („" + job.name + "“)" : "") + ", състоящ се от " + total + " " + (total === 1 ? "страница" : "страници") + ", е пълен и верен спрямо оригиналния документ.", reg, 10);
