@@ -109,3 +109,38 @@ export function preview(box, url, title, view, follow) {
   }
   show(1);
 }
+
+/* Преглед на целия PDF: всички страници една под друга, по ширината на екрана (на iPhone вграденият преглед реже страницата) */
+export async function pages(box, url) {
+  const note = document.createElement("div"); note.className = "vmsg"; note.textContent = "Отварям документа…"; box.replaceChildren(note);
+  const controller = new AbortController(), timer = setTimeout(() => controller.abort(), 60000);
+  let job, doc;
+  try {
+    const pdf = await load(url, controller.signal);
+    job = getDocument({data: await pdf.arrayBuffer(), isEvalSupported: false, enableXfa: false, useSystemFonts: true, verbosity: 0});
+    doc = await job.promise;
+    if (!box.isConnected) return job.destroy();
+    const first = (await doc.getPage(1)).getViewport({scale:1});
+    box.replaceChildren();
+    const draw = async (holder) => {
+      if (holder.dataset.on) return; holder.dataset.on = "1";
+      const page = await doc.getPage(+holder.dataset.page), natural = page.getViewport({scale:1});
+      holder.style.aspectRatio = natural.width + " / " + natural.height;
+      const want = Math.min(holder.clientWidth * Math.min(3, (devicePixelRatio || 1) * 1.5), 2400), viewport = page.getViewport({scale: want / natural.width});
+      const canvas = document.createElement("canvas"); canvas.width = Math.ceil(viewport.width); canvas.height = Math.ceil(viewport.height);
+      await page.render({canvasContext: canvas.getContext("2d"), viewport, background: "#fff"}).promise;
+      holder.replaceChildren(canvas);
+    };
+    const clear = (holder) => { if (!holder.firstChild) return; const c = holder.querySelector("canvas"); if (c) c.width = c.height = 0; holder.replaceChildren(); delete holder.dataset.on; };
+    const seen = new IntersectionObserver((list) => list.forEach((x) => x.isIntersecting ? draw(x.target).catch(() => {}) : doc.numPages > 6 && clear(x.target)), {root: box.closest(".vb"), rootMargin: "900px 0px"});
+    for (let n = 1; n <= doc.numPages; n++) {
+      const holder = document.createElement("div"); holder.className = "vpage"; holder.dataset.page = n; holder.setAttribute("aria-label", "Страница " + n + " от " + doc.numPages);
+      holder.style.aspectRatio = first.width + " / " + first.height; box.append(holder); seen.observe(holder);
+    }
+    const life = new MutationObserver(() => { if (box.isConnected) return; life.disconnect(); seen.disconnect(); job.destroy(); });
+    life.observe(document.body, {childList: true, subtree: true});
+  } catch (e) {
+    note.textContent = e.name === "PasswordException" ? "PDF файлът е защитен с парола." : /^[А-Я]/.test(e.message || "") ? e.message : "Документът не се отвори. Натиснете „Изтегли“.";
+    box.replaceChildren(note);
+  } finally { clearTimeout(timer); }
+}

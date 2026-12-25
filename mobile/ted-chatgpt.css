@@ -2723,7 +2723,7 @@ html body .nda-win.nda-gpt .nda-main:has(.nda-page:not([hidden])) .nda-h .nda-t 
   animation: none !important;
 }
 
-/* v=27chatgpt18 — luxury blended sunlit interior on every menu, panel, sidebar, modal */
+/* v=27chatgpt19 — luxury blended sunlit interior on every menu, panel, sidebar, modal */
 :root,
 html body .nda-win {
   --nda-lux-ivory: #fdf7ec;
@@ -2948,7 +2948,7 @@ html body .nda-win .nda-opt-title {
   font-weight: 700 !important;
 }
 
-/* v=27chatgpt18 — HD luxury interior, mobile 390px polish (desktop layout unchanged) */
+/* v=27chatgpt19 — HD luxury interior, mobile 390px polish (desktop layout unchanged) */
 html body .nda-win .nda-lux-sheet,
 html body .nda-win .nda-plus,
 html body .nda-win .nda-more,
@@ -3173,7 +3173,7 @@ html body .nda-win .nda-bot {
   }
 }
 
-/* v=27chatgpt18 — silky HD interior fade, no sidebar horizontal scrollbar */
+/* v=27chatgpt19 — silky HD interior fade, no sidebar horizontal scrollbar */
 html body .nda-win.nda-gpt .nda-side-scroll {
   overflow-x: hidden !important;
   overflow-y: auto !important;
@@ -3294,7 +3294,7 @@ html body .nda-win .nda-lvs::before {
   z-index: 2;
 }
 
-/* v=27chatgpt18 — Codex thinking effort slider, 6 stops, purple Max/Ultra glow */
+/* v=27chatgpt19 — Codex thinking effort slider, 6 stops, purple Max/Ultra glow */
 html body .nda-win .nda-lvs.nda-effort-pop {
   width: min(372px, calc(100vw - 16px)) !important;
   max-width: calc(100% - 12px) !important;
@@ -3540,7 +3540,7 @@ html body .nda-win .nda-c .nda-lv.nda-lv-ultra {
   }
 }
 
-/* v=27chatgpt18 — default light GPT graphic cards, no effort-pill animal avatars */
+/* v=27chatgpt19 — default light GPT graphic cards, no effort-pill animal avatars */
 html body .nda-win .ted-gc[data-gc-default="1"],
 html body .nda-win .ted-gc.nda-plan-default,
 html body .nda-win .ted-gc.nda-plan[data-gc-default="1"] {
@@ -3588,7 +3588,7 @@ html body .nda-win .nda-effort-name {
   font-size: 18px;
 }
 
-/* v=27chatgpt18 — bottom Hub dock, Apps grid, Plugins directory, Connect sheet */
+/* v=27chatgpt19 — bottom Hub dock, Apps grid, Plugins directory, Connect sheet */
 html body .nda-win.nda-gpt .nda-main,
 html body .nda-win.tg-app .nda-main {
   position: relative !important;
@@ -4053,4 +4053,30 @@ html body .nda-win.nda-gpt.nda-gpt .nda-list .nda-m.a .tg-msg-actions .tg-btn {
   color: #7a1228 !important;
   background: transparent !important;
   opacity: 1 !important;
+}
+
+/* ── 25.12: истински файл в чата (PDF, Word, Excel) с отваряне и сваляне ── */
+html body .nda-win .nda-file { display: flex; align-items: center; gap: 8px; max-width: 100%; margin: 10px 0 6px; padding: 9px 10px; border-radius: 16px; border: 1px solid rgba(199, 147, 46, 0.55); background: linear-gradient(180deg, #fff, #fff6e6); box-shadow: 0 4px 14px rgba(74, 6, 20, 0.14); white-space: normal; text-shadow: none; }
+html body .nda-win .nda-file .nda-file-open { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; color: #2b0a12 !important; text-decoration: none; }
+html body .nda-win .nda-file i { flex: none; display: grid; place-items: center; width: 42px; height: 48px; border-radius: 9px; font: 800 12px/1 var(--gpt-font); letter-spacing: 0.03em; color: #fff; background: linear-gradient(160deg, #d8324f, #8f1030); }
+html body .nda-win .nda-file i.k-doc { background: linear-gradient(160deg, #3f7be8, #173f9c); }
+html body .nda-win .nda-file i:is(.k-xls, .k-csv) { background: linear-gradient(160deg, #2fa866, #0f6236); }
+html body .nda-win .nda-file .nda-file-open > span { display: block; min-width: 0; }
+html body .nda-win .nda-file b { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; font: 700 15px/1.3 var(--gpt-font); color: #2b0a12; }
+html body .nda-win .nda-file small { display: block; margin-top: 2px; font: 500 12.5px/1.3 var(--gpt-font) !important; color: #7a5a48 !important; }
+html body .nda-win .nda-file .nda-file-get { flex: none; display: inline-flex; align-items: center; min-height: 40px; padding: 0 13px; border-radius: 12px; background: #7a1228; color: #fff !important; font: 700 13.5px/1 var(--gpt-font); text-decoration: none; }
+/* прегледът на цял екран: под часа и по ширината на екрана */
+html body .nda-win .nda-view .vh { padding-top: max(12px, calc(env(safe-area-inset-top, 0px) + 8px)); }
+html body .nda-win .nda-view { padding-bottom: env(safe-area-inset-bottom, 0px); }
+html body .nda-win .nda-view .vb:has(.vpdf) { display: block; background: #e9e1d8; }
+html body .nda-win .nda-view .vpdf { display: flex; flex-direction: column; gap: 10px; padding: 8px; }
+html body .nda-win .nda-view .vpage { width: 100%; max-width: 980px; margin: 0 auto; background: #fff; border-radius: 6px; overflow: hidden; box-shadow: 0 2px 10px rgba(40, 0, 10, 0.18); }
+html body .nda-win .nda-view .vpage canvas { display: block; width: 100%; height: auto; }
+html body .nda-win.nda-gpt.nda-gpt .nda-list .nda-m.a :is(.acts, small, .snd-from, details, summary) { color: #7a5a48 !important; }
+/* мястото за часа вече е оставено от прозореца – горната лента да не го добавя втори път (iPhone) */
+@media (max-width: 899px) {
+  html body .nda-win.nda-gpt.nda-gpt .nda-main > .nda-h {
+    padding-top: 12px !important;
+    min-height: 64px !important;
+  }
 }

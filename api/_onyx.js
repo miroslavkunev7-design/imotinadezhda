@@ -50,6 +50,8 @@ function base() {
   return u.origin + u.pathname.replace(/\/+$/, "").replace(/\/api(\/v1)?$/, "");
 }
 const key = () => { const k = String(process.env.ONYX_API_TOKEN || "").trim(); return /^[\x21-\x7e]+$/.test(k) && k !== "CHANGE_ME" ? k : ""; };
+/* файл, който сървърът е направил (site-media): само от нашия Onyx и само по точно име */
+const media = (name) => /^[\w-]{16,80}\.(pdf|docx?|xlsx?|pptx?|csv|txt|png|jpe?g|webp|gif)$/i.test(String(name || "")) && base() ? deps.fetch(base() + "/api/v1/site-media/" + name, { redirect: "error", signal: AbortSignal.timeout(50000) }) : Promise.resolve(null);
 const ready = () => !!(base() && key());
 const list = () => ready() ? [{ id: ID, name: NAME, note: NOTE, provider: PROVIDER, vision: true, pdf: true }] : [];
 
@@ -408,5 +410,5 @@ async function chat(opts) {
   return null;
 }
 
-module.exports = { ID, NAME, PROVIDER, LEVELS, effortOf, limits, effortSlow, same, CONTEXT, ANSWER, CHARS_PER_TOKEN, OnyxError, ready, list, failure, complete, fileText, tokens, fit, result, chat, beginChat, chatTurn, applyCompletion, readCompletion, uiBlocksOf, jobStart, jobStatus, jobCancel, jobIdOf, voiceToken, siteChat, audioFiles, isAudio, livekitUrl };
+module.exports = { media, ID, NAME, PROVIDER, LEVELS, effortOf, limits, effortSlow, same, CONTEXT, ANSWER, CHARS_PER_TOKEN, OnyxError, ready, list, failure, complete, fileText, tokens, fit, result, chat, beginChat, chatTurn, applyCompletion, readCompletion, uiBlocksOf, jobStart, jobStatus, jobCancel, jobIdOf, voiceToken, siteChat, audioFiles, isAudio, livekitUrl };
 module.exports._test = { deps, base };

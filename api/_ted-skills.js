@@ -716,6 +716,11 @@ const tools = {
     run: async (ctx, i) => {
       const c = await clientOf(ctx, i.client_id, i.client_name);
       let list = await rows(ctx, "documents", c ? (q) => q.eq("client_id", c.id) : undefined);
+      if (c) list.forEach((d) => { if (!d.client) d.client = c.name; });
+      else if (list.some((d) => d.client_id && !d.client)) {   /* част от документите пазят само номера на клиента → името идва от картата му */
+        const names = new Map((await rows(ctx, "clients")).map((x) => [String(x.id), x.name]));
+        list.forEach((d) => { if (d.client_id && !d.client) d.client = names.get(String(d.client_id)) || ""; });
+      }
       const q = (i.query || "").toLocaleLowerCase("bg"), f = (i.folder || "").toLocaleLowerCase("bg");
       list = list.filter((d) => (!q || [d.name, d.folder, d.client].join(" ").toLocaleLowerCase("bg").includes(q)) && (!f || String(d.folder || "").toLocaleLowerCase("bg").includes(f))).slice(0, i.limit);
       const out = [];

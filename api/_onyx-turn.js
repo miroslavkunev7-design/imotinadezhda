@@ -302,9 +302,16 @@ async function ensurePicture(text, ctx, userText) {
   const t = String(text || "");
   if (!SRV_PIC.test(t)) { SRV_PIC.lastIndex = 0; return t; }
   SRV_PIC.lastIndex = 0;
-  const srv = []; t.replace(SRV_PIC, (m, a, u1, u2) => { srv.push(u1 || u2 || (m.startsWith("http") ? m : "")); return m; });
+  const srv = []; t.replace(SRV_PIC, (m, a, u1) => { srv.push({ u: u1 || (m.startsWith("http") ? m : ""), a: String(a || "").replace(/[\[\]📄🔗🖼️]/gu, "").trim() }); return m; });
   const base = t.replace(SRV_PIC, "").replace(/\n{3,}/g, "\n\n").trim();
-  return base + srv.filter(Boolean).map((u) => "\n\n[Снимка](" + u + ")").join("");
+  /* картинката остава картинка; PDF, Word, Excel… са истински файл с име и вид, през адреса на сайта (/sm/…), за да се отварят и показват в чата */
+  const seen = new Set(), src = (/„([^“”"]{2,90}\.(?:pdf|docx?|xlsx?|pptx?|jpe?g|png|webp))[“”"]/i.exec(base) || [])[1] || "";
+  return base + srv.filter((x) => x.u && !seen.has(x.u) && seen.add(x.u)).map(({ u, a }) => {
+    const f = (/\/([\w-]{8,80}\.([a-z0-9]{2,5}))(?:[?#]|$)/i.exec(u) || []), ext = String(f[2] || "").toLowerCase();
+    if (!ext || /^(png|jpe?g|webp|gif)$/.test(ext)) return "\n\n[Снимка](" + u + ")";
+    const own = /\.[a-z0-9]{2,5}$/i.test(a) ? a : "", name = own || (/превод|превед/i.test(base) ? "Превод" : "Файл") + (src ? " – " + src.replace(/\.[a-z0-9]+$/i, "") : "") + "." + ext;
+    return "\n\n[" + name.slice(0, 110) + "](" + (/\/site-media\//.test(u) ? "https://imotinadezhda.bg/sm/" + f[1] : u) + ")";
+  }).join("");
 }
 /* ---- превод по заявка: моделът понякога намира документите и после връща празен отговор. Тогава сайтът сам довършва
    поисканото: избира оригиналите на клиента и пуска documents.translate за всеки. Работи само при ясна заявка за превод. ---- */
@@ -357,9 +364,9 @@ async function finishTranslation(userText, ctx, run) {
     if (!r || !r.ok) { failed.push("„" + todo[i].name + "“ – " + String((r && r.error) || "няма отговор").slice(0, 160)); return; }
     const x = r.result || {}; (Array.isArray(x.files) && x.files.length ? x.files : [x]).forEach((f) => { if (f && f.download_url) links.push("[" + (f.name || "Превод") + "](" + f.download_url + ")"); });
   });
-  const ok = todo.length - failed.length;
+  const ok = todo.length - failed.length, office = many ? all.filter((d) => d.client === client && /\.(docx?|xlsx?|pptx?|odt|ods|csv|txt)$/i.test(d.name || "")) : [];
   return (ok ? (links.length ? "Готово." : "Превеждам " + (ok === 1 ? "документа" : ok + " документа") + " на български. Готовите PDF файлове ще се покажат тук.") : "Преводът не тръгна.") +
     (links.length ? "\n\n" + links.join("\n") : "") + (/на (английски|немски|нидерландски|френски|испански|турски)/i.test(userText) ? "\n\nПреводът засега е само на български." : "") +
-    (list.length > 8 ? "\n\nПърво са пуснати 8 от " + list.length + " файла." : "") + (failed.length ? "\n\nНе са преведени: " + failed.join("; ") : "");
+    (list.length > 8 ? "\n\nПърво са пуснати 8 от " + list.length + " файла." : "") + (office.length ? "\n\nWord и Excel още не се превеждат тук: " + office.slice(0, 5).map((d) => "„" + d.name + "“").join(", ") + "." : "") + (failed.length ? "\n\nНе са преведени: " + failed.join("; ") : "");
 }
 module.exports = { READ, changed, label, questionOf, confirmed, guard, finish, files, ensurePicture, finishTranslation, onlyTranslate, pickDocs, clientFrom, wantsPicture, IMAGE_ASK };
