@@ -919,7 +919,7 @@ html.desk .fwin .mscroll{overflow:hidden}
     <a class="abs logo-link" href="crm-nachalo.html" aria-label="CRM Начало"><img class="logo-img" loading="lazy" src="assets/logo-v2.png" alt="Недвижими имоти Надежда"></a>
     <div class="abs status" aria-hidden="true"><span class="time">08:57</span>
       <span class="right"><span class="bars"><i></i><i></i><i></i><i></i></span><span>5G</span><span class="battery"><b>100</b><i></i></span></span></div>
-    <button class="abs ctrl bell nb" aria-label="Известия" data-msg="Известия"><svg class="i"><use href="#bell"/></svg><b>1</b></button>
+    <button class="abs ctrl bell nb" aria-label="Известия" data-msg="Известия"><svg class="i"><use href="#bell"/></svg><b hidden></b></button>
     <button class="abs ctrl search" aria-label="Търсене" data-focus="o-q"><svg class="i"><use href="#search"/></svg></button>
     <button class="abs ctrl gear" aria-label="Настройки" data-msg="Настройки"><svg class="i"><use href="#settings"/></svg></button>
     <button class="abs avatar" aria-label="Моят профил" data-msg="Моят профил"><img src="assets/avatar-blank.svg" alt=""></button>
@@ -1025,7 +1025,7 @@ html.desk .fwin .mscroll{overflow:hidden}
             {id:'i3',name:'Рая Христова',role:'Проектен мениджър',phone:'+359 887 200 302',email:'r.hristova@interiorpro.bg'},
             {id:'i4',name:'Борис Неделчев',role:'Монтаж и доставка',phone:'+359 887 200 303',email:'b.nedelchev@interiorpro.bg'}]}
   ];
-  var cos=[];
+  var cos=[],coState='loading';
   function persist(){if(window.ND)ND.sync('companies',cos).catch(function(){})}
   var empWord=function(n){return n+' '+(n===1?'служител':'служители')};
 
@@ -1097,7 +1097,7 @@ html.desk .fwin .mscroll{overflow:hidden}
     var list=cos.filter(function(c){if(cat&&c.cat!==cat)return false;if(city&&cityOf(c)!==city)return false;if(!q)return true;
       return (c.name+' '+catOf(c.cat).label+' '+(c.address||'')+' '+cityOf(c)+' '+(c.phone||'')+' '+(c.email||'')+' '+c.emps.map(function(e){return [e.name,e.phone,e.email].join(' ')}).join(' ')).toLocaleLowerCase('bg').indexOf(q)>=0});
     $('olist').innerHTML=list.length?list.map(function(c){return window.NDListingCard.wrap(companyRec(c))}).join('')
-      :'<div class="empty">Няма компании по избраните критерии.</div>';
+      :'<div class="empty" role="status">'+(coState==='loading'?'Зареждане на компаниите…':coState==='error'?'Компаниите не се заредиха. Обновете страницата и опитайте отново.':'Няма компании по избраните критерии.')+'</div>';
     window.NDListingCard.mount($('olist'),list.map(companyRec),{open:function(id){select(id,true)}});
     sizeCards();
   }
@@ -1244,7 +1244,7 @@ html.desk .fwin .mscroll{overflow:hidden}
   renderList();fit();
   ND.busy(1);
   ND.ready().then(function(){return ND.load('companies')}).then(function(list){
-    ND.busy(0);cos=list;cos.forEach(function(c){if(!Array.isArray(c.emps))c.emps=[]});
+    ND.busy(0);coState='ready';cos=list;cos.forEach(function(c){if(!Array.isArray(c.emps))c.emps=[]});
     function followCompany(){
       if(!canSwitchRecord())return;
       var h=location.hash.slice(1);
@@ -1255,7 +1255,7 @@ html.desk .fwin .mscroll{overflow:hidden}
       if(sel&&!desk)requestAnimationFrame(function(){if(sel)$('odet').scrollIntoView({block:'start'})});
     }
     window.addEventListener('hashchange',followCompany);followCompany();
-  }).catch(function(e){ND.busy(0);say('Грешка при зареждане: '+(e&&e.message||e))});
+  }).catch(function(e){ND.busy(0);if(coState==='loading'){coState='error';renderList()}say('Грешка при зареждане: '+(e&&e.message||e))});
 })();
 </script>
 <script>document.documentElement.classList.add("ready")</script>

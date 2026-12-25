@@ -776,7 +776,7 @@ html.desk .bm-right .bsec:first-child,html.desk .bpair .bsec{margin-top:12px}
     <a class="abs logo-link" href="crm-nachalo.html" aria-label="CRM Начало"><img class="logo-img" loading="lazy" src="assets/logo-v2.png" alt="Недвижими имоти Надежда"></a>
     <div class="abs status" aria-hidden="true"><span class="time">08:57</span>
       <span class="right"><span class="bars"><i></i><i></i><i></i><i></i></span><span>5G</span><span class="battery"><b>100</b><i></i></span></span></div>
-    <button class="abs ctrl bell nb" aria-label="Известия" data-msg="Известия"><svg class="i"><use href="#bell"/></svg><b>1</b></button>
+    <button class="abs ctrl bell nb" aria-label="Известия" data-msg="Известия"><svg class="i"><use href="#bell"/></svg><b hidden></b></button>
     <button class="abs ctrl search" aria-label="Търсене" data-focus="b-q"><svg class="i"><use href="#search"/></svg></button>
     <button class="abs ctrl gear" aria-label="Настройки" data-msg="Настройки"><svg class="i"><use href="#settings"/></svg></button>
     <button class="abs avatar" aria-label="Моят профил" data-msg="Моят профил"><img src="assets/avatar-blank.svg" alt=""></button>
@@ -933,7 +933,7 @@ html.desk .bm-right .bsec:first-child,html.desk .bpair .bsec{margin-top:12px}
   var CLIENTS=[], profiles=[];
   var favs={};
   try{favs=JSON.parse(localStorage.getItem('crm-broker-favs')||'{}')||{}}catch(e){}
-  var brokers=[];
+  var brokers=[],brokerState='loading';
   var stars=function(r){var s='';for(var i=0;i<5;i++)s+=ic('star');return '<span class="stars" aria-hidden="true">'+s+'</span>'};
 
   function ratingOf(value){
@@ -1020,7 +1020,7 @@ html.desk .bm-right .bsec:first-child,html.desk .bpair .bsec{margin-top:12px}
       if(office.value&&b.office!==office.value)return false;
       if(q&&[b.name,b.office,b.city,b.phone,b.email,b.title,b.pos,b.role].filter(Boolean).join(' ').toLocaleLowerCase('bg').indexOf(q)<0)return false;return true});
     var s=sort.value;list.sort(function(a,b){return s==='name'?a.name.localeCompare(b.name,'bg'):s==='deals'?(Number(b.deals)||0)-(Number(a.deals)||0):(ratingOf(b.rating)||0)-(ratingOf(a.rating)||0)||(Number(b.reviews)||0)-(Number(a.reviews)||0)});
-    $('bgrid').innerHTML=list.length?list.map(function(b){return window.NDListingCard.wrap(brokerRec(b))}).join(''):'<div class="empty">Няма брокери по избраните критерии.</div>';
+    $('bgrid').innerHTML=list.length?list.map(function(b){return window.NDListingCard.wrap(brokerRec(b))}).join(''):'<div class="empty" role="status">'+(brokerState==='loading'?'Зареждане на брокерите…':brokerState==='error'?'Брокерите не се заредиха. Обновете страницата и опитайте отново.':'Няма брокери по избраните критерии.')+'</div>';
     window.NDListingCard.mount($('bgrid'),list.map(brokerRec),{open:function(id,el){openB(id,el)},favorite:function(id,on){favs[id]=on;
       try{localStorage.setItem('crm-broker-favs',JSON.stringify(favs))}catch(x){};if(window.ND)ND.setPref('favs-brokers',favs).catch(function(){});say(on?'Добавен в любими':'Премахнат от любими')}});
   }
@@ -1226,7 +1226,7 @@ html.desk .bm-right .bsec:first-child,html.desk .bpair .bsec{margin-top:12px}
     var paths=brokers.map(function(b){return b.photo}).filter(function(p){return p&&/^brokers\//.test(p)});
     return ND.fileUrls(paths).then(function(m){window.IMG=Object.assign(window.IMG||{},m)});
   }).then(function(){
-    brokers.forEach(function(b){if(!Array.isArray(b.perms))b.perms=[];if(!Array.isArray(b.restr))b.restr=[];if(!Array.isArray(b.clients))b.clients=[]});
+    brokerState='ready';brokers.forEach(function(b){if(!Array.isArray(b.perms))b.perms=[];if(!Array.isArray(b.restr))b.restr=[];if(!Array.isArray(b.clients))b.clients=[]});
     render();
     function followBroker(){
       var h=location.hash.slice(1),active=bwin.hidden||brokerClosing||!cur?'':cur.id;
@@ -1242,7 +1242,7 @@ html.desk .bm-right .bsec:first-child,html.desk .bpair .bsec{margin-top:12px}
       }
     }
     window.addEventListener('hashchange',followBroker);followBroker();
-  }).catch(function(e){ND.busy(0);say('Грешка при зареждане: '+(e&&e.message||e))});
+  }).catch(function(e){ND.busy(0);if(brokerState==='loading'){brokerState='error';render()}say('Грешка при зареждане: '+(e&&e.message||e))});
 })();
 </script>
 <script>document.documentElement.classList.add("ready")</script>

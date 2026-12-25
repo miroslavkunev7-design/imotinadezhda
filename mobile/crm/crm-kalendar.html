@@ -671,12 +671,13 @@ html:not(.desk) .nb-brk{left:24px;right:24px;top:300px;max-width:none;justify-co
 .nb-a:hover{background:rgba(255,255,255,.12)}
 .sheet{position:relative;margin:0 14px 14px;border-radius:18px;padding:14px 12px 14px;
   background:linear-gradient(180deg,#fdf3e6 0%,#f8e6d1 100%);box-shadow:inset 0 0 0 1.5px rgba(226,176,120,.6),0 2px 6px rgba(60,10,10,.3)}
-.kgrid{display:grid;grid-template-columns:86px repeat(5,1fr);grid-template-rows:50px repeat(11,30px);position:relative}
+.kgrid{display:grid;grid-template-columns:86px repeat(var(--kd,5),minmax(0,1fr));grid-template-rows:50px repeat(11,30px);position:relative}
 .kg-h{display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff3dc;font:700 21px/1.05 var(--cond);
   background:linear-gradient(180deg,#6f0f20,#4f0716);border-right:1.5px solid rgba(255,220,170,.35)}
 .kg-h small{font:400 21px/1 var(--cond);margin-top:2px}
 .kg-h.c0{background:linear-gradient(180deg,#f6eadb,#ecd9c3);color:#3b0a0e;border-radius:12px 0 0 0;font-size:23px}
 .kg-h.d5{border-radius:0 12px 0 0;border-right:0}
+html:not(.desk) .kgrid.kwide .kev .kemo{display:none}
 .kg-h.today{background:linear-gradient(180deg,#b72c48,#86122b);box-shadow:inset 0 0 0 1.5px #f3c56a}
 .kg-t{display:flex;align-items:center;justify-content:center;font:700 21px/1 var(--cond);color:#3b0a0e;border-top:1px solid rgba(160,110,80,.35);background:rgba(250,236,220,.6)}
 .kg-c{border-top:1px solid rgba(160,110,80,.28);border-left:1px solid rgba(160,110,80,.35);cursor:pointer;position:relative}
@@ -977,7 +978,7 @@ html.desk .ewin .mscroll{overflow:hidden}
     <a class="abs logo-link" href="crm-nachalo.html" aria-label="CRM Начало"><img class="logo-img" loading="lazy" src="assets/logo-v2.png" alt="Недвижими имоти Надежда"></a>
     <div class="abs status" aria-hidden="true"><span class="time">08:57</span>
       <span class="right"><span class="bars"><i></i><i></i><i></i><i></i></span><span>5G</span><span class="battery"><b>100</b><i></i></span></span></div>
-    <button class="abs ctrl bell nb" aria-label="Известия" data-msg="Известия"><svg class="i"><use href="#bell"/></svg><b>1</b></button>
+    <button class="abs ctrl bell nb" aria-label="Известия" data-msg="Известия"><svg class="i"><use href="#bell"/></svg><b hidden></b></button>
     <button class="abs ctrl search" aria-label="Търсене" data-msg="Търсене"><svg class="i"><use href="#search"/></svg></button>
     <button class="abs ctrl gear" aria-label="Настройки" data-msg="Настройки"><svg class="i"><use href="#settings"/></svg></button>
     <button class="abs avatar" aria-label="Моят профил" data-msg="Моят профил"><img src="assets/avatar-blank.svg" alt=""></button>
@@ -1141,7 +1142,7 @@ html.desk .ewin .mscroll{overflow:hidden}
   var CREATOR={};
   function kOwns(e,n){if(e.broker)return e.broker===n;var u=BUID[n];return !!u&&(CREATOR[e.id]===u||e.assignee===u)}
   function kMatch(e){return (!kF.type||e.type===kF.type)&&(!kF.broker||kOwns(e,kF.broker))}
-  var DAYS=['Понеделник','Вторник','Сряда','Четвъртък','Петък'];
+  var DAYS=['Понеделник','Вторник','Сряда','Четвъртък','Петък','Събота','Неделя'];
   var MONTHS=['Януари','Февруари','Март','Април','Май','Юни','Юли','Август','Септември','Октомври','Ноември','Декември'];
   var pad=function(n){return ('0'+n).slice(-2)};
   var iso=function(d){return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())};
@@ -1212,13 +1213,17 @@ html.desk .ewin .mscroll{overflow:hidden}
   var cur=new Date(week0);
   function render(){
     var g=$('k-grid'),h='<div class="kg-h c0">ЧАС</div>',dates=[];
-    for(var i=0;i<5;i++){var d=new Date(cur);d.setDate(d.getDate()+i);dates.push(d);
-      h+='<div class="kg-h'+(i===4?' d5':'')+(iso(d)===iso(today)?' today':'')+'" role="columnheader">'+DAYS[i]+'<small>'+pad(d.getDate())+'.'+pad(d.getMonth()+1)+'</small></div>'}
+    var at=function(n){var x=new Date(cur);x.setDate(x.getDate()+n);return iso(x)},
+      need=function(n){var s=at(n);return s===selectedDay||s===iso(today)||events.some(function(e){return e.date===s&&kMatch(e)})},
+      nd=need(6)?7:need(5)?6:5; /* събота и неделя се показват, щом има събитие, избрани са или са днес */
+    g.style.setProperty('--kd',nd);g.classList.toggle('kwide',nd>5);
+    for(var i=0;i<nd;i++){var d=new Date(cur);d.setDate(d.getDate()+i);dates.push(d);
+      h+='<div class="kg-h'+(i===nd-1?' d5':'')+(iso(d)===iso(today)?' today':'')+'" role="columnheader" aria-label="'+DAYS[i]+' '+pad(d.getDate())+'.'+pad(d.getMonth()+1)+'">'+(nd>5&&!desk?['Пон','Вт','Ср','Чет','Пет','Съб','Нед'][i]:DAYS[i])+'<small>'+pad(d.getDate())+'.'+pad(d.getMonth()+1)+'</small></div>'}
     for(var r=0;r<11;r++){h+='<div class="kg-t" role="rowheader">'+pad(8+r)+':00</div>';
-      for(var c=0;c<5;c++)h+='<div class="kg-c'+(iso(dates[c])===iso(today)?' today':'')+'" data-date="'+iso(dates[c])+'" data-h="'+pad(8+r)+':00" role="gridcell" aria-label="'+DAYS[c]+' '+pad(8+r)+':00 – добави събитие"></div>'}
+      for(var c=0;c<nd;c++)h+='<div class="kg-c'+(iso(dates[c])===iso(today)?' today':'')+'" data-date="'+iso(dates[c])+'" data-h="'+pad(8+r)+':00" role="gridcell" aria-label="'+DAYS[c]+' '+pad(8+r)+':00 – добави събитие"></div>'}
     g.innerHTML=h;
-    var m0=MONTHS[dates[0].getMonth()],m4=MONTHS[dates[4].getMonth()];
-    $('k-month').textContent=(m0===m4?m0:m0.slice(0,3)+' – '+m4.slice(0,3))+' '+dates[4].getFullYear();$('k-year').textContent=dates[4].getFullYear();
+    var m0=MONTHS[dates[0].getMonth()],m4=MONTHS[dates[nd-1].getMonth()];
+    $('k-month').textContent=(m0===m4?m0:m0.slice(0,3)+' – '+m4.slice(0,3))+' '+dates[nd-1].getFullYear();$('k-year').textContent=dates[nd-1].getFullYear();
     /* задачите – в клетката на началния час; редът се разширява надолу колкото е дълъг текстът */
     events.filter(kMatch).slice().sort(function(a,b){return mins(a.from)-mins(b.from)}).forEach(function(e){
       var di=dates.map(iso).indexOf(e.date);if(di<0)return;
@@ -1307,7 +1312,7 @@ html.desk .ewin .mscroll{overflow:hidden}
   $('k-type').addEventListener('change',function(){kF.type=this.value;kFill();render()});
   $('k-broker').addEventListener('change',function(){kF.broker=this.value;kFill();render()});
   $('k-rng').addEventListener('click',function(e){var b=e.target.closest('[data-rng]');if(!b)return;selectedDay=null;kF.range=b.getAttribute('data-rng');
-    if(kF.range==='today'&&monday(today).getTime()!==cur.getTime()){cur=monday(today);if(today.getDay()===0||today.getDay()===6)cur.setDate(cur.getDate()+7)}render()});
+    if(kF.range==='today')cur=monday(today);render()});
   kFill();
   document.querySelectorAll('[data-new]').forEach(function(b){b.addEventListener('click',function(){openE(null,{type:b.getAttribute('data-new'),date:selectedDay||iso(today)},b)})});
 

@@ -31,7 +31,7 @@ const fake=async(url,init={})=>{
   if(u.host==="oauth2.googleapis.com" && p==="/token"){
     assert.equal(new URLSearchParams(init.body).get("code"),"test-code");
     googleCalls++;
-    return json({access_token:"fixture-google-access",refresh_token:"fixture-google-refresh",expires_in:3600});
+    return json({access_token:"fixture-google-access",refresh_token:"fixture-google-refresh",expires_in:3600,scope:"https://www.googleapis.com/auth/drive.readonly"});
   }
   if(u.host==="oauth2.googleapis.com" && p==="/revoke")return json({});
   if(denied)return json({},403);

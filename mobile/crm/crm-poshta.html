@@ -956,7 +956,7 @@ html.desk .ocols.reading .od-ph{display:none}
     <a class="abs logo-link" href="crm-nachalo.html" aria-label="CRM Начало"><img class="logo-img" loading="lazy" src="assets/logo-v2.png" alt="Недвижими имоти Надежда"></a>
     <div class="abs status" aria-hidden="true"><span class="time">08:57</span>
       <span class="right"><span class="bars"><i></i><i></i><i></i><i></i></span><span>5G</span><span class="battery"><b>100</b><i></i></span></span></div>
-    <button class="abs ctrl bell nb" aria-label="Известия" data-msg="Известия"><svg class="i"><use href="#bell"/></svg><b>1</b></button>
+    <button class="abs ctrl bell nb" aria-label="Известия" data-msg="Известия"><svg class="i"><use href="#bell"/></svg><b hidden></b></button>
     <button class="abs ctrl search" aria-label="Търсене" data-focus="o-q"><svg class="i"><use href="#search"/></svg></button>
     <button class="abs ctrl gear" aria-label="Настройки" data-msg="Настройки"><svg class="i"><use href="#settings"/></svg></button>
     <button class="abs avatar" aria-label="Моят профил" data-msg="Моят профил"><img src="assets/avatar-blank.svg" alt=""></button>
@@ -1039,7 +1039,7 @@ html.desk .ocols.reading .od-ph{display:none}
 
   /* ---------- папки ---------- */
   var FOLD=[{id:'in',label:'Входящи',icon:'mail'},{id:'sent',label:'Изпратени',icon:'arrow-r'},{id:'all',label:'Всички',icon:'list'}];
-  var mails=[],folder='in',sel=null,MAILBOX='office@imotinadezhda.bg',flag='';   /* flag: '' | 'unread' | 'att' (бързите филтри) */
+  var mails=[],mailState='loading',folder='in',sel=null,MAILBOX='office@imotinadezhda.bg',flag='';   /* flag: '' | 'unread' | 'att' (бързите филтри) */
   var hasAtt=function(m){return (m.attachments||[]).some(function(a){return !a.inline})};
   var when=function(s){if(!s)return '';var d=new Date(s),n=new Date(),p=function(x){return (x<10?'0':'')+x};
     return d.toDateString()===n.toDateString()?p(d.getHours())+':'+p(d.getMinutes()):p(d.getDate())+'.'+p(d.getMonth()+1)+'.'+d.getFullYear()+' '+p(d.getHours())+':'+p(d.getMinutes())};
@@ -1129,7 +1129,7 @@ html.desk .ocols.reading .od-ph{display:none}
         '<h3 class="on2">'+esc(who(m))+'</h3><p class="oca">'+esc(m.subject||'(без тема)')+(m.text?'<small class="mail-preview">'+esc(String(m.text).replace(/\s+/g,' ').slice(0,170))+'</small>':'')+'</p>'+
         '<p class="om"><span>'+ic('clock')+esc(when(m.at||m._created))+'</span>'+(na?'<i></i><span class="att">'+ic('file-text')+na+(na===1?' файл':' файла')+'</span>':'')+(m.answered?'<i></i><span>'+ic('check')+'Отговорено</span>':'')+'</p>'+
         '<span class="ar">'+ic('chev-r')+'</span></article>'}).join('')
-      :'<div class="empty">'+(flag==='unread'?'Няма непрочетени писма.':flag==='att'?'Няма писма с прикачени файлове.':folder==='sent'?'Още няма изпратени писма от пощата.':'Няма писма. Писмата до '+esc(MAILBOX)+' идват тук автоматично.')+'</div>';
+      :'<div class="empty" role="status">'+(mailState==='loading'?'Зареждане на писмата…':mailState==='error'?'Писмата не се заредиха. Обновете страницата и опитайте отново.':flag==='unread'?'Няма непрочетени писма.':flag==='att'?'Няма писма с прикачени файлове.':folder==='sent'?'Още няма изпратени писма от пощата.':'Няма писма. Писмата до '+esc(MAILBOX)+' идват тук автоматично.')+'</div>';
     sizeCards();syncChips();
   }
   function renderDet(){
@@ -1196,7 +1196,7 @@ html.desk .ocols.reading .od-ph{display:none}
 
   /* ---------- зареждане и проверка за нови писма ---------- */
   function load(){return ND.ready().then(function(){return ND.load('mail')}).then(function(l){
-    mails=l.sort(function(a,b){return String(b.at||'').localeCompare(String(a.at||''))});
+    mailState='ready';mails=l.sort(function(a,b){return String(b.at||'').localeCompare(String(a.at||''))});
     if(sel&&!mails.some(function(m){return m.id===sel}))sel=null;
     var h=(location.hash||'').slice(1);
     if(h&&!$('odet').dataset.mail){var target=mails.find(function(m){return m.id===h||encodeURIComponent(m.id)===h});
@@ -1309,7 +1309,7 @@ html.desk .ocols.reading .od-ph{display:none}
 
   renderList();renderDet();fit();
   ND.busy(1);
-  load().then(function(){ND.busy(0);sync(false)}).catch(function(e){ND.busy(0);say('Грешка при зареждане: '+(e&&e.message||e))});
+  load().then(function(){ND.busy(0);sync(false)}).catch(function(e){ND.busy(0);if(mailState==='loading'){mailState='error';renderList()}say('Грешка при зареждане: '+(e&&e.message||e))});
   setInterval(function(){if(!document.hidden)sync(false)},300000);
   document.addEventListener('visibilitychange',function(){if(!document.hidden)sync(false)});
 })();

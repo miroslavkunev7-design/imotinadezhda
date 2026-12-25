@@ -1018,7 +1018,7 @@ html.mini .cb{max-width:84%}
     <a class="abs logo-link" href="crm-nachalo.html" aria-label="CRM Начало"><img class="logo-img" src="assets/logo-v2.png" alt="Недвижими имоти Надежда"></a>
     <div class="abs status" aria-hidden="true"><span class="time">08:57</span>
       <span class="right"><span class="bars"><i></i><i></i><i></i><i></i></span><span>5G</span><span class="battery"><b>100</b><i></i></span></span></div>
-    <button class="abs ctrl bell nb" aria-label="Известия" data-msg="Известия"><svg class="i"><use href="#bell"/></svg><b>1</b></button>
+    <button class="abs ctrl bell nb" aria-label="Известия" data-msg="Известия"><svg class="i"><use href="#bell"/></svg><b hidden></b></button>
     <button class="abs ctrl search" aria-label="Търсене" data-focus="o-q"><svg class="i"><use href="#search"/></svg></button>
     <button class="abs ctrl gear" aria-label="Настройки" data-msg="Настройки"><svg class="i"><use href="#settings"/></svg></button>
     <button class="abs avatar" aria-label="Моят профил" data-msg="Моят профил"><img src="assets/avatar-blank.svg" alt=""></button>
@@ -1083,7 +1083,7 @@ html.mini .cb{max-width:84%}
     d.innerHTML='<svg width="0" height="0"><defs><linearGradient id="cmg" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#0866FF"/><stop offset=".6" stop-color="#A033FF"/><stop offset="1" stop-color="#FF5C87"/></linearGradient><linearGradient id="cig" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#FEDA75"/><stop offset=".35" stop-color="#FA7E1E"/><stop offset=".6" stop-color="#D62976"/><stop offset=".85" stop-color="#962FBF"/><stop offset="1" stop-color="#4F5BD5"/></linearGradient></defs></svg>';document.body.appendChild(d)})();
   var PL=[{id:'all',label:'Всички'},{id:'whatsapp',label:'WhatsApp'},{id:'messenger',label:'Messenger'},{id:'instagram',label:'Instagram'}];
   var plabel=function(p){return p==='whatsapp'?'WhatsApp':p==='instagram'?'Instagram':'Messenger'};
-  var chats=[],msgs=[],plat='all',sel=null,drafts={},errs={},loadedFor=null,sending=new Set();
+  var chats=[],chatState='loading',msgs=[],plat='all',sel=null,drafts={},errs={},loadedFor=null,sending=new Set();
   var p2=function(x){return (x<10?'0':'')+x};
   var when=function(s){if(!s)return '';var d=new Date(s),n=new Date();
     if(d.toDateString()===n.toDateString())return p2(d.getHours())+':'+p2(d.getMinutes());
@@ -1163,7 +1163,7 @@ html.mini .cb{max-width:84%}
         '<h3 class="on2">'+esc(cname(c))+'</h3><p class="oca">'+(d.last_dir==='out'?'Вие: ':'')+esc(d.last_text||'📎 Файл')+'</p>'+
         '<p class="om"><span>'+ic('clock')+esc(when(c.last_at||d.last_at))+'</span><i></i><span>'+esc(plabel(c.platform))+'</span>'+(d.client_id?'<i></i><span class="crm">'+ic('badge-check')+'В CRM</span>':'')+'</p>'+
         (n?'<b class="cnt">'+(n>99?'99+':n)+'</b>':'')+'<span class="ar">'+ic('chev-r')+'</span></article>'}).join('')
-      :'<div class="empty">'+(chats.length?(onlyUn?'Няма непрочетени разговори.':'Няма разговори за избраното.'):'Още няма съобщения. Когато клиент пише във WhatsApp, Messenger или Instagram, разговорът идва тук автоматично.')+'</div>';
+      :'<div class="empty" role="status">'+(chatState==='loading'?'Зареждане на разговорите…':chatState==='error'?'Разговорите не се заредиха. Обновете страницата и опитайте отново.':chats.length?(onlyUn?'Няма непрочетени разговори.':'Няма разговори за избраното.'):'Още няма съобщения. Когато клиент пише във WhatsApp, Messenger или Instagram, разговорът идва тук автоматично.')+'</div>';
   }
 
   /* ---------- разговор ---------- */
@@ -1275,7 +1275,7 @@ html.mini .cb{max-width:84%}
   /* ---------- зареждане + на живо ---------- */
   function loadChats(){
     return ND.sb().from('nd_chats').select('id,platform,ext_id,data,last_at').order('last_at',{ascending:false,nullsFirst:false}).limit(500).then(function(r){
-      if(r.error)throw r.error;chats=r.data||[];
+      if(r.error)throw r.error;chatState='ready';chats=r.data||[];
       if(sel&&!byId(sel)){sel=null;renderDet()}
       renderRail();renderList();
       var c=byId(sel);if(c&&document.visibilityState==='visible'&&+(c.data||{}).unread)markRead(c);
@@ -1325,7 +1325,7 @@ html.mini .cb{max-width:84%}
       if(!target){sel=null;renderList();renderDet();if(key)say('Разговорът не е достъпен.')}
     });
     live();
-  }).catch(function(e){ND.busy(0);say('Грешка при зареждане: '+(e&&e.message||e))});
+  }).catch(function(e){ND.busy(0);if(chatState==='loading'){chatState='error';renderList()}say('Грешка при зареждане: '+(e&&e.message||e))});
   setInterval(function(){if(!document.hidden)loadChats().catch(function(){})},30000);
   document.addEventListener('visibilitychange',function(){if(!document.hidden){loadChats().catch(function(){});if(sel)loadMsgs(sel).catch(function(){})}});
 })();
