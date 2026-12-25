@@ -346,14 +346,19 @@ async function finishTranslation(userText, ctx, run) {
   const call = (tool, input) => run({ name: "crm", args: { tool, input_json: JSON.stringify(input) } });
   const found = await call("documents.find", { query: "", limit: 200 }).catch(() => null);
   const all = found && found.ok && found.result && Array.isArray(found.result.documents) ? found.result.documents : [];
+  const tx = " " + norm(userText) + " ", base = (d) => norm(String(d.name || "").replace(/\.[a-z0-9]{2,5}$/i, ""));
+  const named = all.filter((d) => d.client && base(d).length > 5 && tx.includes(" " + base(d) + " "));
   let client = clientFrom(userText, all);
   if (!client) {   /* без клиент, но с точното име на файла → клиентът е този, при когото е файлът */
-    const t = " " + norm(userText) + " ", base = (d) => norm(String(d.name || "").replace(/\.[a-z0-9]{2,5}$/i, ""));
-    const named = all.filter((d) => d.client && base(d).length > 5 && t.includes(" " + base(d) + " ")), who = [...new Set(named.map((d) => d.client))];
+    const who = [...new Set(named.map((d) => d.client))];
     if (who.length !== 1) return null;
     client = who[0];
   }
-  const { list, many } = pickDocs(userText, all.filter((d) => d.client === client));
+  const picked = pickDocs(userText, all.filter((d) => d.client === client)), many = picked.many;
+  /* казано е точно име („фактури 26 …“) → само този файл, не и „фактури 24/25 …“ */
+  const exact = named.filter((d) => d.client === client && (/\.(pdf|jpe?g|png|webp)$/i.test(d.name || "") || /pdf|image/i.test(d.mime || "")));
+  const longest = Math.max(0, ...exact.map((d) => base(d).length)), sharp = exact.filter((d) => base(d).length === longest);
+  const list = sharp.length === 1 ? sharp : picked.list;
   if (!list.length) return "При клиента „" + client + "“ няма PDF или снимка, която да се преведе по тази заявка.";
   if (list.length > 1 && !many) {
     ctx.choices = { question: "Кой документ да преведа?", options: list.slice(0, 9).map((d) => ({ label: d.name.slice(0, 80), message: "Преведи документа „" + d.name + "“ на клиента " + client })).concat([{ label: "Всичките " + Math.min(list.length, 8), message: "Преведи всички документи на клиента " + client }]) };
