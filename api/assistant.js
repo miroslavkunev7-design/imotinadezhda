@@ -569,10 +569,21 @@ module.exports = async (req, res) => {
     }
     const st = String(job.json.status || "");
     if (st === "queued" || st === "running") return send(res, 200, { ok: true, status: st, jobId, turn: b.turn });
-    if (st === "error") return send(res, 200, { ok: false, status: "error", error: jobErrorText(job.json), code: "onyx_offline" });
-    if (st !== "done") return send(res, 200, { ok: true, status: st || "running", jobId, turn: b.turn });
+    if (st !== "done" && st !== "error") return send(res, 200, { ok: true, status: st || "running", jobId, turn: b.turn });
     const origin = "https://" + (req.headers["x-forwarded-host"] || req.headers.host || "imotinadezhda.bg");
     const ctx = unpackCtx(packed.ctx, token, origin);
+    /* моделът не довърши отговора: ясна заявка за превод се довършва от сайта */
+    const rescue = async () => {
+      const text = await TURN.finishTranslation(packed.lastUserText, ctx, (c) => runTool(c, ctx)).catch(() => null);
+      if (!text) return false;
+      await HIST.append(token, tenantId, user.id, [{ role: "user", text: packed.lastUserText }, { role: "assistant", text }], packed.channel || "ted").catch(() => null);
+      send(res, 200, { ok: true, status: "done", reply: text, text, ui_blocks: null, jobs: ctx.jobs.length ? ctx.jobs : undefined, choices: ctx.choices || null, actions: ctx.actions, staff: true, mode: packed.mode || null, model: ONYX.ID, model_name: ONYX.NAME });
+      return true;
+    };
+    if (st === "error") {
+      if (await rescue()) return;
+      return send(res, 200, { ok: false, status: "error", error: jobErrorText(job.json), code: "onyx_offline" });
+    }
     try {
       const result = job.json.result && typeof job.json.result === "object" ? job.json.result : {};
       if (!result.ui_blocks && Array.isArray(job.json.ui_blocks)) result.ui_blocks = job.json.ui_blocks;
@@ -602,6 +613,7 @@ module.exports = async (req, res) => {
       const text = out + (ctx.sources && ctx.sources.length ? "\n\nИзточници:\n" + ctx.sources.filter((x, i0, a) => x.url && a.findIndex((y) => y.url === x.url) === i0).slice(0, 6).map((x) => "• " + (x.title || x.url) + " – " + x.url).join("\n") : "");
       return send(res, 200, { ok: true, status: "done", reply: text, text, ui_blocks: uiBlocks || null, matched: packed.matched, learningUnavailable: packed.learningUnavailable, jobs: ctx.jobs.length ? ctx.jobs : undefined, transcript: packed.transcript, choices: ctx.choices || null, actions: ctx.actions, staff: true, listings: ctx.listings || null, video: ctx.video || null, ui: ctx.ui || null, email: ctx.email || null, mode: packed.mode || null, model: model.id, model_name: model.name, fallback: note });
     } catch (e) {
+      if (e && e.onyx === "empty" && await rescue()) return;
       const failed = ONYX.failure(e, { n8n: N8N.enabled(), before: packed.n8nNote, effort: packed.effort, actions: ctx.actions, done: TURN.changed(ctx.actions), unsure: ctx.unsure });
       return send(res, failed.status, Object.assign(failed.body, { transcript: packed.transcript, staff: true, status: "error" }));
     }

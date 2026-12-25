@@ -306,4 +306,49 @@ async function ensurePicture(text, ctx, userText) {
   const base = t.replace(SRV_PIC, "").replace(/\n{3,}/g, "\n\n").trim();
   return base + srv.filter(Boolean).map((u) => "\n\n[Снимка](" + u + ")").join("");
 }
-module.exports = { READ, changed, label, questionOf, confirmed, guard, finish, files, ensurePicture, wantsPicture, IMAGE_ASK };
+/* ---- превод по заявка: моделът понякога намира документите и после връща празен отговор. Тогава сайтът сам довършва
+   поисканото: избира оригиналите на клиента и пуска documents.translate за всеки. Работи само при ясна заявка за превод. ---- */
+const TRANSLATE_ASK = /(^|[^а-яa-z])(преведи|преведете|превеждай|направи превод|искам превод|translate)(?=$|[^а-яa-z])/i;
+function clientFrom(text, docs) {
+  const t = " " + norm(text) + " ", names = [...new Set(docs.map((d) => String(d.client || "").trim()).filter(Boolean))];
+  const full = names.filter((n) => t.includes(" " + norm(n) + " "));
+  if (full.length) return full.sort((a, b) => b.length - a.length)[0];
+  const part = names.map((n) => ({ n, hit: norm(n).split(" ").filter((w) => w.length > 2 && t.includes(" " + w + " ")).length })).filter((x) => x.hit >= 2).sort((a, b) => b.hit - a.hit);
+  return part.length && (part.length === 1 || part[0].hit > part[1].hit) ? part[0].n : "";
+}
+function pickDocs(text, docs) {
+  const t = norm(text), can = (d) => /pdf|image\/(jpe?g|png|webp)/i.test(d.mime || "") || /\.(pdf|jpe?g|png|webp)$/i.test(d.name || "");
+  let list = docs.filter((d) => can(d) && !/^\s*(превод|prevod|translation)/i.test(d.name || ""));
+  const isPdf = (d) => /pdf/i.test(d.mime || "") || /\.pdf$/i.test(d.name || ""), pic = /снимк|изображени|jpe?g|png/i.test(t), pdf = /(от|файл\S*|извлечени\S*|документ\S*)\s+(pdf|пдф)/i.test(t);
+  if (pic && !pdf) list = list.filter((d) => !isPdf(d)); else if (pdf && !pic) list = list.filter(isPdf);
+  const generic = /^(превод|преведи|документ|файл|клиент|български|английски|върни|като|снимк|изображени|всички|моля|pdf|пдф|jpg|png)/;
+  const cw = [...new Set(docs.flatMap((d) => norm(d.client).split(" ")))], ws = t.split(" ").filter((w) => w.length > 3 && !generic.test(w) && !cw.includes(w));
+  const ranked = list.map((d) => ({ d, s: ws.filter((w) => norm(d.name).split(" ").some((x) => x.slice(0, 6) === w.slice(0, 6))).length })), top = Math.max(0, ...ranked.map((x) => x.s));
+  if (top) list = ranked.filter((x) => x.s === top).map((x) => x.d);
+  return { list, many: /всички|всичките|файловете|документите|двата|двете|трите|четирите|няколко/.test(t) };
+}
+/* null = не е заявка за превод или не е ясно за кого; иначе текстът на отговора (задачите са в ctx.jobs, изборът – в ctx.choices) */
+async function finishTranslation(userText, ctx, run) {
+  if (!TRANSLATE_ASK.test(String(userText || "")) || (ctx.jobs || []).length) return null;
+  const call = (tool, input) => run({ name: "crm", args: { tool, input_json: JSON.stringify(input) } });
+  const found = await call("documents.find", { query: "", limit: 200 }).catch(() => null);
+  const all = found && found.ok && found.result && Array.isArray(found.result.documents) ? found.result.documents : [];
+  const client = clientFrom(userText, all); if (!client) return null;
+  const { list, many } = pickDocs(userText, all.filter((d) => d.client === client));
+  if (!list.length) return "При клиента „" + client + "“ няма PDF или снимка, която да се преведе по тази заявка.";
+  if (list.length > 1 && !many) {
+    ctx.choices = { question: "Кой документ да преведа?", options: list.slice(0, 9).map((d) => ({ label: d.name.slice(0, 80), message: "Преведи документа „" + d.name + "“ на клиента " + client })).concat([{ label: "Всичките " + Math.min(list.length, 8), message: "Преведи всички документи на клиента " + client }]) };
+    return "Намерих " + list.length + " документа на „" + client + "“. Кой да преведа?";
+  }
+  const todo = list.slice(0, 8), res = await Promise.all(todo.map((d) => call("documents.translate", { doc_id: d.id }).catch((e) => ({ ok: false, error: String(e && e.message || e) }))));
+  const links = [], failed = [];
+  res.forEach((r, i) => {
+    if (!r || !r.ok) { failed.push("„" + todo[i].name + "“ – " + String((r && r.error) || "няма отговор").slice(0, 160)); return; }
+    const x = r.result || {}; (Array.isArray(x.files) && x.files.length ? x.files : [x]).forEach((f) => { if (f && f.download_url) links.push("[" + (f.name || "Превод") + "](" + f.download_url + ")"); });
+  });
+  const ok = todo.length - failed.length;
+  return (ok ? (links.length ? "Готово." : "Превеждам " + (ok === 1 ? "документа" : ok + " документа") + " на български. Готовите PDF файлове ще се покажат тук.") : "Преводът не тръгна.") +
+    (links.length ? "\n\n" + links.join("\n") : "") + (/на (английски|немски|нидерландски|френски|испански|турски)/i.test(userText) ? "\n\nПреводът засега е само на български." : "") +
+    (list.length > 8 ? "\n\nПърво са пуснати 8 от " + list.length + " файла." : "") + (failed.length ? "\n\nНе са преведени: " + failed.join("; ") : "");
+}
+module.exports = { READ, changed, label, questionOf, confirmed, guard, finish, files, ensurePicture, finishTranslation, pickDocs, clientFrom, wantsPicture, IMAGE_ASK };
