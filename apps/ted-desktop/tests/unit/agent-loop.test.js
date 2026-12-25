@@ -371,10 +371,10 @@ describe("files", () => {
     await e.run();
     expect(e.uploadsSeen).toHaveLength(1);
     const up = e.uploadsSeen[0];
-    expect(up.url).toMatch(/^https:\/\/db\.169-58-15-6\.sslip\.io\/storage\/v1\/object\/nd-files\/ted-chat\/2026-11\/[0-9a-f-]{36}\.jpg$/);
+    expect(up.url).toMatch(/^https:\/\/hyvwfsmjbaynozceookv\.supabase\.co\/storage\/v1\/object\/nd-files\/ted-chat\/2026-11\/[0-9a-f-]{36}\.jpg$/);
     expect(up.method).toBe("POST");
     expect(up.headers).toMatchObject({ "Content-Type": "image/jpeg", "x-upsert": "true" });
-    expect(up.headers.apikey).toBe("eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoiYW5vbiIsImlzcyI6InN1cGFiYXNlIiwiaWF0IjoxNzk4MDIxNTM0LCJleHAiOjIxMTMzODE1MzR9.82GIDzW1zCWJRioOJukspchpilVjUTjGiLQ0rPWMPL8");
+    expect(up.headers.apikey).toMatch(/^sb_publishable_/);
     expect(up.headers).not.toHaveProperty("Authorization"); // session.authed adds the Bearer itself
     const path = up.url.split("/nd-files/")[1];
     expect(e.toolCalls[0]).toEqual(["files.attach", { path, name: "снимка.jpg", mime: "image/jpeg", property_code: "P-1001" }]);

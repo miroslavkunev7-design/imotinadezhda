@@ -144,7 +144,7 @@ const fileUrl=async(path)=>{const h=sbH();if(!h)return null;const r=await fetch(
 const numOr=(v)=>{const n=Number(String(v==null?'':v).replace(/\s/g,'').replace(',','.'));return isFinite(n)&&n>0?n:0};
 const loadJSON=(k,f)=>{try{const v=JSON.parse(localStorage.getItem(k));return v==null?f:v}catch{return f}};
 /* settings live in the database (nd_prefs) and are mirrored in localStorage for instant start */
-const SBU='https://db.169-58-15-6.sslip.io',SBK='sb-publishable-placeholder'.replace('sb-publishable-placeholder','eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoiYW5vbiIsImlzcyI6InN1cGFiYXNlIiwiaWF0IjoxNzk4MDIxNTM0LCJleHAiOjIxMTMzODE1MzR9.82GIDzW1zCWJRioOJukspchpilVjUTjGiLQ0rPWMPL8');
+const SBU='https://hyvwfsmjbaynozceookv.supabase.co',SBK='sb-publishable-placeholder'.replace('sb-publishable-placeholder','sb_publishable_wtwa6JU-FNbbRINe4A1lTA_DYQvINni');
 const sbTok=()=>{try{const s=JSON.parse(localStorage.getItem('nd-crm-auth')||'null');return s&&s.access_token||(window.parent!==window&&window.parent.localStorage&&JSON.parse(window.parent.localStorage.getItem('nd-crm-auth')||'null')||{}).access_token||null}catch{return null}};
 const sbH=()=>{const t=sbTok();return t?{apikey:SBK,Authorization:'Bearer '+t,'Content-Type':'application/json'}:null};
 const dbGet=async(k)=>{const h=sbH();if(!h)return undefined;try{const r=await fetch(SBU+'/rest/v1/nd_prefs?id=eq.'+encodeURIComponent(k)+'&select=data',{headers:h});const j=await r.json();return Array.isArray(j)&&j[0]?j[0].data:undefined}catch{return undefined}};

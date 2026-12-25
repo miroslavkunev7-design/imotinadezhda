@@ -6,7 +6,7 @@ const assert = require("assert");
 process.env.SUPABASE_SERVICE_ROLE_KEY = "TEST-SERVICE-ROLE-NOT-A-REAL-KEY";
 const I = require("./_nc-import.js"), E = require("./_nc-import-engine.js"), F = require("./_nc-import-fixtures.js"), NC = require("./_nc-tools.js");
 let n = 0; const done = (name) => { n++; console.log("PASS  " + name); };
-const SB = "https://db.169-58-15-6.sslip.io";
+const SB = "https://hyvwfsmjbaynozceookv.supabase.co";
 const ADMIN = "00000000-0000-4000-8000-000000000001", BROKER = "00000000-0000-4000-8000-000000000002", BROKER2 = "00000000-0000-4000-8000-000000000003";
 const ROLE = { [ADMIN]: "admin", [BROKER]: "broker", [BROKER2]: "broker" };
 const PID = "0123456789abcdef0123456789abcdef", PUB = "fedcba9876543210fedcba9876543210";

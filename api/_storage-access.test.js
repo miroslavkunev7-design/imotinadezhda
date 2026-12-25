@@ -8,7 +8,7 @@ assert.strictEqual(S.safeStoragePath("../secrets"), null);
 assert.strictEqual(S.safeStoragePath("other/bucket/file.jpg"), null);
 assert.strictEqual(S.safeStoragePath("ted-chat/a\\b"), null);
 
-const signed = "https://db.169-58-15-6.sslip.io/storage/v1/object/sign/nd-files/ted-chat/2026-11/a.jpg?token=eyJhbGciOiJIUzI1NiJ9.e30.sig";
+const signed = "https://hyvwfsmjbaynozceookv.supabase.co/storage/v1/object/sign/nd-files/ted-chat/2026-11/a.jpg?token=eyJhbGciOiJIUzI1NiJ9.e30.sig";
 assert.strictEqual(S.pathFromReference(signed), "ted-chat/2026-11/a.jpg");
 assert.strictEqual(S.pathFromReference("https://evil.example/nd-files/ted-chat/a.jpg"), null);
 

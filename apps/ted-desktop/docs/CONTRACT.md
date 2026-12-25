@@ -21,10 +21,10 @@ cannot deliver); `vite.config.mjs` fails the build if they differ.
 Constants (`electron/backend/config.js`):
 
 - `SITE = "https://imotinadezhda.bg"`
-- `SB_URL = "https://db.169-58-15-6.sslip.io"`
-- `SB_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoiYW5vbiIsImlzcyI6InN1cGFiYXNlIiwiaWF0IjoxNzk4MDIxNTM0LCJleHAiOjIxMTMzODE1MzR9.82GIDzW1zCWJRioOJukspchpilVjUTjGiLQ0rPWMPL8"` (public publishable key, already in the public site code)
+- `SB_URL = "https://hyvwfsmjbaynozceookv.supabase.co"`
+- `SB_KEY = "sb_publishable_wtwa6JU-FNbbRINe4A1lTA_DYQvINni"` (public publishable key, already in the public site code)
 - `PAGE = "Тед за Windows"`
-- `ALLOWED_HOSTS = ["imotinadezhda.bg", "db.169-58-15-6.sslip.io", "auth.openai.com", "api.openai.com"]`
+- `ALLOWED_HOSTS = ["imotinadezhda.bg", "hyvwfsmjbaynozceookv.supabase.co", "auth.openai.com", "api.openai.com"]`
 
 Rules:
 

@@ -2,8 +2,8 @@
    Only properties with status "Публикуван" are visible; inquiries create/attach a CRM client. */
 (function () {
   "use strict";
-  var URL = "https://db.169-58-15-6.sslip.io";
-  var KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoiYW5vbiIsImlzcyI6InN1cGFiYXNlIiwiaWF0IjoxNzk4MDIxNTM0LCJleHAiOjIxMTMzODE1MzR9.82GIDzW1zCWJRioOJukspchpilVjUTjGiLQ0rPWMPL8";
+  var URL = "https://hyvwfsmjbaynozceookv.supabase.co";
+  var KEY = "sb_publishable_wtwa6JU-FNbbRINe4A1lTA_DYQvINni";
   var H = { apikey: KEY, Authorization: "Bearer " + KEY, "Content-Type": "application/json" };
   function rpc(name, body) {
     return fetch(URL + "/rest/v1/rpc/" + name, { method: "POST", headers: H, body: JSON.stringify(body || {}) }).then(function (r) {

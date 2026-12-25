@@ -12,7 +12,7 @@
   var of = window.fetch;
   if (of) window.fetch = function (input) {
     var u = typeof input === "string" ? input : (input && input.url) || "";
-    var track = /(?:supabase\.co|db\.169-58-15-6\.sslip\.io)\/(rest|storage)\/|\/api\//.test(u) && !/realtime/.test(u);
+    var track = /supabase\.co\/(rest|storage)\/|\/api\//.test(u) && !/realtime/.test(u);
     if (!track) return of.apply(this, arguments);
     busy++; upd();
     var done = function () { busy = Math.max(0, busy - 1); upd(); };
