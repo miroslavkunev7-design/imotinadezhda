@@ -8,17 +8,6 @@
 const FALLBACK_URL = "https://hyvwfsmjbaynozceookv.supabase.co";
 const FALLBACK_ANON = "sb_publishable_wtwa6JU-FNbbRINe4A1lTA_DYQvINni";
 
-// The service key must belong to the same project as FALLBACK_URL. If the main one is for another database, a
-// saved backup is used, but only when the key itself names this project. No key value is logged or returned.
-function keyRef(key) {
-  try { return JSON.parse(Buffer.from(String(key).trim().split(".")[1], "base64url").toString("utf8")).ref || ""; } catch (e) { return ""; }
-}
-const PROJECT_REF = new URL(FALLBACK_URL).hostname.split(".")[0];
-if (process.env.ND_CRM_USE_SITE_CONFIG === "1" && /^eyJ/.test(String(process.env.SUPABASE_SERVICE_ROLE_KEY || "").trim()) &&
-  keyRef(process.env.SUPABASE_SERVICE_ROLE_KEY) !== PROJECT_REF && keyRef(process.env.IMNAD_LEGACY_SUPABASE_SERVICE_ROLE_KEY) === PROJECT_REF) {
-  process.env.SUPABASE_SERVICE_ROLE_KEY = String(process.env.IMNAD_LEGACY_SUPABASE_SERVICE_ROLE_KEY).trim();
-}
-
 function useSiteConfig() {
   return process.env.ND_CRM_USE_SITE_CONFIG === "1";
 }
