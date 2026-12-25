@@ -185,3 +185,16 @@
 /* The server's waiting line looks like Real GPT's (review): one label, the same time, a hairline progress. */
 .act.srv-wait .lw-bar.subtle{height:2px;opacity:.55;background:transparent}
 .act.srv-wait .lw-bar.subtle i{background:linear-gradient(90deg,rgba(148,2,54,.55),rgba(226,158,38,.7))}
+
+/* Създаване на изображение: рамка с проценти (като в ChatGPT) */
+.img-wait{display:grid;gap:8px;max-width:460px;margin:2px 0 10px}
+.img-wait-box{position:relative;width:100%;aspect-ratio:1/1;max-height:320px;border-radius:18px;overflow:hidden;background:linear-gradient(135deg,#efe3d2,#e6d2b9 50%,#f3e8d8);box-shadow:inset 0 0 0 1.5px rgba(227,178,94,.75),0 10px 24px -14px rgba(94,10,26,.55)}
+.img-wait-shimmer{position:absolute;inset:0;background:linear-gradient(110deg,transparent 30%,rgba(255,255,255,.65) 50%,transparent 70%);background-size:220% 100%;animation:imgShimmer 1.6s linear infinite}
+@keyframes imgShimmer{0%{background-position:120% 0}100%{background-position:-120% 0}}
+.img-wait-pct{position:absolute;inset:0;display:grid;place-items:center;font:700 34px/1 Georgia,'PT Serif Local',serif;color:#7a0f22;text-shadow:0 1px 0 #fff8,0 0 18px rgba(255,214,150,.9)}
+.img-wait-row{display:flex;align-items:center;justify-content:space-between;font-size:13.5px;color:#5a2a1c}
+.img-wait-n{font-weight:700;color:#7a0f22}
+.lw-bar.img-wait-bar{height:4px;border-radius:4px;background:rgba(122,15,34,.12);overflow:hidden}
+.lw-bar.img-wait-bar i{display:block;height:100%;border-radius:4px;background:linear-gradient(90deg,#940236,#e29e26);transition:width .3s ease}
+.md-img.own{aspect-ratio:auto;max-height:420px}
+.md-img.own img{width:100%;height:auto;max-height:420px;object-fit:contain;background:#1a0a0c}

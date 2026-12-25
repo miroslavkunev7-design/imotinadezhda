@@ -63,7 +63,7 @@ async function fakeFetch(url, init) {
     const next = model.shift(); if (!next) throw new Error("няма подготвен отговор");
     return typeof next === "function" ? next(c.body, c) : next;
   }
-  if (u.hostname === "hyvwfsmjbaynozceookv.supabase.co") {
+  if (u.hostname === "db.169-58-15-6.sslip.io") {
     if (u.pathname === "/auth/v1/user") return h.authorization === "Bearer staff-token" ? json({ id: UID, email: "broker@example.test" }) : json({}, 401);
     if (u.pathname === "/rest/v1/rpc/nd_is_staff") return json(true);
     if (u.pathname.startsWith("/storage/v1/object/")) return json({ Key: "x" });
@@ -448,7 +448,7 @@ test("the prompt: the constant part never changes; date, employee, page, memory 
 test("the prompt keeps every tool and the rules on confirmation, invented data, foreign text and e-mail", () => {
   const names = PROMPT.TOOLS.find((t) => t.name === "crm").parameters.properties.tool.enum, live = Object.keys(require("./tools.js").tools);
   const TED = require("./_ted-skills.js"), NC = require("./_nc-tools.js"), table = require("./tools.js").tools;
-  for (const n of [...Object.keys(PROMPT.CORE), ...TED.names, ...NC.names]) { assert.ok(names.includes(n), n); assert.ok(live.includes(n), "no such tool in /api/tools: " + n); assert.ok(PROMPT.describe(n).startsWith("- " + n), n); }
+  for (const n of [...Object.keys(PROMPT.CORE), ...TED.names, ...NC.names].filter((x) => x !== "images.generate" /* снимките ги прави сървърът */)) { assert.ok(names.includes(n), n); assert.ok(live.includes(n), "no such tool in /api/tools: " + n); assert.ok(PROMPT.describe(n).startsWith("- " + n), n); }
   assert.deepStrictEqual(PROMPT.TOOLS.map((t) => t.name).sort(), ["ask_choice", "collect_page", "crm", "find_owner_listings", "open_panel", "read_page", "web_search"]);
   /* кратките описания са верни: всяко поле съществува, а задължителните са отбелязани със * */
   for (const [n, d] of Object.entries(PROMPT.CORE)) {
@@ -595,11 +595,11 @@ test("graphic_card themes sanitize hex colors, apply scoped CSS vars, and keep i
   assert.match(src, /--gc-bg/); assert.match(src, /--gc-surface/); assert.match(src, /--gc-accent-2/);
   assert.match(src, /state\.theme/); assert.match(src, /gcPersistTheme/);
   const htmls = ["mobile/ilj.html", "mobile/crm/crm-chat.html", "mobile/crm/crm-nachalo.html"].map((f) => fs.readFileSync(path.join(__dirname, "..", f), "utf8"));
-  htmls.forEach((h) => { assert.match(h, /ash\.js\?v=27chatgpt15/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt14/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt13/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt12/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt11/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt10/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt9/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt8/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt7/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt5/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt4/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt3/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt2/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt1(?!\d)/); assert.doesNotMatch(h, /ash\.js\?v=26gc5/); });
+  htmls.forEach((h) => { assert.match(h, /ash\.js\?v=27chatgpt16/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt14/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt13/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt12/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt11/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt10/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt9/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt8/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt7/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt5/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt4/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt3/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt2/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt1(?!\d)/); assert.doesNotMatch(h, /ash\.js\?v=26gc5/); });
   const crmUi = fs.readFileSync(path.join(__dirname, "..", "mobile/crm/crm-ui.js"), "utf8");
   assert.match(crmUi, /title="DeepShark"/); assert.match(crmUi, /<span>DeepShark<\/span>/); assert.doesNotMatch(crmUi, /title="Тед Асистент"/); assert.doesNotMatch(crmUi, /<span>Тед<\/span>/);
   const css = fs.readFileSync(path.join(__dirname, "..", "mobile/ted-chatgpt.css"), "utf8");
-  assert.match(css, /v=27chatgpt15/); assert.match(css, /ndaIceFloat3d/); assert.match(css, /#fbf6ec/); assert.match(css, /object-fit: contain/); assert.match(css, /#5a4438/); assert.match(css, /#6b0d28/); assert.match(css, /#FFFDF8/); assert.match(css, /#5e0b22/); assert.match(css, /#d4b072/); assert.match(css, /rgba\(38, 16, 26, 0\.62\)/); assert.match(css, /#fffdf7/); assert.match(css, /#faf3e4/); assert.match(css, /#261612/); assert.match(css, /Playfair Display/); assert.match(css, /linear-gradient\(135deg, #8c1233, #5c0920\)/);
+  assert.match(css, /v=27chatgpt16/); assert.match(css, /ndaIceFloat3d/); assert.match(css, /#fbf6ec/); assert.match(css, /object-fit: contain/); assert.match(css, /#5a4438/); assert.match(css, /#6b0d28/); assert.match(css, /#FFFDF8/); assert.match(css, /#5e0b22/); assert.match(css, /#d4b072/); assert.match(css, /rgba\(38, 16, 26, 0\.62\)/); assert.match(css, /#fffdf7/); assert.match(css, /#faf3e4/); assert.match(css, /#261612/); assert.match(css, /Playfair Display/); assert.match(css, /linear-gradient\(135deg, #8c1233, #5c0920\)/);
   assert.match(css, /nda-lv-mark/); assert.match(css, /nda-subpage .nda-h .nda-t b/);
   assert.match(css, /nda-lux-sheet/); assert.match(css, /luxury-interior-hd\.webp\?v=hd1/); assert.doesNotMatch(css, /co-interior\.jpg/); assert.match(css, /#fdf7ec/); assert.match(css, /rgba\(206, 170, 108, 0\.55\)/); assert.match(css, /rgba\(255, 253, 248, 0\.78\)/); assert.match(css, /rgba\(253, 247, 236, 0\.12\)/); assert.doesNotMatch(css, /nda-lux-sheet[\s\S]{0,400}filter:\s*blur/);
   assert.match(css, /nda-side-scroll \{[\s\S]{0,180}overflow-x: hidden !important/); assert.match(css, /nda-side-scroll > \.nda-nav \{[\s\S]{0,160}calc\(100% - 16px\)/); assert.match(css, /mask-image: linear-gradient\(180deg, #000 0%, #000 45%, transparent 100%\)/); assert.match(css, /-webkit-mask-image: linear-gradient\(180deg, #000 0%, #000 45%, transparent 100%\)/);

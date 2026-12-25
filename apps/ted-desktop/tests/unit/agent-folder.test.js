@@ -189,7 +189,7 @@ describe("property upload with the chat photos (CRM parity)", () => {
     const dl = e.toolCalls.find(([t]) => t === "images.download")[1];
     expect(dl.property_code).toBe("P-1042");
     expect(dl.urls).toHaveLength(2);
-    for (const u of dl.urls) expect(u).toMatch(/^https:\/\/hyvwfsmjbaynozceookv\.supabase\.co\/storage\/v1\/object\/sign\/nd-files\/ted-chat\/2026-11\/.+\.jpg\?token=t$/);
+    for (const u of dl.urls) expect(u).toMatch(/^https:\/\/db\.169-58-15-6\.sslip\.io\/storage\/v1\/object\/sign\/nd-files\/ted-chat\/2026-11\/.+\.jpg\?token=t$/);
     expect(e.signed[0]).toMatchObject({ expiresIn: 900 });
     expect(e.signed[0].paths).toHaveLength(2);
     // The uploads were steps of the answer; the photos keep their CRM copy path.

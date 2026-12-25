@@ -11,7 +11,7 @@ afterEach(async () => {
 
 describe("host allowlist", () => {
   it("accepts exactly the contract hosts over https", () => {
-    expect(ALLOWED_HOSTS).toEqual(["imotinadezhda.bg", "hyvwfsmjbaynozceookv.supabase.co", "auth.openai.com", "api.openai.com"]);
+    expect(ALLOWED_HOSTS).toEqual(["imotinadezhda.bg", "db.169-58-15-6.sslip.io", "auth.openai.com", "api.openai.com"]);
     for (const url of [SITE + "/api/assistant", SB_URL + "/auth/v1/user", "https://auth.openai.com/api/accounts/oauth/token", "https://api.openai.com/v1/models"]) {
       expect(checkUrl(url).href).toBe(url);
     }

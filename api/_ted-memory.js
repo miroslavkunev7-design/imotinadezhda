@@ -20,6 +20,10 @@ const STOP = /^(и|в|на|за|от|с|със|да|не|се|по|до|при|�
 function keywords(text, n) { const seen = {}; return String(text || "").toLocaleLowerCase("bg").replace(/[^\p{L}\p{N}\s-]/gu, " ").split(/\s+/).filter((w) => w.length > 3 && !STOP.test(w) && !seen[w] && (seen[w] = 1)).sort((a, b) => b.length - a.length).slice(0, n || 4); }
 const missing = (e) => e && (e.status === 404 || /relation .* does not exist|Could not find the table/i.test(e.message || ""));
 
+/* Отказ или неуспех на асистента („не мога…“, „дайте ID…“) не е знание: ако влезе в паметта, моделът го преписва при следващия
+   подобен въпрос. Такива отговори не се пазят и не се подават като „стари записи“. */
+const FAILED = /(^|[^а-я])(не мога|не успях|не успя|нямам достъп|не е изпълнено|не е ясно дали|не разбрах|не беше открит|не даде резултат)(?![а-я])|(предостав|посоч|дай|дайте|изисква|трябва)[^.\n]{0,40}\b(id|ид|идентификатор|doc_id|client_id)\b|\bid-?то\b/i;
+const failedAnswer = (role, text) => role === "assistant" && FAILED.test(String(text || "").slice(0, 400));
 /* opts.local: фактите се извличат и търсят на самия сървър, без друг AI доставчик – така е в чата с Onyx 7.3 */
 async function load(token, userId, caseId, question, tenantId, opts) {
   const out = { facts: [], kase: null, recent: [], related: [], enabled: true, profile: "" };
@@ -37,7 +41,7 @@ async function load(token, userId, caseId, question, tenantId, opts) {
       const scope = caseId ? "case_id=eq." + enc(caseId) : "case_id=is.null";
       const or = "or=(" + kw.map((w) => "content.ilike.*" + enc(w.replace(/[%_*,()]/g, "")) + "*").join(",") + ")";
       const skip = new Set(out.recent.map((m) => m.id));
-      out.related = ((await q(token, "nd_ted_memory?select=id,role,content,created_at,kind&kind=in.(message,summary)&" + scope + "&" + or + "&order=created_at.desc&limit=" + (RELATED + RECENT))) || []).filter((m) => !skip.has(m.id)).slice(0, RELATED).reverse();
+      out.related = ((await q(token, "nd_ted_memory?select=id,role,content,created_at,kind&kind=in.(message,summary)&" + scope + "&" + or + "&order=created_at.desc&limit=" + (RELATED + RECENT))) || []).filter((m) => !skip.has(m.id) && !failedAnswer(m.role, m.content)).slice(0, RELATED).reverse();
     }
   } catch (e) { if (missing(e)) out.enabled = false; else console.error("ted memory load", e.message); }
   if (ENGINE && tenantId) {
@@ -46,7 +50,7 @@ async function load(token, userId, caseId, question, tenantId, opts) {
       out.profile = await ENGINE.profilePrompt(ctx);
       if (question) {
         const hits = await ENGINE.searchMemories(ctx, question, { limit: 6 }).catch(() => []);
-        if (hits && hits.length) out.engineHits = hits;
+        if (hits && hits.length) out.engineHits = hits.filter((h) => !failedAnswer("assistant", h && h.content));
       }
     } catch (e) { /* memories table may be absent on live CRM until 0001/0004 are applied */ }
   }
@@ -84,12 +88,12 @@ async function save(token, userId, caseId, userText, answer, opts) {
   try {
     const rows = [];
     if (userText) rows.push({ user_id: userId, case_id: caseId || null, kind: "message", role: "user", content: scrub(userText).slice(0, 8000), meta: opts && opts.meta || null });
-    if (answer) rows.push({ user_id: userId, case_id: caseId || null, kind: "message", role: "assistant", content: scrub(answer).slice(0, 12000), meta: opts && opts.meta || null });
+    if (answer && !failedAnswer("assistant", answer)) rows.push({ user_id: userId, case_id: caseId || null, kind: "message", role: "assistant", content: scrub(answer).slice(0, 12000), meta: opts && opts.meta || null });
     if (rows.length) await q(token, "nd_ted_memory", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify(rows) }).catch((e) => { if (!missing(e)) throw e; });
     if (ENGINE && opts && opts.tenantId) {
       await ENGINE.ingestTurn({ token, tenantId: opts.tenantId, userId, forceLocal: !!opts.local, forceLocalEmbed: !!opts.local || !process.env.OPENAI_API_KEY, source: "chat" }, [
         userText ? { role: "user", text: userText } : null,
-        answer ? { role: "assistant", text: answer } : null
+        answer && !failedAnswer("assistant", answer) ? { role: "assistant", text: answer } : null
       ].filter(Boolean)).catch(() => null);
     }
     if (caseId) {
@@ -114,4 +118,4 @@ async function maybeSummarize(token, caseId, LLM) {
     return text;
   } catch (e) { return null; }
 }
-module.exports = { load, contextText, historyMsgs, save, maybeSummarize, keywords };
+module.exports = { failedAnswer, load, contextText, historyMsgs, save, maybeSummarize, keywords };

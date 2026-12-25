@@ -392,7 +392,7 @@ html body .nda-win.tg-app:is(.tg-app,#nd-ted-desk) .nda-list .nda-m:is(.u,.a,.bo
     display:block;
     box-sizing:border-box;
     max-width:100%;
-    max-height:min(44vh,360px);
+    max-height:min(70vh,560px);
     object-fit:contain;
     margin:8px 0 3px;
     border:1px solid var(--msg-line);

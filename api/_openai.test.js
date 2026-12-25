@@ -32,7 +32,7 @@ async function fakeFetch(url, init) {
   const u = new URL(url), method = init.method || "GET";
   const h = Object.fromEntries(Object.entries(init.headers || {}).map(([k, v]) => [k.toLowerCase(), v]));
   calls.push({ url: String(url), method, body: init.body, auth: h.authorization || "" });
-  if (u.hostname === "hyvwfsmjbaynozceookv.supabase.co") {
+  if (u.hostname === "db.169-58-15-6.sslip.io") {
     if (u.pathname === "/auth/v1/user") return h.authorization === "Bearer staff-token" ? json({ id: UID, email: "broker@example.test" }) : json({}, 401);
     if (u.pathname === "/rest/v1/rpc/nd_is_staff") return json(h.authorization === "Bearer staff-token");
     if (u.pathname === "/rest/v1/nd_secrets") {

@@ -106,7 +106,7 @@
     ".nda-lvs{position:absolute;right:8px;bottom:calc(100% - 2px);z-index:9;box-sizing:border-box;width:min(372px,calc(100vw - 16px));max-width:calc(100% - 12px);padding:10px 10px 12px;border-radius:20px;background:#fdf7ec;color:#3a0c12;box-shadow:0 0 0 1.5px rgba(227,178,94,.9),0 14px 34px -8px rgba(60,6,18,.5);text-align:left;overflow-x:hidden}.nda-lvs .g{padding:4px 6px 8px;font:700 12.5px 'Roboto Condensed','Roboto Condensed Local',Arial,sans-serif;color:#7d5a2c}" +
     ".nda-lvs .nda-effort-lab{display:block;width:100%;min-height:0;margin:0;padding:0;border:0;background:none;color:inherit;text-align:center;cursor:pointer;font:700 10px/1.15 'Roboto Condensed','Roboto Condensed Local',Arial,sans-serif}.nda-lvs button:focus-visible,.nda-c .nda-lv:focus-visible,.nda-effort-slider:focus-visible{outline:2px solid #7a0f22;outline-offset:2px}" +
     ".nda-dl{display:inline-flex;align-items:center;gap:6px;max-width:100%;padding:7px 13px;margin:3px 0;border-radius:14px;font-weight:700;color:#5e0a1a;text-decoration:none;background:linear-gradient(180deg,#fffefb,#fbeee0);box-shadow:0 0 0 1.5px rgba(227,178,94,.85),inset 0 1px 0 #fff,0 4px 10px -4px rgba(94,10,26,.25),0 0 12px rgba(255,214,150,.55);word-break:break-all;transition:transform .2s,box-shadow .2s}.nda-dl:hover{transform:translateY(-1px);box-shadow:0 0 0 1.5px #f6d68c,inset 0 1px 0 #fff,0 6px 14px -4px rgba(94,10,26,.3),0 0 18px rgba(255,214,150,.9)}.nda-say{display:inline-grid;place-items:center;vertical-align:middle;width:30px;height:30px;margin:6px 0 0 6px;float:right;border-radius:50%;border:1.5px solid #e3b25e;background:radial-gradient(circle at 35% 28%,#c42a4a,#7a0f22 58%,#4a0613);color:#fff3dc;cursor:pointer;padding:0;box-shadow:inset 0 1px 1px rgba(255,255,255,.3),0 0 10px rgba(255,190,120,.6)}" +
-    ".nda-img{display:block;max-width:100%;max-height:260px;margin:8px 0 2px;border-radius:16px;border:1.5px solid #edc47a;box-shadow:0 8px 18px -10px rgba(94,10,26,.5),0 0 14px rgba(255,214,150,.55);object-fit:cover}.nda-say svg{width:16px;height:16px}.nda-say.on{background:linear-gradient(150deg,#fff0aa,#f3a518);color:#640319;animation:ndaRec 1.2s ease-in-out infinite}.nda-say.ld{opacity:.6}" +
+    ".nda-pic{display:block;max-width:100%}.nda-img{display:block;max-width:100%;max-height:min(70vh,560px);margin:8px 0 2px;border-radius:16px;border:1.5px solid #edc47a;box-shadow:0 8px 18px -10px rgba(94,10,26,.5),0 0 14px rgba(255,214,150,.55);object-fit:cover}.nda-say svg{width:16px;height:16px}.nda-say.on{background:linear-gradient(150deg,#fff0aa,#f3a518);color:#640319;animation:ndaRec 1.2s ease-in-out infinite}.nda-say.ld{opacity:.6}" +
     ".ted-audio{display:flex;flex-direction:column;gap:8px;margin:8px 0;padding:10px 12px;border-radius:14px;background:#16181d;border:1px solid #2a2e36;color:#e8eaed}.ted-audio audio{width:100%;height:36px}.ted-audio .ted-audio-dl{align-self:flex-start;color:#c9d1d9;background:#0d0e11;box-shadow:0 0 0 1px #2a2e36}" +
     ".nda-dot{position:fixed;inset:0;z-index:2147483600;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:24px 18px calc(24px + env(safe-area-inset-bottom,0px));background:radial-gradient(120% 80% at 50% 20%,#1b2433,#0b0d12 62%);color:#e8eaed;font:600 15px/1.35 'Roboto Condensed','Roboto Condensed Local',Arial,sans-serif}" +
     ".nda-dot[hidden]{display:none}.nda-dot .brand{letter-spacing:.04em;font-size:13px;color:#9fb0c7;text-transform:uppercase}.nda-dot h2{margin:0;font:700 22px/1.2 Georgia,'PT Serif Local',serif;color:#f4f7fb}" +
@@ -1227,7 +1227,7 @@
       seen.add(url);
       var title = a.textContent.replace(/^[\s📄]+/u, "").replace(/\.pdf$/i, "").trim();
       if (!title || /[\\/:?]/.test(title)) title = "Ted";
-      var auto = fresh && seen.size === 1 && (fresh === "translation" || /превод|превед|translation/i.test(row.textContent));
+      var auto = fresh && seen.size <= 4;   /* готовите PDF файлове се показват направо в чата */
       tedImageBox(row, url, title.slice(0,100), auto);
     });
   }
@@ -1348,14 +1348,23 @@
     var href = tedAudioUrl(u); if (!href) return "";
     return '<span class="ted-audio" data-ted-audio="' + esc(href) + '"></span>';
   }
+  /* Снимката се показва направо в чата. Ако не се зареди, на нейно място остава линкът към нея. */
+  function isPicUrl(u) { return /\.(png|jpe?g|webp|gif)(\?|$)/i.test(String(u || "").split("#")[0]); }
+  function picHtml(u, name) { return '<a class="nda-pic" href="' + u + '" target="_blank" rel="noopener"><img class="nda-img" src="' + u + '" alt="' + String(name || "Снимка").replace(/"/g, "&quot;") + '"></a>'; }
+  document.addEventListener("error", function (e) {
+    var im = e.target, a = im && im.classList && im.classList.contains("nda-img") && im.closest("a.nda-pic"); if (!a) return;
+    a.className = "nda-dl"; a.textContent = "🖼️ " + (im.alt || "Снимка") + " – отвори";
+  }, true);
   function inlineFmt(escaped) {
     var h = String(escaped || "").replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>");
     h = h.replace(/\[([^\]]{1,120})\]\((https?:[^)\s]+)\)/g, function (m, a, u) {
       var au = tedAudioSlot(u); if (au) return au;
-      var im = /\.(png|jpe?g|webp|gif)(\?|$)/i.test(u.split("#")[0]); return '<a class="nda-dl" href="' + u + '" target="_blank" rel="noopener">' + (/\.pdf/i.test(a + u) ? "📄 " : im ? "🖼️ " : "🔗 ") + a + "</a>" + (im ? '<a href="' + u + '" target="_blank" rel="noopener"><img class="nda-img" src="' + u + '" alt="" loading="lazy"></a>' : "");
+      if (isPicUrl(u)) return picHtml(u, a);
+      return '<a class="nda-dl" href="' + u + '" target="_blank" rel="noopener">' + (/\.pdf/i.test(a + u) ? "📄 " : "🔗 ") + a + "</a>";
     });
     h = h.replace(/(^|[^"'>=])(https?:\/\/[^\s<)]+)/g, function (m, pre, u) {
       var au = tedAudioSlot(u); if (au) return pre + au;
+      if (isPicUrl(u)) return pre + picHtml(u, "Снимка");
       return pre + '<a class="nda-dl" href="' + u + '" target="_blank" rel="noopener">' + u.replace(/^https?:\/\//, "").slice(0, 60) + (u.length > 68 ? "…" : "") + "</a>";
     });
     return h;
@@ -2788,7 +2797,7 @@
   }
   function openTedTool(mode,url,goal) {
     if (!staffCtx) return;
-    return import("/mobile/ted-habits.js?v=27chatgpt15").then(function(m){
+    return import("/mobile/ted-habits.js?v=27chatgpt16").then(function(m){
       return m.openHabits({token:token,mode:mode,url:url||"",goal:goal||"",desk:()=>desk});
     }).catch(function(){window.alert("Панелът не се зареди. Обнови страницата и опитай отново.");});
   }
@@ -3050,7 +3059,7 @@
   function boot() {
     if (booted) return; booted = true;
     var st = document.createElement("style"); st.textContent = css; document.head.appendChild(st);
-    var gptCss = document.createElement("link"); gptCss.rel = "stylesheet"; gptCss.href = "/mobile/ted-chatgpt.css?v=27chatgpt15"; document.head.appendChild(gptCss);
+    var gptCss = document.createElement("link"); gptCss.rel = "stylesheet"; gptCss.href = "/mobile/ted-chatgpt.css?v=27chatgpt16"; document.head.appendChild(gptCss);
     fab = document.createElement("button"); fab.type = "button"; fab.className = "nda-fab"; fab.setAttribute("aria-label", "DeepShark"); fab.title = "DeepShark";
     fab.innerHTML = '<img src="' + BOT + '" alt="">';
     win = document.createElement("section"); win.className = "nda-win nda-gpt"; win.hidden = true; win.tabIndex = -1; win.setAttribute("role", "dialog"); win.setAttribute("aria-label", "DeepShark");
@@ -3124,7 +3133,7 @@
       }
     }
     inboxStart();
-    var gptReady = import("/mobile/ted-chatgpt.mjs?v=27chatgpt15").then(function (gpt) {
+    var gptReady = import("/mobile/ted-chatgpt.mjs?v=27chatgpt16").then(function (gpt) {
       gpt.mountShell({ win: win, token: token, prefs: prefs, savePrefs: savePrefs, closeChat: closeChat, openDotCall: openDotCall, pickChat: function () { if (foot && foot._pick) foot._pick(); }, openTedTool: openTedTool, draft: function (t) { var ta = foot && foot.querySelector("textarea"); if (ta) { ta.value = t; ta.focus(); } } });
       gpt.attachPlusMenu(win, token, function () { if (foot && foot._pick) foot._pick(); });
       gpt.unifyShell(win);
@@ -3132,11 +3141,11 @@
     }).catch(function () { return null; });
     if(inCrmPath() && !window.NDAshNoWidget){
       const sheet=document.createElement("link");
-      sheet.rel="stylesheet";sheet.href="/mobile/ted-desk.css?v=27chatgpt15";
+      sheet.rel="stylesheet";sheet.href="/mobile/ted-desk.css?v=27chatgpt16";
       const styled=new Promise((resolve,reject)=>{sheet.onload=resolve;sheet.onerror=reject;});
       document.head.append(sheet);
-      Promise.all([gptReady, import("/mobile/ted-desk.mjs?v=27chatgpt15"),styled]).then(function(parts){
-        var gptAgain=document.createElement("link");gptAgain.rel="stylesheet";gptAgain.href="/mobile/ted-chatgpt.css?v=27chatgpt15";document.head.appendChild(gptAgain);
+      Promise.all([gptReady, import("/mobile/ted-desk.mjs?v=27chatgpt16"),styled]).then(function(parts){
+        var gptAgain=document.createElement("link");gptAgain.rel="stylesheet";gptAgain.href="/mobile/ted-chatgpt.css?v=27chatgpt16";document.head.appendChild(gptAgain);
         desk=parts[1].mount({
           initialChatLink,win,foot,list,menu,fab,token,fmt,esc,plain,fileData,tedImages,api,BOT,prefs,VOICES,STYLES,
           inCrmPath,savePrefs,previewVoice,loadModels,curModel,n8nModelName,chatSkill,n8nSkill,N8N_MODELS,n8nModelId,

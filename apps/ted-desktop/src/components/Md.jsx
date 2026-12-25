@@ -55,8 +55,27 @@ function Lightbox({ src, alt, href, onClose }) {
 }
 
 // One picture of an answer. state: "chip" (not from a tool result: loads only after a click) | "load" | "ok" | "err".
+// Pictures made by Onyx 7.3 on our own server (169.58.15.6 or the site's /f/ links) are ours: shown at once, loaded by the
+// browser itself (no click, no main-process fetch).
+export const OWN_PIC = /^https:\/\/(169\.58\.15\.6|imotinadezhda\.bg|www\.imotinadezhda\.bg|db\.169-58-15-6\.sslip\.io)\/(?:[^\s"'<>]+\.(?:png|jpe?g|webp|gif)(?:\?[^\s"'<>]*)?|api\/v1\/(?:site-media|media)\/[^\s"'<>]+)$/i;
+export const PIC_LINK = /\.(png|jpe?g|webp|gif)(\?[^\s"'<>]*)?$/i;
+function OwnImg({ src, alt, small }) {
+  const [zoom, setZoom] = useState(false);
+  const [bad, setBad] = useState(false);
+  if (bad) return <ExtLink className="src-chip img-chip bad" href={src} title={src}><Icon n="image" /><span className="src-d">Снимката не се зареди · {domainOf(src)}</span><span className="src-arr" aria-hidden="true">›</span></ExtLink>;
+  return (
+    <>
+      <button type="button" className={"md-img own" + (small ? " sm" : "")} data-testid="md-img" data-src={src} data-state="ok" onClick={() => setZoom(true)} aria-label={alt ? "Преглед: " + alt : "Преглед на снимката"}>
+        <img src={src} alt={alt || ""} draggable={false} loading="lazy" onError={() => setBad(true)} />
+      </button>
+      {zoom ? <Lightbox src={src} alt={alt} href={src} onClose={() => setZoom(false)} /> : null}
+    </>
+  );
+}
+const textOf = (c) => (Array.isArray(c) ? c.map(textOf).join("") : c && typeof c === "object" ? textOf(c.c) : String(c == null ? "" : c));
 function MdImg({ src, alt, small }) {
   const media = useContext(Media);
+  if (OWN_PIC.test(src)) return <OwnImg src={src} alt={alt} small={small} />;
   const isFile = src.startsWith("file:");
   const fileId = isFile ? src.slice(5) : media && media.bySource ? media.bySource.get(src) : undefined;
   const ownFile = !!(fileId && media && media.ids && media.ids.has(fileId));
@@ -112,7 +131,8 @@ function inline(nodes, kp, ctx = {}) {
       case "i": return <i key={key}>{inline(n.c, key, ctx)}</i>;
       case "s": return <s key={key}>{inline(n.c, key, ctx)}</s>;
       // The real domain is always shown with the link text (review F1): text alone can never disguise the destination.
-      case "a": return <ExtLink key={key} className="md-a" href={n.href} title={n.href}>{inline(n.c, key, ctx)}{n.dom ? <small className="md-a-dom" data-testid="link-domain">{n.dom}</small> : null}</ExtLink>;
+      case "a": if (OWN_PIC.test(n.href)) return <Fragment key={key}><OwnImg src={n.href} alt={textOf(n.c)} small={!!ctx.cell} /></Fragment>;
+        return <ExtLink key={key} className="md-a" href={n.href} title={n.href}>{inline(n.c, key, ctx)}{n.dom ? <small className="md-a-dom" data-testid="link-domain">{n.dom}</small> : null}</ExtLink>;
       case "chip": return <SourceChip key={key} href={n.href} label={n.label} />;
       case "nolink": return <span key={key} className="md-nolink" title="Адреси с http:// не се отварят от програмата – само https://">{inline(n.c, key, ctx)} <small>({n.href})</small></span>;
       case "img": return <MdImg key={key} src={n.src} alt={n.alt} small={!!ctx.cell} />;

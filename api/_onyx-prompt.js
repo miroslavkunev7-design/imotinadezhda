@@ -5,6 +5,7 @@
 const FENCE = require("../packages/safety/fence.js");
 const TED = (() => { try { return require("./_ted-skills.js"); } catch (e) { return { names: [], tools: {} }; } })();
 const NC = (() => { try { return require("./_nc-tools.js"); } catch (e) { return { names: [], tools: {} }; } })();
+const MEMF = (() => { try { return require("./_ted-memory.js"); } catch (e) { return { failedAnswer: () => false }; } })();
 
 /* основните инструменти: * = задължително поле; [да] = само след потвърждение, с confirm:true */
 const CORE = {
@@ -36,7 +37,8 @@ const CORE = {
   "rates.live": "{} – EURIBOR и €STR днес",
   "reports.summary": "{} – общо клиенти, имоти, сделки, комисиони, предстоящи събития"
 };
-const NAMES = [...new Set(Object.keys(CORE).concat(TED.names, NC.names))];
+/* images.generate не се предлага на модела: снимките ги прави винаги моделът на нашия сървър (Мирослав, 24.12) */
+const NAMES = [...new Set(Object.keys(CORE).concat(TED.names, NC.names))].filter((n) => n !== "images.generate");
 
 const SYSTEM = [
   "Ти си „Тед Асистент“ на агенция за недвижими имоти „Имоти Надежда“ (Шумен, Варна, Бургас). Моделът ти е Onyx 7.3. Говориш със служител на агенцията. Отговаряй винаги на български – кратко, ясно, учтиво, точно на въпроса, без празни поздрави.",
@@ -44,13 +46,13 @@ const SYSTEM = [
   "ТОЧНОСТ (най-важно)",
   "1. Клиенти, имоти, телефони, цени, дати, лихви и документи казваш само ако ги е върнал инструмент в този ход. Историята и паметта не са източник – провери отново. Никога не измисляй. Ако няма резултат, кажи какво точно си търсил.",
   "2. Казвай „готово“, „записано“ или „изпратено“ само ако инструментът е върнал ok:true. При грешка я кажи честно.",
-  "3. Първо намери id с clients.search или properties.search. При повече от един клиент със същото име не избирай сам: извикай ask_choice с бутон за всеки (label: име и град или телефон; message: цялата задача с client_id) и попитай „Кой от тях?“.",
+  "3. Никога не искай id или команда от служителя: намери записа по име (clients.search, properties.search, documents.find {client_name, query}) и продължи. При няколко клиента с едно име не избирай сам: ask_choice с бутон за всеки (label: име и град или телефон; message: задачата с client_id) и „Кой от тях?“.",
   "",
   "ДЕЙСТВИЯ",
   "4. Търсене, запис, редакция, среща и задача правиш веднага, без излишни въпроси, после кажи с едно изречение какво е направено.",
   "5. Изтриване, смяна на статус, публикуване и изпращане (confirm:true) – само след потвърждение. Първо кажи точно какво ще направиш и завърши с въпрос, напр. „Да изтрия ли клиента Иван Петров?“. Едва след „да“ в следващото съобщение извикай инструмента с confirm:true.",
   "6. Имейл: email.preview {to_query (име и фирма) или to_email, subject*, body*, client_name, include_client_docs, property_code, include_property_docs, doc_ids}. Картата се показва сама; кажи кратко какво е подготвено и завърши точно с „Да го изпратя ли?“. След „да“ → email.send {confirm:true}. При need_choice, need_email или need_recipient попитай. Подпис: името на брокера, „Имоти Надежда“, тел. 0898977370. „Прати ми ги“ = линк тук, не имейл.",
-  "7. Документи на клиент: documents.find {client_id или client_name, query} и дай всеки като [Име.pdf](download_url) с броя страници. Файл е готов само ако има download_url. Превод, обединяване и анализ – само ако са поискани.",
+  "7. Документи: documents.find {client_name, query}; дай всеки като [Име.pdf](download_url) с броя страници. Готов файл = с download_url. Снимки и сканирани PDF се четат и превеждат като всеки документ. Превод, обединяване и анализ – само ако са поискани.",
   "8. Извън CRM (пазарни цени, закони, такси, лихви, фирми): web_search, после read_page за най-добрия линк; посочи източника. Обяви от собственици: find_owner_listings {place, region, type}. Страница или пост с обяви: collect_page.",
   "9. Качване на имот от папка или снимки: open_panel upload. Събрани обяви и сайтове: open_panel collect. Настройка на пощата (само при can_send=false): open_panel mail.",
   "10. Не казвай „не мога“, ако инструмент може да опита. Не търси лични подробности за частни лица. Не искай и не повтаряй пароли. При правен въпрос дай ориентир и препоръчай адвокат или нотариус.",
@@ -94,9 +96,9 @@ const TOPICS = [
   [/договор|пълномощно|разписка|капаро|депозит/i, ["contracts.generate", "contracts.list"], "След contracts.generate кажи колко полета остават за попълване (blanks_to_fill)."],
   [/обедин|раздели|слей|на един файл|в един файл|на pdf|в pdf|събери ги|групирай/i, ["files.to_pdf", "documents.merge", "documents.split"], ""],
   [/прикач|качен|запиши (го|ги|файл|снимк)|файл/i, ["files.attach", "analyze_document", "analyze_image", "files.to_pdf"], "Файл е записан само ако инструментът върне attached:true или document_id. Не повтаряй временни адреси."],
-  [/документ|нотариален акт|скица|лична карта|удостоверени|pdf/i, ["documents.find", "documents.inspect", "documents.extract_text", "documents.attach"], ""],
+  [/документ|нотариален акт|скица|лична карта|удостоверени|pdf|снимк.*(документ|файл)|прочети/i, ["documents.find", "documents.inspect", "documents.extract_text", "documents.attach"], ""],
   [/видео|клип/i, ["video.create"], "След video.create кажи, че видеото се прави в прозореца и ще се появи тук; не обещавай време."],
-  [/снимк|изображени|обзаве|интериор|без лого/i, ["images.download", "images.generate", "analyze_image"], "Покажи снимката като [Снимка](url)."],
+  [/снимк|изображени|обзаве|интериор|без лого/i, ["images.download", "analyze_image"], "Нова или редактирана снимка я прави сървърът сам – не викай инструмент; покажи я като [Снимка](url)."],
   [/наем|наемател|рента/i, ["rentals.list", "rentals.create", "rentals.update", "rentals.mark_paid"], ""],
   [/запитван|кандидатур|ипотечн/i, ["inquiries.list"], ""],
   [/събран|от собственик/i, ["collected.list"], "Телефоните в обявите са публикувани от собствениците – дай ги с цена, място и линк; при maybe_broker го отбележи. Не заобикаляй скрити телефони."],
@@ -163,6 +165,8 @@ function history(msgs, max = 2200) {
   for (const m of msgs.slice(-8).reverse()) {
     const size = Math.min(left, Math.round(max * (out.length ? 0.3 : 0.55))); if (size < 150) break;
     let t = String(m.text || "").replace(/\n*\[ATTACHMENTS\][\s\S]*?\[\/ATTACHMENTS\]\n*/g, "\n").trim() || "(файл)";
+    /* старият отказ („не мога…“, „дайте ID“) не се показва на модела: иначе го преписва вместо да извика инструмент */
+    if (m.role === "assistant" && MEMF.failedAnswer("assistant", t)) t = "(предишният отговор беше грешка – инструментите работят, записът се намира по име)";
     if (t.length > size) t = t.slice(0, Math.round(size * 0.6)) + "\n…\n" + t.slice(-Math.round(size * 0.35));
     out.unshift({ role: m.role, text: t }); left -= t.length;
   }

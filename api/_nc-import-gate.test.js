@@ -50,6 +50,6 @@ const INPUT = { "imports.start": { project_id: P, files: [{ path: "projects/" + 
   const pos = await call("TEST-TOKEN-STAFF", "imports.apply", INPUT["imports.apply"]);
   assert.strictEqual(pos.status, 200); assert.strictEqual(ran, 1);
   done("служител: без confirm → 400 (договорът важи през handler-а); с валиден вход → инструментът се изпълнява (контрола)");
-  assert.ok(!seen.some((p) => /hyvwfsmjbaynozceookv/.test(p)));
+  assert.ok(!seen.some((p) => /db.169-58-15-6.sslip.io/.test(p)));
   console.log("\n" + n + "/" + n + " минали");
 })().catch((e) => { console.error(e); process.exit(1); });
