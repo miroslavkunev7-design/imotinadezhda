@@ -73,7 +73,7 @@ function numbersMissing(src, dst) {
 const RULES = "Правила: преведи ВСИЧКО на български – нито една чужда дума не остава (освен имена на улици и градове, които се транслитерират). " +
   "Имената на хора и фирми се пишат на кирилица по звучене (напр. „ING Bank N.V.“ → „ИНГ Банк Н.В. (АД)“, „B.V.“ → „Б.В. (ООД)“). " +
   "Всички суми, дати, часове, IBAN, номера на сметки, фактури, ДДС, BSN и KVK се копират ТОЧНО, символ по символ, без закръгляне и без смяна на формата. Съкращенията и етикетите също са на кирилица: BSN → БСН, KVK → КвК, BTW → ДДС, B.V. → Б.В.; на латиница остават само самите номера (IBAN, BSN номер и т.н.). " +
-  "Запази реда на редовете и колоните: колоните на таблица се разделят с „ | “. Нищо не пропускай, нищо не добавяй, без бележки и обяснения. Нечетлив текст → [нечетливо].";
+  "Запази реда на редовете и колоните: колоните на таблица се разделят с „ | “. Една и съща дума се превежда навсякъде еднакво: Aanneemsom → Договорена сума, Schilderwerk/Schilderswerk → бояджийски работи, Stucwerk → мазилка, Kluswerk → майсторски работи, Meerwerk → допълнителна работа, Factuurnummer → Фактура №, BTW verlegd → ДДС – обратно начисляване, Locatie → Обект, Werkzaamheden → Дейности. Нищо не пропускай, нищо не добавяй, без бележки и обяснения. Нечетлив текст → [нечетливо].";
 /* части до maxChars знака и до maxPages страници (по-малки части → повече паралелни заявки, по-кратък отговор от AI) */
 function chunkPages(pages, maxChars, maxPages) {
   const out = [], mp = maxPages || 8; let cur = [], len = 0;
@@ -94,7 +94,7 @@ async function translateChunk(deps, chunk, info, target, aiMs) {
     let j; try { j = JSON.parse(t); } catch (e) { const m = String(t).match(/\{[\s\S]*\}/); try { j = m ? JSON.parse(m[0]) : null; } catch (e2) { j = null; } }
     const got = j && Array.isArray(j.pages) ? j.pages : [];
     if (chunk.length === 1 && got.length === 1) got[0].n = chunk[0].n;   /* една страница → отговорът е за нея, дори AI да я е номерирал „1“ */
-    const byN = {}; got.forEach((g) => { byN[Number(g.n)] = String(g.text || "").replace(/^\s*=+\s*СТРАНИЦА[^\n]*\n?/gim, ""); });
+    const byN = {}; got.forEach((g) => { byN[Number(g.n)] = String(g.text || "").replace(/^\s*=+\s*СТРАНИЦА[^\n]*\n?/gim, "").replace(/^\s*СТРАНИЦА\s+\d+\s*(?:\n|$)/i, ""); });
     if (chunk.length === 1 && byN[chunk[0].n] && byN[chunk[0].n].trim()) raw[chunk[0].n] = byN[chunk[0].n]; /* резерва за единична страница */
     /* страница, върнала текста на друга страница (на живо: на мястото на стр. 9 – текстът на стр. 12), се хваща по числата:
        липсват повече от половината числа от оригинала ѝ → смята се за липсваща и се превежда отново сама */
@@ -243,7 +243,7 @@ async function renderTranslation(job, opts) {
     y -= h;
   };
   const ns = Object.keys(job.done).map(Number).sort((a, b) => a - b), DECL = 170;
-  const rowsOf = (n) => String(job.done[n]).replace(/\r/g, "").replace(/\n{3,}/g, "\n\n").trim().split("\n").map((raw) => raw.replace(/\s+$/, ""));
+  const rowsOf = (n) => String(job.done[n]).replace(/\r/g, "").replace(/\n{3,}/g, "\n\n").trim().split("\n").map((raw) => { const t = raw.replace(/\s+$/, ""); return !/\s\|\s/.test(t) && / {2,}|\t/.test(t.trim()) ? t.trim().split(/ {2,}|\t+/).join(" | ") : t; });   /* колони, останали с интервали → пак таблица */
   const isBold = (t) => /^[A-ZА-ЯЁ0-9 .,:;()\-–]{4,60}$/.test(t.trim()) && t.trim().length < 60;
   const cellsOf = (t) => /\s\|\s/.test(t) ? t.replace(/^\s*\|/, "").replace(/\|\s*$/, "").split("|") : null;
   /* височината на една страница при даден размер на буквите */
