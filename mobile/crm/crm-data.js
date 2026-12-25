@@ -293,6 +293,10 @@
   }
   function checkStaff() {
     return client().rpc("nd_is_staff").then(function (r) {
+      /* вход, издаден от друга база (след смяна на базата) или невалиден ключ: чисти се и се иска нов вход */
+      if (r.error && /suitable key|wrong key type|JWSError|JWSInvalid|PGRST30[13]|invalid signature|bad_jwt/i.test([r.error.message, r.error.code, r.error.details].join(" "))) {
+        return client().auth.signOut({ scope: "local" }).catch(function () {}).then(function () { try { localStorage.removeItem("nd-crm-auth"); } catch (e) {} return waitLogin("Влезте отново – сесията е изтекла."); }).then(checkStaff);
+      }
       if (r.error) throw r.error;
       if (!r.data) {
         return client().auth.signOut().then(function () { return waitLogin("Този акаунт няма достъп до CRM. Използвайте „Регистрация на брокер“ с кодовото изречение."); }).then(checkStaff);
