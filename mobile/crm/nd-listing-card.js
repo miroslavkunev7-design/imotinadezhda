@@ -108,7 +108,7 @@
   /* useGallery + PropertyCard, без React */
   function Card(el, rec, cfg) {
     var photos = rec.photos || [], count = photos.length, gallery = count > 1;
-    var st = { n: 0, last: -1, direction: 0, serial: 0 }, playing = gallery, held = false, visible = false, fit = false;
+    var st = { n: 0, last: -1, direction: 0, serial: 0 }, playing = gallery, held = false, visible = false, active = false, fit = false;
     var desired = 0, serial = 0, gesture = null, autoT = 0, lastT = 0;
     var art = el.querySelector(".ndp-card-art"), auto = el.querySelector(".ndp-auto"), self = this;
     function url(p) { return p.url || (cfg.resolve && p.path ? cfg.resolve(p.path) : "") || ""; }
@@ -128,7 +128,7 @@
         var fi = f.querySelector(".ndp-fit-image");
         if (cur && fit && !fi) { fi = document.createElement("img"); fi.className = "ndp-fit-image"; fi.draggable = false; fi.alt = ""; fi.src = url(p); f.appendChild(fi); }
         if ((!cur || !fit) && fi) fi.remove();
-        art.appendChild(f);
+        if (f.parentNode !== art) art.appendChild(f); /* преместен възел пуска преливането отначало = мигане */
       });
       if (auto) {
         var w = photos[st.n];
@@ -156,13 +156,13 @@
     }
     function afterFrame() {
       clearTimeout(lastT);
-      if (st.last >= 0) { var s = st.serial; lastT = setTimeout(function () { if (st.serial === s) { st.last = -1; paint(); } }, 850); }
+      if (st.last >= 0) { var s = st.serial; lastT = setTimeout(function () { if (st.serial === s) { st.last = -1; paint(); } }, st.direction ? 850 : 2000); }
       preload(); schedule();
     }
     function schedule() {
       clearTimeout(autoT);
-      if (!playing || held || !visible || !gallery) return;
-      autoT = setTimeout(function () { move(1, true); }, 3000);
+      if (!playing || held || !visible || !active || !gallery) return;
+      autoT = setTimeout(function () { move(1, true); }, 4500);
     }
     function preload() {
       if (!gallery || !visible) return;
@@ -178,6 +178,8 @@
       }
       schedule();
     };
+    /* само текущата карта сменя снимките и блести (виж pick) */
+    this.active = function (v) { if (active === v) return; active = v; el.classList.toggle("ndp-active", v); schedule(); };
     /* Разгъване: под картата се показват раздели (параметри, цени, документи, описание) и бутон за пълната карта. */
     var more = null;
     function act(e) {
@@ -346,7 +348,29 @@
     [document.body, st, cv].forEach(function (el) { el.style.setProperty("background", "transparent", "important"); });
     document.documentElement.classList.add("nd-cardbg");
   }
-  var live = [];
+  var live = [], hover = null, pickT = 0;
+  /* Текущата карта: разгънатата, после тази под мишката, иначе най-близката до средата на екрана. */
+  function pick(touched) {
+    var best = null, min = Infinity, mid = window.innerHeight / 2;
+    live.forEach(function (c) {
+      if (!c.el.isConnected || !c.seen) return;
+      var b = c.el.getBoundingClientRect(), d;
+      if (!b.height || b.bottom <= 0 || b.top >= window.innerHeight) return;
+      d = Math.abs((b.top + b.bottom) / 2 - mid) + Math.max(0, b.left) / 1000;
+      if (c.el === touched || c.el === hover) d = -1;
+      if (c.el.classList.contains("ndp-expanded")) d = -2;
+      if (d < min) { min = d; best = c; }
+    });
+    live.forEach(function (c) { c.card.active(c === best); });
+  }
+  function pickSoon() { if (!pickT) pickT = setTimeout(function () { pickT = 0; pick(); }, 160); }
+  document.addEventListener("scroll", pickSoon, { passive: true, capture: true });
+  window.addEventListener("resize", pickSoon);
+  function watch(el) {
+    el.addEventListener("pointerenter", function (e) { if (e.pointerType === "mouse") { hover = el; pick(); } });
+    el.addEventListener("pointerleave", function () { if (hover === el) { hover = null; pickSoon(); } });
+    el.addEventListener("pointerdown", function () { pick(el); });
+  }
   function mount(container, records, cfg) {
     pageBg();
     defs(); cfg = cfg || {};
@@ -361,17 +385,19 @@
       }, true);
     }
     var io = typeof IntersectionObserver !== "undefined" ? new IntersectionObserver(function (es) {
-      es.forEach(function (en) { var c = en.target._ndCard; if (c) c.visible(en.isIntersecting); });
+      es.forEach(function (en) { var c = en.target._ndCard; if (c) { c.entry.seen = en.isIntersecting; c.visible(en.isIntersecting); } });
+      pickSoon();
     }, { rootMargin: "200px 0px" }) : null;
     [].forEach.call(container.querySelectorAll("article.ndp-card"), function (el) {
       if (el._ndCard) return;
       var rec = byId[el.getAttribute("data-id")]; if (!rec) return;
       if (el.parentElement && el.parentElement.classList.contains("ndp") && cfg.unzoom !== false) unzoom(el.parentElement);
-      var card = new Card(el, rec, cfg); el._ndCard = card; live.push({ el: el, card: card });
+      var card = new Card(el, rec, cfg); el._ndCard = card; card.entry = { el: el, card: card, seen: !io }; live.push(card.entry); watch(el);
       if (io) io.observe(el); else card.visible(true);
     });
+    pickSoon();
   }
-  document.addEventListener("visibilitychange", function () { live.forEach(function (c) { c.card.visible(!document.hidden && c.el.isConnected); }); });
+  document.addEventListener("visibilitychange", function () { live.forEach(function (c) { c.card.visible(c.seen && c.el.isConnected); }); });
 
   function wrap(r, cls) { return '<div class="ndw' + (cls ? " " + cls : "") + '"><div class="ndp">' + html(r) + "</div></div>"; }
   window.NDListingCard = { html: html, wrap: wrap, mount: mount, icons: ICONS };

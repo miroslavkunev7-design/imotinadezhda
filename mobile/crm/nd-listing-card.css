@@ -176,7 +176,9 @@
 .shumen .ndp-frame[data-photo="IMG_1362"] .ndp-image{object-position:center 48%}
 .ndp-frame.is-front{z-index:1}
 .ndp-frame.is-back{z-index:0}
-.ndp-frame.is-auto{animation:nd-arrive .77s ease-in-out both}
+.ndp-frame.is-auto{animation:nd-arrive 1.8s ease-in-out both}
+/* блясъкът по заглавието и цената – само на текущата карта */
+.ndp-card:not(.ndp-active) .ndp-card-copy h2,.ndp-card:not(.ndp-active) .ndp-card-price{animation:none;background-image:none}
 .ndp-frame.is-hand{animation:nd-slide .36s cubic-bezier(.15,.74,.28,1) both}
 @keyframes nd-arrive{from{opacity:0}to{opacity:1}}
 @keyframes nd-slide{from{opacity:.08;transform:translateX(var(--entry))}to{opacity:1;transform:translateX(0)}}
