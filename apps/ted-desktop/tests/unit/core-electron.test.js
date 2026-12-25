@@ -939,10 +939,9 @@ describe("main.js wiring (static checks)", () => {
   });
 
   it("contains no secrets", () => {
-    const PUBLIC_ANON = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoiYW5vbiIsImlzcyI6InN1cGFiYXNlIiwiaWF0IjoxNzk4MDIxNTM0LCJleHAiOjIxMTMzODE1MzR9.82GIDzW1zCWJRioOJukspchpilVjUTjGiLQ0rPWMPL8";
     const all = fs.readdirSync(path.join(root, "electron"), { recursive: true })
       .filter((f) => /\.(js|cjs)$/.test(String(f)) && !String(f).startsWith("realgpt"))
-      .map((f) => read(path.join("electron", String(f)))).join("\n").split(PUBLIC_ANON).join("");
+      .map((f) => read(path.join("electron", String(f)))).join("\n");
     expect(all).not.toMatch(/service_role|SERVICE_ROLE|sk-[A-Za-z0-9]{20}|eyJ[A-Za-z0-9_-]{10,}\./);
   });
 });

@@ -145,8 +145,8 @@ describe("„Запази в сайта“ – only after the approval", () => {
     const dl = e.calls.tools.find(([t]) => t === "images.download")[1];
     expect(dl.property_code).toBe("P-1042");
     expect(dl.urls).toHaveLength(1);
-    expect(dl.urls[0]).toMatch(/^https:\/\/db\.169-58-15-6\.sslip\.io\/storage\/v1\/object\/sign\/nd-files\/ted-chat\//);
-    expect(e.calls.sign[0]).toMatchObject({ url: "https://db.169-58-15-6.sslip.io/storage/v1/object/sign/nd-files", method: "POST" });
+    expect(dl.urls[0]).toMatch(/^https:\/\/hyvwfsmjbaynozceookv\.supabase\.co\/storage\/v1\/object\/sign\/nd-files\/ted-chat\//);
+    expect(e.calls.sign[0]).toMatchObject({ url: "https://hyvwfsmjbaynozceookv.supabase.co/storage/v1/object/sign/nd-files", method: "POST" });
     expect(e.calls.sign[0].json.expiresIn).toBe(900);
   });
 

@@ -300,8 +300,7 @@ test("статични проверки: няма ранно зареждане 
   const all = FILES.map(read).join("\n");
   assert.ok(!/cdn\.|unpkg|jsdelivr|cdnjs|googleapis\.com\/ajax/i.test(all), "без външни CDN");
   assert.ok(/from "\/mobile\/vendor\/three\/r187\/nd-three\.min\.js"/.test(read("mobile/crm/crm-nc-3d.js")) && fs.existsSync(path.join(ROOT, "mobile/vendor/three/r187/nd-three.min.js")));
-  const PUBLIC_ANON = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoiYW5vbiIsImlzcyI6InN1cGFiYXNlIiwiaWF0IjoxNzk4MDIxNTM0LCJleHAiOjIxMTMzODE1MzR9.82GIDzW1zCWJRioOJukspchpilVjUTjGiLQ0rPWMPL8";
-  assert.ok(!/sb_secret_|service_role|SUPABASE_SERVICE|eyJhbGciOi/.test(all.split(PUBLIC_ANON).join("")), "без тайни в браузъра");
+  assert.ok(!/sb_secret_|service_role|SUPABASE_SERVICE|eyJhbGciOi/.test(all), "без тайни в браузъра");
   assert.ok(!/инвеститор|строител(?!ств)|строителна фирма|изпълнител|investor|builder|contractor/i.test(FILES.filter((f) => /\.(js|html)$/.test(f)).map(read).join("\n").replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:"'])\/\/.*$/gm, "$1")), "без инвеститор/строител в модула");
   // снимки: всяка от PH съществува; в assets/nd/ph21+ няма неизползвани
   const used = new Set((all.match(/nd\/ph\d\d\.webp/g) || []).map((x) => x.slice(3)));

@@ -53,107 +53,8 @@ function isoDates(input) {
   return changed;
 }
 
-/* ---- документи по име ---- */
-const DOC_BY_ID = /^documents\.(inspect|extract_text|translate|translate_for_bank|split|download_link|merge)$/;
-const IS_ID = (v) => /^[0-9a-f]{32}$|^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(v || "").trim());
-const NAME_KEYS = ["name", "file", "filename", "file_name", "document", "document_name", "query", "title_of_document", "doc_name"];
-function norm(s) { return String(s || "").toLocaleLowerCase("bg").replace(/[_\-–—.,()\[\]„“"']+/g, " ").replace(/\s+/g, " ").trim(); }
-function score(name, q) {
-  const n = norm(name), words = norm(q).split(" ").filter((w) => w.length > 1);
-  if (!words.length) return 0;
-  if (n.includes(norm(q))) return 100 + words.length;
-  const hit = words.filter((w) => n.includes(w)).length;
-  return hit === words.length ? 50 + hit : hit >= Math.max(1, Math.ceil(words.length / 2)) ? hit : 0;
-}
-async function findDoc(q, input, timed) {
-  const args = { query: "", limit: 200 };
-  if (input.client_id && IS_ID(input.client_id)) args.client_id = input.client_id; else if (input.client_name) args.client_name = String(input.client_name).slice(0, 120);
-  const r = await timed({ name: "crm", args: { tool: "documents.find", input_json: JSON.stringify(args) } });
-  const docs = r && r.ok && r.result && Array.isArray(r.result.documents) ? r.result.documents : [];
-  if (!docs.length) return { error: "Няма намерени документи" + (args.client_name ? " за клиент „" + args.client_name + "“" : "") + ". Потърси с documents.find {query} или попитай служителя за кой клиент става дума." };
-  const ranked = docs.map((d) => ({ d, s: score(d.name, q) })).filter((x) => x.s > 0).sort((a, b) => b.s - a.s);
-  if (!ranked.length) return { error: "Не намерих документ, който да отговаря на „" + String(q).slice(0, 80) + "“. Намерени са: " + docs.slice(0, 12).map((d) => d.name).join("; ") + "." };
-  /* преводите не се превеждат пак: оригиналът е с по-висок приоритет */
-  const orig = ranked.filter((x) => !/превод|prevod|translation/i.test(x.d.name));
-  const best = (orig.length && orig[0].s >= ranked[0].s - 1 ? orig : ranked)[0];
-  return { id: best.d.id, name: best.d.name };
-}
-const LINK_ID = /\/f\/([0-9a-f]{32})\.[a-z0-9]{2,5}(?:[?#]|$)/i;
-const ID_KEYS = ["doc_id", "id", "url", "download_url", "link", "path", "file", "document", "document_id"];
-/* линк „/f/<id>.pdf?k=…“ или път „clients/…/file.pdf“ от предишен отговор → id на документа */
-async function idFromLinkOrPath(tool, input, timed) {
-  const takesPath = /^documents\.(translate|translate_for_bank|merge)$/.test(tool);
-  for (const k of ID_KEYS) {
-    const v = input[k]; if (typeof v !== "string" || !v.trim()) continue;
-    const m = v.match(LINK_ID); if (m) return { id: m[1].toLowerCase(), key: k };
-    if (!takesPath && /\//.test(v) && !/^https?:/i.test(v)) {
-      const args = { query: "", limit: 200 }; if (input.client_id && IS_ID(input.client_id)) args.client_id = input.client_id; else if (input.client_name) args.client_name = String(input.client_name).slice(0, 120);
-      const r = await timed({ name: "crm", args: { tool: "documents.find", input_json: JSON.stringify(args) } });
-      const docs = r && r.ok && r.result && Array.isArray(r.result.documents) ? r.result.documents : [];
-      const hit = docs.find((d) => d.path === v.replace(/^\/+/, "")) || docs.find((d) => String(d.path || "").endsWith("/" + v.split("/").pop()));
-      if (hit) return { id: hit.id, key: k };
-    }
-  }
-  return null;
-}
-async function resolveDocs(tool, input, timed) {
-  let touched = false, error = "";
-  /* моделът подава параметрите в най-различен вид: doc_ids като текст, doc_id вместо doc_ids, id вместо doc_id, name/file… */
-  if (typeof input.doc_ids === "string") { input.doc_ids = input.doc_ids.split(/\s*[,;|]\s*|\n/).map((x) => x.trim()).filter(Boolean); touched = true; }
-  if (/^documents\.(inspect|merge)$/.test(tool)) {
-    if (!(Array.isArray(input.doc_ids) && input.doc_ids.length)) { const one = ["doc_id", "id", "document_id", "document", "file", "name", "url", "path"].map((k) => input[k]).find((v) => typeof v === "string" && v.trim()); if (one) { input.doc_ids = [one]; touched = true; } }
-  } else if (/^documents\.download_link$/.test(tool)) {
-    if (!input.id) { const one = ["doc_id", "document_id", "document", "file", "name", "url", "path"].map((k) => input[k]).find((v) => typeof v === "string" && v.trim()); if (one) { input.id = one; touched = true; } }
-  } else if (!input.doc_id && !input.job_id) {
-    const one = ["id", "document_id", "document", "file", "name", "doc", "filename"].map((k) => input[k]).find((v) => typeof v === "string" && v.trim());
-    if (one) { input.doc_id = one; touched = true; }
-    else if (Array.isArray(input.doc_ids) && input.doc_ids.length === 1 && typeof input.doc_ids[0] === "string") { input.doc_id = input.doc_ids[0]; delete input.doc_ids; touched = true; }
-  }
-  const direct = await idFromLinkOrPath(tool, input, timed);
-  if (direct) {
-    const key = /download_link$/.test(tool) ? "id" : "doc_id";
-    if (/inspect$/.test(tool)) input.doc_ids = [direct.id]; else input[key] = direct.id;
-    ID_KEYS.concat(NAME_KEYS).forEach((k) => { if (k !== key && k !== "doc_ids") delete input[k]; });
-    return { input, error: "" };
-  }
-  const want = (v) => typeof v === "string" && v.trim() && !IS_ID(v) && !/^\d+$/.test(v.trim());
-  const nameFrom = () => { for (const k of NAME_KEYS) if (want(input[k])) return input[k]; return ""; };
-  const single = /^documents\.(inspect|extract_text|translate|translate_for_bank|split|download_link)$/.test(tool);
-  if (single) {
-    const key = /download_link$/.test(tool) ? "id" : "doc_id";
-    let q = want(input[key]) ? input[key] : (!input[key] && !input.job_id && !input.path && !input.url && !(input.paths && input.paths.length) && !(input.doc_ids && input.doc_ids.length)) ? nameFrom() : "";
-    if (/inspect$/.test(tool) && !q && !(input.doc_ids && input.doc_ids.length)) q = want(input.doc_id) ? input.doc_id : nameFrom();
-    if (q) {
-      const f = await findDoc(q, input, timed); touched = true;
-      if (f.error) error = f.error; else { if (/inspect$/.test(tool)) input.doc_ids = [f.id]; else input[key] = f.id; input._resolved_name = f.name; }
-      NAME_KEYS.forEach((k) => { delete input[k]; });
-    }
-  }
-  if (Array.isArray(input.doc_ids) && input.doc_ids.length) {
-    const out = [];
-    for (const v of input.doc_ids) {
-      const lm = typeof v === "string" && v.match(LINK_ID); if (lm) { out.push(lm[1].toLowerCase()); touched = true; continue; }
-      if (!want(v)) { out.push(v); continue; }
-      const f = await findDoc(v, input, timed); touched = true;
-      if (f.error) { error = error || f.error; continue; }
-      out.push(f.id);
-    }
-    input.doc_ids = out;
-  }
-  if (!touched) return null;
-  /* остатъци от името (doc_id: „Лична карта…“, name, file, url…) не се подават на инструмента */
-  const own = /download_link$/.test(tool) ? "id" : /^documents\.(inspect|merge)$/.test(tool) ? "doc_ids" : "doc_id";
-  for (const k of ID_KEYS.concat(NAME_KEYS, ["doc", "filename"])) if (k !== own && typeof input[k] === "string" && !IS_ID(input[k]) && !(k === "path" && /^documents\.(translate|translate_for_bank|merge)$/.test(tool))) delete input[k];
-  return { input, error };
-}
-
 /* Обвива изпълнението на инструментите: последният въпрос и отговор решават дали confirm:true минава. */
 function guard(run, ctx, last, previous) {
-  const runIn = run;
-  run = async (call) => {
-    if (call && call.name === "crm" && call.args && call.args.tool === "images.generate") return { ok: false, error: "Снимките ги прави моделът на сървъра, не сайтът – отговори с неговата картинка като [Снимка](url)." };
-    return runIn(call);
-  };
   const seen = new Map(), drafts = new Set(), yes = confirmed(last, previous), q = questionOf(previous);
   ctx.unsure = []; ctx.failed = new Map(); /* поискани действия, които накрая не са станали */
   const learn = (v) => { if (!v || typeof v !== "object") return; if (typeof v.id === "string") seen.set(v.id, [v.name, v.title, v.code, v.date, v.from].filter(Boolean).join(" ")); Object.values(v).forEach(learn); };
@@ -168,8 +69,6 @@ function guard(run, ctx, last, previous) {
     let input = {}; try { input = JSON.parse(call.args.input_json || "{}") || {}; if (typeof input === "string") input = JSON.parse(input) || {}; } catch (e) { return timed(call); }
     if (typeof input !== "object") input = {};
     if (isoDates(input)) call = { name: call.name, args: Object.assign({}, call.args, { input_json: JSON.stringify(input) }) };
-    /* Документ, посочен по име вместо по id: кодът го намира сам с documents.find, за да не се иска id от служителя. */
-    if (DOC_BY_ID.test(tool)) { const fixed = await resolveDocs(tool, input, timed); if (fixed) { input = fixed.input; call = { name: call.name, args: Object.assign({}, call.args, { input_json: JSON.stringify(input) }) }; if (fixed.error) return { ok: false, error: fixed.error, how_to_use: "Кажи на служителя кои документи са намерени (име, папка, дата) и го попитай кой има предвид. Не искай id." }; } }
     if (!READ.test(tool)) ctx.failed.set(tool, label(tool));
     if (input.confirm && input.confirm !== "false") {
       const about = ABOUT.find(([re]) => re.test(tool));
@@ -286,24 +185,4 @@ async function files(list, o = {}) {
   };
 }
 
-
-/* ---- снимка по заявка: сървърът (Onyx) понякога отговаря със собствена слаба картинка (512 px, /api/v1/site-media) или без снимка.
-   Тогава сайтът я прави с images.generate (GPT Image 2 / Gemini / FLUX) и слага готовата снимка в отговора като [Снимка](url) –
-   чатът я показва направо. Снимка, вече направена от images.generate, не се повтаря. ---- */
-const IMAGE_ASK = /(генерирай|създай|направи|нарисувай|изрисувай|сложи|искам|дай|покажи)[^.!?\n]{0,60}(изображени|картинк|снимк|илюстрац|рисунк|постер|визуализац|лого)|^(снимка|картинка|изображение)\s*[:–-]/i;
-const SRV_PIC = /\[([^\]]*)\]\((https?:\/\/[^\s)]+\/api\/v1\/(?:site-media|media|files)\/[^\s)]*)\)|https?:\/\/[^\s)]+\/api\/v1\/(?:site-media|media|files)\/[^\s)]+/gi;
-function wantsPicture(userText) { return IMAGE_ASK.test(String(userText || "")); }
-function picturePrompt(userText) {
-  return String(userText || "").replace(/^\s*(моля|тед|ted)[,!]?\s*/i, "").replace(/^(генерирай|създай|направи|нарисувай|изрисувай|дай ми|искам|покажи ми|покажи)\s+(ми\s+)?(една?\s+|нова?\s+)?(изображение|картинка|снимка|илюстрация|рисунка|постер|визуализация)\s*(на|с|за|,|:)?\s*/i, "").trim().slice(0, 1500);
-}
-/* Снимката я прави моделът на сървъра (по желание на Мирослав, 24.12). Тук само се показва направо в чата:
-   линкът към /api/v1/site-media става [Снимка](url), който пълният Тед и джаджата рисуват като картинка. */
-async function ensurePicture(text, ctx, userText) {
-  const t = String(text || "");
-  if (!SRV_PIC.test(t)) { SRV_PIC.lastIndex = 0; return t; }
-  SRV_PIC.lastIndex = 0;
-  const srv = []; t.replace(SRV_PIC, (m, a, u1, u2) => { srv.push(u1 || u2 || (m.startsWith("http") ? m : "")); return m; });
-  const base = t.replace(SRV_PIC, "").replace(/\n{3,}/g, "\n\n").trim();
-  return base + srv.filter(Boolean).map((u) => "\n\n[Снимка](" + u + ")").join("");
-}
-module.exports = { READ, changed, label, questionOf, confirmed, guard, finish, files, ensurePicture, wantsPicture, IMAGE_ASK };
+module.exports = { READ, changed, label, questionOf, confirmed, guard, finish, files };

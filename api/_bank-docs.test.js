@@ -43,7 +43,7 @@ function makeCtx() {
   const storage = { from() { return {
     download(p) { const b = files.get(p); return Promise.resolve(b ? { data: { arrayBuffer: async () => b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) }, error: null } : { data: null, error: { message: "Object not found" } }); },
     upload(p, buf) { files.set(p, Buffer.from(buf)); return Promise.resolve({ error: null }); },
-    createSignedUrl(p) { return Promise.resolve({ data: { signedUrl: "https://db.169-58-15-6.sslip.io/storage/v1/object/sign/nd-files/" + p + "?token=t" }, error: null }); }
+    createSignedUrl(p) { return Promise.resolve({ data: { signedUrl: "https://hyvwfsmjbaynozceookv.supabase.co/storage/v1/object/sign/nd-files/" + p + "?token=t" }, error: null }); }
   }; } };
   const sb = { from: query, storage };
   return { ctx: { sb, userId: "u1", user: { id: "u1", email: "broker@test.local" }, token: "t" }, tables, files, tbl,

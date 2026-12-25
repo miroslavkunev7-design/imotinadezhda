@@ -590,7 +590,7 @@ module.exports = async (req, res) => {
         const did = TURN.changed(ctx.actions);
         return send(res, 200, { ok: true, status: "done", text: "Задачата изисква твърде много стъпки – разделете я на по-малки." + (did.length ? " Дотук е изпълнено: " + did.join(", ") + "." : "") + ((ctx.unsure || []).length ? " Не е ясно дали е изпълнено: " + ctx.unsure.join(", ") + ". Проверете в CRM." : ""), reply: null, actions: ctx.actions, staff: true, model: model.id, model_name: model.name, ui: ctx.ui || null });
       }
-      const out = TURN.finish(await TURN.ensurePicture(next.text, ctx, packed.lastUserText, (c) => runTool(c, ctx)), ctx) + (packed.notes || []).map((n) => "\n\nБележка: " + n).join("");
+      const out = TURN.finish(next.text, ctx) + (packed.notes || []).map((n) => "\n\nБележка: " + n).join("");
       if (!ctx.choices && ctx.multi && ctx.multi.items.length > 1 && /\?/.test(out)) {
         const task = String(packed.lastUserText || "").slice(0, 300);
         ctx.choices = { question: "Кой клиент?", options: ctx.multi.items.map((c) => ({ label: [c.name, c.city || c.phone].filter(Boolean).join(" · "), message: task + " – клиент: " + c.name + " (client_id: " + c.id + ")" })) };
@@ -1278,7 +1278,7 @@ module.exports = async (req, res) => {
     const uiBlocks = chatOpts.ui_blocks && chatOpts.ui_blocks.length ? chatOpts.ui_blocks : undefined;
     const did = TURN.changed(ctx.actions);
     if (text === null) return send(res, 200, { ok: true, text: "Задачата изисква твърде много стъпки – разделете я на по-малки." + (did.length ? " Дотук е изпълнено: " + did.join(", ") + "." : "") + (ctx.unsure.length ? " Не е ясно дали е изпълнено: " + ctx.unsure.join(", ") + ". Проверете в CRM." : ""), actions: ctx.actions, staff: ctx.staff, model: model.id, model_name: model.name, ui: ctx.ui || null });
-    const out = TURN.finish(await TURN.ensurePicture(text, ctx, lastUser && lastUser.text, (c) => runTool(c, ctx)), ctx) + read.notes.map((n) => "\n\nБележка: " + n).join("");
+    const out = TURN.finish(text, ctx) + read.notes.map((n) => "\n\nБележка: " + n).join("");
     /* няколко клиента със същото име и моделът пита „кой“ без бутони → бутоните се правят тук, от реалния резултат */
     if (!ctx.choices && ctx.multi && ctx.multi.items.length > 1 && /\?/.test(out)) {
       const task = String(lastUser && lastUser.text || "").slice(0, 300);

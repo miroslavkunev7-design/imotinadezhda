@@ -7,7 +7,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { chromium } = require("playwright");
 const root = path.resolve(__dirname, ".."), web = path.join(root, "mobile", "ted");
-const site = "https://imotinadezhda.bg", base = "https://db.169-58-15-6.sslip.io";
+const site = "https://imotinadezhda.bg", base = "https://hyvwfsmjbaynozceookv.supabase.co";
 const ONYX = "Onyx 7.3", OWN = { id: "onyx-7.3", name: ONYX, note: "нашият модел", provider: "onyx", vision: true, pdf: true };
 const AGENTS = [["groq-llama", "Groq Qwen 3.8"], ["groq", "Groq GPT-OSS 120B"], ["gemini", "Gemini"], ["gpt", "ChatGPT"], ["claude", "Claude"]].map(([id, name]) => ({ id: "n8n:" + id, name, note: "безплатен", provider: "n8n", vision: true, pdf: true }));
 const OLD = [{ id: "gemini-old", name: "Стар Gemini", provider: "gemini" }, { id: "oai:gpt-x", name: "GPT X", provider: "openai_key" }, { id: "ant:claude-x", name: "Claude X", provider: "anthropic_key" }];

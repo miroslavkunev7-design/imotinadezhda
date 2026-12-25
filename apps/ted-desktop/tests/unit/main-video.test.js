@@ -31,7 +31,7 @@ function setup({ engines = [{ id: "kling", name: "Kling 3.0", note: "", price: 0
           const plan = statusPlan ? statusPlan(b.job) : null;
           if (plan) return plan;
           inflight--;
-          return { status: 200, ok: true, json: { ok: true, done: true, path: b.save, url: `https://db.169-58-15-6.sslip.io/storage/v1/object/sign/nd-files/${b.save}?token=t`, size: 10, mime: "video/mp4" } };
+          return { status: 200, ok: true, json: { ok: true, done: true, path: b.save, url: `https://hyvwfsmjbaynozceookv.supabase.co/storage/v1/object/sign/nd-files/${b.save}?token=t`, size: 10, mime: "video/mp4" } };
         }
       }
       if (opts.url.includes("/rest/v1/nd_properties")) return { status: 200, ok: true, json: [{ data: { pics } }] };
@@ -77,7 +77,7 @@ describe("prepare", () => {
     const r = await t.video.prepare({ code: "P-1001" });
     expect(r.ok).toBe(true);
     expect(t.calls.find((c) => c.tool)).toEqual({ tool: "video.create", input: { code: "P-1001", mode: "walk" } });
-    expect(t.calls.find((c) => c.url && c.url.includes("nd_properties")).url).toBe("https://db.169-58-15-6.sslip.io/rest/v1/nd_properties?id=eq.prop-1&select=data");
+    expect(t.calls.find((c) => c.url && c.url.includes("nd_properties")).url).toBe("https://hyvwfsmjbaynozceookv.supabase.co/rest/v1/nd_properties?id=eq.prop-1&select=data");
     const job = r.job;
     expect(job).toMatchObject({ status: "approval", aspect: "16:9", source: { code: "P-1001", title: "Тестов апартамент", photos: 4 }, defaults: { engine: "kling", duration: 5 } });
     expect(job.parts.map((p) => p.title)).toEqual(["Част 1: Отвън → Хол", "Част 2: Хол → Кухня", "Част 3: Кухня → Краен кадър"]);

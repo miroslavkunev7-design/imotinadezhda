@@ -4,7 +4,7 @@
 (function () {
   "use strict";
   if (window.ndVisit) return;
-  var URL = "https://db.169-58-15-6.sslip.io/rest/v1/rpc/nd_visit", KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoiYW5vbiIsImlzcyI6InN1cGFiYXNlIiwiaWF0IjoxNzk4MDIxNTM0LCJleHAiOjIxMTMzODE1MzR9.82GIDzW1zCWJRioOJukspchpilVjUTjGiLQ0rPWMPL8";
+  var URL = "https://hyvwfsmjbaynozceookv.supabase.co/rest/v1/rpc/nd_visit", KEY = "sb_publishable_wtwa6JU-FNbbRINe4A1lTA_DYQvINni";
   var LS = null; try { LS = window.localStorage; LS.getItem("nd-visitor"); } catch (e) { LS = null; }
   function get(k) { try { return LS ? LS.getItem(k) : null; } catch (e) { return null; } }
   function set(k, v) { try { if (LS) LS.setItem(k, v); } catch (e) {} }

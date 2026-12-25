@@ -480,7 +480,7 @@ describe("copies of CRM files and of this computer's files stay out of the Пр�
     let saves = 0;
     const tools = (tool, input) => {
       if (tool === "cases.get") return { ok: true, result: { kase: { id: "case-1", title: "Продажба" } } };
-      if (tool === "images.download") { saves++; return { ok: true, result: { downloaded: input.urls.length, of: input.urls.length, images: input.urls.map((u, k) => ({ name: `Снимка от интернет ${k + 1}.jpg`, path: `properties/P-1042/photos/${k}.jpg`, download_url: `https://db.169-58-15-6.sslip.io/storage/v1/object/sign/nd-files/copy-${k}.jpg?token=t` })) } }; }
+      if (tool === "images.download") { saves++; return { ok: true, result: { downloaded: input.urls.length, of: input.urls.length, images: input.urls.map((u, k) => ({ name: `Снимка от интернет ${k + 1}.jpg`, path: `properties/P-1042/photos/${k}.jpg`, download_url: `https://hyvwfsmjbaynozceookv.supabase.co/storage/v1/object/sign/nd-files/copy-${k}.jpg?token=t` })) } }; }
       return { ok: true, result: {} };
     };
     const projects = createProjects({ files, uploads: createUploads({ session: { authed: async () => ({ ok: true, status: 200, text: "{}" }) }, files }), tools: { call: async (t, i) => tools(t, i) }, session: { authed: async (o) => ({ ok: true, status: 200, json: o.json.paths.map((p) => ({ path: p, signedURL: `/object/sign/nd-files/${p}?token=t` })) }) }, dialog: {}, confirm: async () => true });

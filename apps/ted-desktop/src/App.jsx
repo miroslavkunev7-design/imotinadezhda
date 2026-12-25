@@ -228,37 +228,10 @@ const waitHint = (ms) => (ms < 4000 ? "Тед работи на сървъра�
 
 // ONE activity line like ChatGPT and like Real GPT's (review: one label, the same „1 с / 1 мин 5 с“ time): the label
 // is „Тед работи на сървъра…“ and after 4 s a hint chosen by time (marked as such, never a claimed step), then „Спри“.
-// „Създай изображение…“: докато сървърът рисува, стои рамка с проценти като в ChatGPT. Процентите са по време (снимка
-// 512×512 отнема ~10–40 s на нашия сървър), не реален напредък – стигат до 96 % и чакат готовата снимка.
-export const IMAGE_ASK = /(генерирай|създай|направи|нарисувай|изрисувай|сложи|искам|дай)[^.!?\n]{0,60}(изображени|картинк|снимк|илюстрац|рисунк|постер|визуализац)|^(снимка|картинка|изображение)\s*[:–-]|(изображени|картинк|снимк)[^.!?\n]{0,30}(на|с|за)\b/i;
-const imagePct = (ms) => Math.min(96, Math.round(100 * (1 - Math.exp(-ms / 18000))));
-function ImageWait({ ms }) {
-  const pct = imagePct(ms);
-  return (
-    <div className="img-wait" data-testid="img-wait" aria-live="polite">
-      <div className="img-wait-box"><i className="img-wait-shimmer" /><span className="img-wait-pct">{pct}%</span></div>
-      <div className="img-wait-row"><span className="img-wait-t shimmer">Създавам изображението…</span><span className="img-wait-n">{pct}%</span></div>
-      <div className="lw-bar img-wait-bar" aria-hidden="true"><i style={{ width: pct + "%" }} /></div>
-    </div>
-  );
-}
-function Waiting({ t0, level, onStop, image }) {
+function Waiting({ t0, level, onStop }) {
   const [, tick] = useState(0);
-  useEffect(() => { const t = setInterval(() => tick((x) => x + 1), image ? 250 : 500); return () => clearInterval(t); }, [image]);
+  useEffect(() => { const t = setInterval(() => tick((x) => x + 1), 500); return () => clearInterval(t); }, []);
   const ms = now() - t0;
-  if (image) {
-    return (
-      <div className="msg a"><span className="mav"><img src={avatar} alt="" /></span><div className="mbody"><div className="ans">
-        <ImageWait ms={ms} />
-        <div className="act live srv-wait"><div className="act-line static">
-          <span className="act-ic" aria-hidden="true"><i className="act-orb" /></span>
-          <span className="act-t" data-testid="waiting">Тед рисува на сървъра…</span>
-          <span className="act-time" data-testid="wait-clock">{fmtDur(ms)}</span>
-          <button className="b stop-b" onClick={onStop}><Icon n="stopsq" />Спри</button>
-        </div></div>
-      </div></div></div>
-    );
-  }
   // Ultra и UltraCode мислят с минути – казва се веднага, не чак когато отговорът се забави.
   const label = level && /^ultra/.test(level) && ms < 240000 ? "Onyx 7.3 мисли на ниво " + levelOf(level).name + " – до 5 минути" : ms < 4000 ? "Тед работи на сървъра…" : waitHint(ms);
   return (
@@ -1525,7 +1498,7 @@ function App({ user, remembered, onLogout }) {
       finish("", null, prep.error); return;
     }
     const level = isOnyxChoice(s.model) ? levelOf(s.onyxEffort).id : null; // нивото е само за Onyx 7.3, не за агентите от n8n
-    setBusy({ chatId: cid, requestId, engine: "server", t0: now(), cut: userMsg.id, level, image: IMAGE_ASK.test(String(payload.text || "")) && !(payload.items && payload.items.length) });
+    setBusy({ chatId: cid, requestId, engine: "server", t0: now(), cut: userMsg.id, level });
     // Saved with the chat until the answer arrives: if the program closes meanwhile, the next start shows
     // "interrupted - actions may have run" instead of a question without an answer (lib/chat.js cleanChats).
     updMsg(cid, userMsg.id, (m) => ({ ...m, pending: true }));
@@ -1996,7 +1969,7 @@ function App({ user, remembered, onLogout }) {
           if (!(ted && ted.connectors && typeof ted.connectors.call === "function")) return { ok: false, error: "Vault не е достъпен." };
           return ted.connectors.call({ action: "vault_put", kind: payload.kind, label: payload.label, value: payload.value });
         }} /> : null}
-        {busy && busy.chatId === chat.id && busy.engine === "server" ? <Waiting t0={busy.t0} level={busy.level} image={!!busy.image} onStop={stop} /> : null}
+        {busy && busy.chatId === chat.id && busy.engine === "server" ? <Waiting t0={busy.t0} level={busy.level} onStop={stop} /> : null}
       </div>
     </div>
   ) : null;
