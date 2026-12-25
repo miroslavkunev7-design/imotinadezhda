@@ -1,5 +1,5 @@
 /* Тед · ChatGPT Pro 2026 обвивка + плъгини през /api/assistant (ключът на Onyx остава на сървъра). */
-import { mountAppsHub, showPluginsDirectory, renderPluginsDirectory } from "/mobile/ted-hub.mjs?v=27chatgpt19";
+import { mountAppsHub, showPluginsDirectory, renderPluginsDirectory } from "/mobile/ted-hub.mjs?v=27chatgpt20";
 const DEFAULT_PLUGINS = [
   { id: "gmail", name: "Gmail", subtitle: "Писма и чернови от вашата поща", fields: [{ id: "email", label: "Имейл", type: "email" }, { id: "password", label: "Парола за приложение", type: "password" }] },
   { id: "drive", name: "Google Drive", subtitle: "Файлове и папки", fields: [{ id: "email", label: "Имейл", type: "email" }, { id: "password", label: "Парола или токен", type: "password" }] },

@@ -2723,7 +2723,7 @@ html body .nda-win.nda-gpt .nda-main:has(.nda-page:not([hidden])) .nda-h .nda-t 
   animation: none !important;
 }
 
-/* v=27chatgpt19 — luxury blended sunlit interior on every menu, panel, sidebar, modal */
+/* v=27chatgpt20 — luxury blended sunlit interior on every menu, panel, sidebar, modal */
 :root,
 html body .nda-win {
   --nda-lux-ivory: #fdf7ec;
@@ -2948,7 +2948,7 @@ html body .nda-win .nda-opt-title {
   font-weight: 700 !important;
 }
 
-/* v=27chatgpt19 — HD luxury interior, mobile 390px polish (desktop layout unchanged) */
+/* v=27chatgpt20 — HD luxury interior, mobile 390px polish (desktop layout unchanged) */
 html body .nda-win .nda-lux-sheet,
 html body .nda-win .nda-plus,
 html body .nda-win .nda-more,
@@ -3173,7 +3173,7 @@ html body .nda-win .nda-bot {
   }
 }
 
-/* v=27chatgpt19 — silky HD interior fade, no sidebar horizontal scrollbar */
+/* v=27chatgpt20 — silky HD interior fade, no sidebar horizontal scrollbar */
 html body .nda-win.nda-gpt .nda-side-scroll {
   overflow-x: hidden !important;
   overflow-y: auto !important;
@@ -3294,7 +3294,7 @@ html body .nda-win .nda-lvs::before {
   z-index: 2;
 }
 
-/* v=27chatgpt19 — Codex thinking effort slider, 6 stops, purple Max/Ultra glow */
+/* v=27chatgpt20 — Codex thinking effort slider, 6 stops, purple Max/Ultra glow */
 html body .nda-win .nda-lvs.nda-effort-pop {
   width: min(372px, calc(100vw - 16px)) !important;
   max-width: calc(100% - 12px) !important;
@@ -3540,7 +3540,7 @@ html body .nda-win .nda-c .nda-lv.nda-lv-ultra {
   }
 }
 
-/* v=27chatgpt19 — default light GPT graphic cards, no effort-pill animal avatars */
+/* v=27chatgpt20 — default light GPT graphic cards, no effort-pill animal avatars */
 html body .nda-win .ted-gc[data-gc-default="1"],
 html body .nda-win .ted-gc.nda-plan-default,
 html body .nda-win .ted-gc.nda-plan[data-gc-default="1"] {
@@ -3588,7 +3588,7 @@ html body .nda-win .nda-effort-name {
   font-size: 18px;
 }
 
-/* v=27chatgpt19 — bottom Hub dock, Apps grid, Plugins directory, Connect sheet */
+/* v=27chatgpt20 — bottom Hub dock, Apps grid, Plugins directory, Connect sheet */
 html body .nda-win.nda-gpt .nda-main,
 html body .nda-win.tg-app .nda-main {
   position: relative !important;

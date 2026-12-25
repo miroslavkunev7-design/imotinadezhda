@@ -78,9 +78,9 @@ export function preview(box, url, title, view, follow) {
       if (total === 1) pdf = null;
       objectUrl = URL.createObjectURL(result.png);
       const name = title + (total > 1 ? "-str-" + page : "") + ".png";
-      const full = button("", ()=>view([{name, url:objectUrl}],0));
+      const full = button("", ()=>view([{name:title + ".pdf", url:new URL(url, location.href).href}],0)); /* клик върху страницата → целият документ, всички страници една под друга */
       full.className = "ted-png-full";
-      full.setAttribute("aria-label","Преглед на снимката, стр. " + page);
+      full.setAttribute("aria-label","Отвори целия документ, стр. " + page);
       const img = document.createElement("img");
       img.alt = "Снимка на " + title + ", стр. " + page; img.src = objectUrl;
       full.append(img);

@@ -306,10 +306,11 @@ async function ensurePicture(text, ctx, userText) {
   const base = t.replace(SRV_PIC, "").replace(/\n{3,}/g, "\n\n").trim();
   /* картинката остава картинка; PDF, Word, Excel… са истински файл с име и вид, през адреса на сайта (/sm/…), за да се отварят и показват в чата */
   const seen = new Set(), src = (/„([^“”"]{2,90}\.(?:pdf|docx?|xlsx?|pptx?|jpe?g|png|webp))[“”"]/i.exec(base) || [])[1] || "";
+  const made = (/(?:създадох|направих|изготвих|съставих)\s+(?:файла\s+|документа\s+)?„([^“”"]{2,90})[“”"]/i.exec(base) || [])[1] || "";
   return base + srv.filter((x) => x.u && !seen.has(x.u) && seen.add(x.u)).map(({ u, a }) => {
     const f = (/\/([\w-]{8,80}\.([a-z0-9]{2,5}))(?:[?#]|$)/i.exec(u) || []), ext = String(f[2] || "").toLowerCase();
     if (!ext || /^(png|jpe?g|webp|gif)$/.test(ext)) return "\n\n[Снимка](" + u + ")";
-    const own = /\.[a-z0-9]{2,5}$/i.test(a) ? a : "", name = own || (/превод|превед/i.test(base) ? "Превод" : "Файл") + (src ? " – " + src.replace(/\.[a-z0-9]+$/i, "") : "") + "." + ext;
+    const own = /\.[a-z0-9]{2,5}$/i.test(a) ? a : "", name = own || (made && made.replace(/\.[a-z0-9]{2,5}$/i, "") + "." + ext) || (/превод|превед/i.test(base) ? "Превод" : "Файл") + (src ? " – " + src.replace(/\.[a-z0-9]+$/i, "") : "") + "." + ext;
     return "\n\n[" + name.slice(0, 110) + "](" + (/\/site-media\//.test(u) ? "https://imotinadezhda.bg/sm/" + f[1] : u) + ")";
   }).join("");
 }

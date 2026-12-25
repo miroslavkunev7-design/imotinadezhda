@@ -1,4 +1,4 @@
-/* DeepShark Apps Hub + Plugins directory + Connect sheet. v=27chatgpt19 */
+/* DeepShark Apps Hub + Plugins directory + Connect sheet. v=27chatgpt20 */
 const PIN_KEY = "deepshark-hub-pins";
 const CONN_KEY = "deepshark-plugin-connected";
 const HUB_TILES = [

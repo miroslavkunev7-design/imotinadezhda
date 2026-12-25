@@ -50,9 +50,21 @@ const pdf = fs.readFileSync(args.find((a) => /\.pdf$/.test(a)));
     else { await page.waitForFunction((n) => (document.querySelector(".nda-list").textContent.match(/Готово:/g) || []).length === n, files.length - (opt.fail ? 1 : 0), { timeout: 40000 }).catch(async (e) => { await page.screenshot({ path: "/tmp/t/greshka.png" }); console.log(JSON.stringify(log).slice(0, 900), "\n", await page.locator(".nda-list").innerText()); throw e; });
       await page.waitForFunction((n) => [...document.querySelectorAll(".nda-list .ted-png img")].filter((i) => i.naturalWidth > 100).length === n, files.length - (opt.fail ? 1 : 0), { timeout: 40000 }).catch(() => {}); }
     const shown = await page.evaluate(() => [...document.querySelectorAll(".nda-list .ted-png img")].filter((i) => i.naturalWidth > 100).length);
+    let pagesSeen = 0, pagesAll = 0;
+    if (opt.open) {
+      await page.locator(process.env.PIC ? ".ted-png-full" : ".nda-file-open").first().click(); await page.waitForSelector(".vpage canvas", { timeout: 20000 });
+      pagesAll = await page.locator(".vpage").count(); await page.waitForTimeout(800); await page.screenshot({ path: "/tmp/t/" + opt.open + "-1.png" });
+      for (let i = 0; i < pagesAll; i++) { await page.evaluate((k) => document.querySelectorAll(".vpage")[k].scrollIntoView(), i); await page.waitForFunction((k) => document.querySelectorAll(".vpage")[k].querySelector("canvas"), i, { timeout: 15000 }); pagesSeen++; }
+      await page.waitForTimeout(500); await page.screenshot({ path: "/tmp/t/" + opt.open + "-2.png" }); await page.locator(".nda-view [data-vx]").click();
+    }
     if (opt.shot) { await page.evaluate(() => { const l = document.querySelector(".nda-list"); l.scrollTop = 0; }); await page.screenshot({ path: "/tmp/t/" + opt.shot + "-1.png" }); await page.evaluate(() => { const l = document.querySelector(".nda-list"); l.scrollTop = l.scrollHeight; }); await page.waitForTimeout(400); await page.screenshot({ path: "/tmp/t/" + opt.shot + "-2.png" }); }
     const t = await page.locator(".nda-list").innerText(); await ctx.close();
-    return { log, shown, t };
+    return { log, shown, t, pagesSeen, pagesAll };
+  }
+  if (process.env.SAY) {
+    const one = await run(process.env.SAY, args, { open: "strani", shot: "edin" });
+    console.log("модел:", one.log.model, "| качени:", one.log.up.length, "| заявка:", JSON.stringify(one.log.tools[0]).slice(0, 200), "| показани:", one.shown, "| страници при клик:", one.pagesSeen + "/" + one.pagesAll);
+    await browser.close(); return;
   }
   const pdfs = args.filter((a) => /\.pdf$/.test(a)), jpg = args.filter((a) => /\.jpe?g$/.test(a));
   let r = await run("Преведи ги на български и ми ги върни тук", pdfs.concat(jpg), { shot: "mnogo" });
