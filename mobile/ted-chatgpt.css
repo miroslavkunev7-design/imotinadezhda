@@ -2723,7 +2723,7 @@ html body .nda-win.nda-gpt .nda-main:has(.nda-page:not([hidden])) .nda-h .nda-t 
   animation: none !important;
 }
 
-/* v=27chatgpt17 — luxury blended sunlit interior on every menu, panel, sidebar, modal */
+/* v=27chatgpt18 — luxury blended sunlit interior on every menu, panel, sidebar, modal */
 :root,
 html body .nda-win {
   --nda-lux-ivory: #fdf7ec;
@@ -2948,7 +2948,7 @@ html body .nda-win .nda-opt-title {
   font-weight: 700 !important;
 }
 
-/* v=27chatgpt17 — HD luxury interior, mobile 390px polish (desktop layout unchanged) */
+/* v=27chatgpt18 — HD luxury interior, mobile 390px polish (desktop layout unchanged) */
 html body .nda-win .nda-lux-sheet,
 html body .nda-win .nda-plus,
 html body .nda-win .nda-more,
@@ -3173,7 +3173,7 @@ html body .nda-win .nda-bot {
   }
 }
 
-/* v=27chatgpt17 — silky HD interior fade, no sidebar horizontal scrollbar */
+/* v=27chatgpt18 — silky HD interior fade, no sidebar horizontal scrollbar */
 html body .nda-win.nda-gpt .nda-side-scroll {
   overflow-x: hidden !important;
   overflow-y: auto !important;
@@ -3294,7 +3294,7 @@ html body .nda-win .nda-lvs::before {
   z-index: 2;
 }
 
-/* v=27chatgpt17 — Codex thinking effort slider, 6 stops, purple Max/Ultra glow */
+/* v=27chatgpt18 — Codex thinking effort slider, 6 stops, purple Max/Ultra glow */
 html body .nda-win .nda-lvs.nda-effort-pop {
   width: min(372px, calc(100vw - 16px)) !important;
   max-width: calc(100% - 12px) !important;
@@ -3540,7 +3540,7 @@ html body .nda-win .nda-c .nda-lv.nda-lv-ultra {
   }
 }
 
-/* v=27chatgpt17 — default light GPT graphic cards, no effort-pill animal avatars */
+/* v=27chatgpt18 — default light GPT graphic cards, no effort-pill animal avatars */
 html body .nda-win .ted-gc[data-gc-default="1"],
 html body .nda-win .ted-gc.nda-plan-default,
 html body .nda-win .ted-gc.nda-plan[data-gc-default="1"] {
@@ -3588,7 +3588,7 @@ html body .nda-win .nda-effort-name {
   font-size: 18px;
 }
 
-/* v=27chatgpt17 — bottom Hub dock, Apps grid, Plugins directory, Connect sheet */
+/* v=27chatgpt18 — bottom Hub dock, Apps grid, Plugins directory, Connect sheet */
 html body .nda-win.nda-gpt .nda-main,
 html body .nda-win.tg-app .nda-main {
   position: relative !important;
@@ -4006,4 +4006,51 @@ html body .nda-win .nda-connect-cancel { background: #2a2a2e; color: #fff; }
     max-width: 720px;
     margin: 0 auto;
   }
+}
+
+/* ── 25.12: съобщенията се разтварят плавно под горната лента и над полето (без рязана права черта) ── */
+html body .nda-win.nda-gpt.nda-gpt .nda-list {
+  margin-top: -14px !important;
+  padding-top: 40px !important;
+  padding-bottom: 28px !important;
+  -webkit-mask-image: linear-gradient(180deg, transparent 0, rgba(0, 0, 0, 0.1) 10px, rgba(0, 0, 0, 0.55) 28px, #000 46px, #000 calc(100% - 26px), transparent 100%);
+  mask-image: linear-gradient(180deg, transparent 0, rgba(0, 0, 0, 0.1) 10px, rgba(0, 0, 0, 0.55) 28px, #000 46px, #000 calc(100% - 26px), transparent 100%);
+}
+/* балончетата като в пълната версия на Тед: синьо стъкло със сияние / кремаво със златна рамка и вътрешна линия */
+html body .nda-win.nda-gpt.nda-gpt .nda-list .nda-m.u {
+  color: #fff !important;
+  text-shadow: 0 1px 1px rgba(2, 10, 50, 0.5) !important;
+  background: linear-gradient(135deg, #2e63e4 0%, #1a43b8 46%, #0c2a86 100%) !important;
+  border: 1.5px solid rgba(176, 205, 255, 0.92) !important;
+  border-radius: 24px 24px 8px 24px !important;
+  box-shadow: inset 0 1px 2px rgba(214, 232, 255, 0.75), inset 0 -7px 14px rgba(4, 16, 70, 0.4), 0 0 16px rgba(64, 124, 255, 0.6), 0 6px 16px rgba(8, 18, 70, 0.55) !important;
+}
+html body .nda-win.nda-gpt.nda-gpt .nda-list .nda-m.a {
+  position: relative;
+  color: #2b0a12 !important;
+  background: radial-gradient(120% 70% at 0 0, #fffdf7 0%, #fff8ea 40%, #f8ead0 100%) padding-box, linear-gradient(135deg, #f8dd9c 0%, #c7932e 28%, #fbe3a6 50%, #a8741f 78%, #f3d08a 100%) border-box !important;
+  border: 1.6px solid transparent !important;
+  border-radius: 22px !important;
+  padding: 14px 17px 14px !important;
+  box-shadow: 0 0 0 3px rgba(74, 6, 20, 0.2), 0 16px 36px -12px rgba(20, 2, 7, 0.6), inset 0 1px #fff !important;
+}
+html body .nda-win.nda-gpt.nda-gpt .nda-list .nda-m.a::before {
+  content: "";
+  display: block !important;
+  position: absolute;
+  inset: 5px;
+  border: 1px solid rgba(217, 178, 99, 0.3);
+  border-radius: 17px;
+  background: none;
+  pointer-events: none;
+}
+/* телефон: скритият ред „Копирай 👍 👎“ не заема място, излиза при докосване на балончето */
+@media (hover: none) {
+  html body .nda-win.nda-gpt .nda-m:not(:hover):not(:focus-within) .nda-reacts { height: 0; margin: 0; overflow: hidden; }
+}
+/* иконите под отговора да се виждат върху светлото балонче */
+html body .nda-win.nda-gpt.nda-gpt .nda-list .nda-m.a .tg-msg-actions .tg-btn {
+  color: #7a1228 !important;
+  background: transparent !important;
+  opacity: 1 !important;
 }
