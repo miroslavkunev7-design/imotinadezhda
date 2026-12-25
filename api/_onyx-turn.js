@@ -361,7 +361,7 @@ async function finishTranslation(userText, ctx, run) {
   const todo = list.slice(0, 8), res = await Promise.all(todo.map((d) => call("documents.translate", { doc_id: d.id }).catch((e) => ({ ok: false, error: String(e && e.message || e) }))));
   const links = [], failed = [];
   res.forEach((r, i) => {
-    if (!r || !r.ok) { failed.push("„" + todo[i].name + "“ – " + String((r && r.error) || "няма отговор").slice(0, 160)); return; }
+    if (!r || !r.ok) { failed.push("„" + todo[i].name + "“ – " + (/не е достъпен|not found/i.test(String(r && r.error)) ? "файлът го няма в хранилището, качете го отново" : String((r && r.error) || "няма отговор").slice(0, 160))); return; }
     const x = r.result || {}; (Array.isArray(x.files) && x.files.length ? x.files : [x]).forEach((f) => { if (f && f.download_url) links.push("[" + (f.name || "Превод") + "](" + f.download_url + ")"); });
   });
   const ok = todo.length - failed.length, office = many ? all.filter((d) => d.client === client && /\.(docx?|xlsx?|pptx?|odt|ods|csv|txt)$/i.test(d.name || "")) : [];
