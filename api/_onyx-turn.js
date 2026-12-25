@@ -327,13 +327,24 @@ function pickDocs(text, docs) {
   if (top) list = ranked.filter((x) => x.s === top).map((x) => x.d);
   return { list, many: /всички|всичките|файловете|документите|двата|двете|трите|четирите|няколко/.test(t) };
 }
+/* само превод, без друга работа в същото изречение (имейл, обобщение, запис…) → може да се изпълни веднага, без модела */
+function onlyTranslate(text) {
+  const t = String(text || "").trim();
+  return t.length < 300 && !/\?$/.test(t) && TRANSLATE_ASK.test(t) && !/имейл|мейл|e-?mail|изпрати\s+(го|ги|я|на|до)|обобщ|анализ|сравн|обясни|провери|обедин|един общ|запиши|създай|какво пише/i.test(t);
+}
 /* null = не е заявка за превод или не е ясно за кого; иначе текстът на отговора (задачите са в ctx.jobs, изборът – в ctx.choices) */
 async function finishTranslation(userText, ctx, run) {
   if (!TRANSLATE_ASK.test(String(userText || "")) || (ctx.jobs || []).length) return null;
   const call = (tool, input) => run({ name: "crm", args: { tool, input_json: JSON.stringify(input) } });
   const found = await call("documents.find", { query: "", limit: 200 }).catch(() => null);
   const all = found && found.ok && found.result && Array.isArray(found.result.documents) ? found.result.documents : [];
-  const client = clientFrom(userText, all); if (!client) return null;
+  let client = clientFrom(userText, all);
+  if (!client) {   /* без клиент, но с точното име на файла → клиентът е този, при когото е файлът */
+    const t = " " + norm(userText) + " ", base = (d) => norm(String(d.name || "").replace(/\.[a-z0-9]{2,5}$/i, ""));
+    const named = all.filter((d) => d.client && base(d).length > 5 && t.includes(" " + base(d) + " ")), who = [...new Set(named.map((d) => d.client))];
+    if (who.length !== 1) return null;
+    client = who[0];
+  }
   const { list, many } = pickDocs(userText, all.filter((d) => d.client === client));
   if (!list.length) return "При клиента „" + client + "“ няма PDF или снимка, която да се преведе по тази заявка.";
   if (list.length > 1 && !many) {
@@ -351,4 +362,4 @@ async function finishTranslation(userText, ctx, run) {
     (links.length ? "\n\n" + links.join("\n") : "") + (/на (английски|немски|нидерландски|френски|испански|турски)/i.test(userText) ? "\n\nПреводът засега е само на български." : "") +
     (list.length > 8 ? "\n\nПърво са пуснати 8 от " + list.length + " файла." : "") + (failed.length ? "\n\nНе са преведени: " + failed.join("; ") : "");
 }
-module.exports = { READ, changed, label, questionOf, confirmed, guard, finish, files, ensurePicture, finishTranslation, pickDocs, clientFrom, wantsPicture, IMAGE_ASK };
+module.exports = { READ, changed, label, questionOf, confirmed, guard, finish, files, ensurePicture, finishTranslation, onlyTranslate, pickDocs, clientFrom, wantsPicture, IMAGE_ASK };

@@ -1275,6 +1275,14 @@ module.exports = async (req, res) => {
   try {
     if (!model) throw new ONYX.OnyxError("not_configured");
     const earlier = convo.slice(0, -1), before = earlier.slice(-1)[0], previous = before && before.role === "assistant" ? before.text : "";
+    /* ясна заявка „преведи документите на клиент …“ → направо, без да се чака моделът */
+    if (ctx.staff && lastUser && !(lastUser.files || []).length && TURN.onlyTranslate(lastUser.text)) {
+      const direct = await TURN.finishTranslation(lastUser.text, ctx, (c) => runTool(c, ctx)).catch(() => null);
+      if (direct) {
+        await remember(lastUser.text, direct);
+        return send(res, 200, { ok: true, text: direct, transcript, jobs: ctx.jobs.length ? ctx.jobs : undefined, choices: ctx.choices || null, actions: ctx.actions, staff: true, mode: mode || null, model: ONYX.ID, model_name: ONYX.NAME });
+      }
+    }
     const read = await TURN.files(lastUser && lastUser.files, { save: (f) => N8N.upload(ctx.token, f) });
     const question = PROMPT.question({ text: lastUser && lastUser.text, before: earlier.slice(-2).map((m) => m.text).join("\n"), email: user.email, page: b.page, mode: MODES.prompt(mode), prefs: prefs.prompt, style, mem, files: read.block });
     const asked = { role: "user", text: question, files: ONYX.audioFiles(lastUser && lastUser.files) };
