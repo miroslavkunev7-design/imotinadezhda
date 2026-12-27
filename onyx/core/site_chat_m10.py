@@ -24,6 +24,7 @@ from core.permissions import TOOL_META, PermissionStore, default_policy, tool_la
 from core.plugin_sandbox import Job
 from core.plugins import PluginError, PluginStore
 from core.safety import Safety, check
+from core.site_chat import _USER_MARKER, _extract_user_text
 from core.skills.proposals import ProposalStore
 
 log = logging.getLogger("onyx.site_chat.m10")
@@ -181,8 +182,9 @@ def handle(chat: Any, body: Any, prepared: Any) -> str | None:
     messages = prepared.messages
     if not messages or messages[-1].get("role") != "user":
         return None
+    raw_text = _raw_user_text(messages)
     user_text = _user_text(messages)
-    attachments = _attachments(chat, body, messages, user_text)
+    attachments = _attachments(chat, body, messages, raw_text)
     injected = [(name, text) for name, text in attachments if injection_in(text)]
     question = _question(user_text)
     intent = module10_intent(user_text, has_pending_approval=False, has_injection=bool(injected))
@@ -245,16 +247,23 @@ def _plugin_runner(settings: Any) -> Any:
 
 
 def _question(user_text: str) -> str:
-    text = (user_text or "").split("\n\nФАЙЛОВЕ КЪМ СЪОБЩЕНИЕТО", 1)[0]
+    text = user_text or ""
+    if _USER_MARKER in text:
+        text = text.split(_USER_MARKER, 1)[1]
+    text = text.split("\n\nФАЙЛОВЕ КЪМ СЪОБЩЕНИЕТО", 1)[0]
     text = re.sub(r"\[ATTACHMENTS\].*?\[/ATTACHMENTS\]", " ", text, flags=re.S)
     return " ".join(text.split())[:1500]
 
 
-def _user_text(messages: list[dict[str, Any]]) -> str:
+def _raw_user_text(messages: list[dict[str, Any]]) -> str:
     for msg in reversed(messages):
         if msg.get("role") == "user":
             return str(msg.get("content") or "").strip()
     return ""
+
+
+def _user_text(messages: list[dict[str, Any]]) -> str:
+    return _extract_user_text(messages)
 
 
 def _agent_id(chat: Any) -> str | None:
