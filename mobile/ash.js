@@ -727,7 +727,9 @@
     var t = String(text || "").trim(); if (!t || t.length > 240 || AUTO_TXT.test(t)) return null;
     var fresh = !!(att && att.length), files = (fresh ? att : recentFiles()).filter(function (a) { return a && a.path && (a.kind === "image" || a.kind === "pdf"); });
     if (!files.length) return null;
-    var l = t.toLowerCase(), trAsk = /превед|превежд|превод/.test(l) && !/имейл|мейл|e-?mail|анализ|сравни|обобщ|обясни|какво\s+пише|изпрати\s+(го|ги|я)?\s*(на|до)/.test(l);
+    var l = t.toLowerCase();
+    if (/замени|смени|редактирай|промени|подмени|премахни\s+текст|върни\s+самата\s+снимка|върни\s+снимката|върни\s+редактиран|надпис(?:а|ът)?\s+(?:на|в|с)|табел(?:а|ата|и)/.test(l)) return null; /* редакция на снимка → агентът */
+    var trAsk = /превед|превежд|превод/.test(l) && !/имейл|мейл|e-?mail|анализ|сравни|обобщ|обясни|какво\s+пише|изпрати\s+(го|ги|я)?\s*(на|до)/.test(l);
     if (!trAsk && FC_ASK.test(l)) return null;                                     /* въпрос или друга задача → агентът */
     if (!fresh && !FC_REF.test(l)) return null;                                                   /* без нов файл командата трябва да сочи към файловете */
     var tr = trAsk || /превед|превод/.test(l), join = /обедин|събери|слей|комбинир|групир|сглоби/.test(l), make = /направи|преобразув|превърни|конвертир|стани|станат/.test(l),
