@@ -96,7 +96,18 @@ _LABELLED_COST_RE = re.compile(
     r"\s*(?:€|евро|EUR|лв\.?|BGN|USD|\$)?",
     re.I,
 )
-_LABELLED_SKIP_RE = re.compile(r"^(?:общо|всичко|сума|сбор|total|sum|формула)$", re.I)
+# Space-separated labelled amounts such as "Наем 1200 EUR" — currency is required so "3 реда" is ignored.
+_LABELLED_SPACE_RE = re.compile(
+    r"([A-Za-zА-Яа-яЁё][A-Za-zА-Яа-яЁё0-9 /-]{0,40}?)\s+"
+    r"(\d{1,3}(?:[ \u00a0]\d{3})+(?:[.,]\d{1,2})?|\d+(?:[.,]\d{1,2})?)"
+    r"\s*(?:€|евро|EUR|лв\.?|BGN|USD|\$)\b",
+    re.I,
+)
+_LABELLED_SKIP_RE = re.compile(
+    r"^(?:общо|всичко|сума|сбор|total|sum|формула|ддс|vat|колона|ред)$",
+    re.I,
+)
+_VAT_PERCENT_RE = re.compile(r"(?:ддс|vat)\s*\(?\s*(\d+(?:[.,]\d+)?)\s*%", re.I)
 
 
 def _labelled_amount(raw):
@@ -110,11 +121,35 @@ def _labelled_amount(raw):
     return int(value) if value.is_integer() else value
 
 
+def _vat_percent(q):
+    match = _VAT_PERCENT_RE.search(q or "")
+    if not match:
+        return None
+    try:
+        percent = float(match.group(1).replace(",", "."))
+    except ValueError:
+        return None
+    if percent <= 0 or percent >= 100:
+        return None
+    return percent
+
+
+def _vat_rate_text(percent):
+    rate = percent / 100.0
+    text = f"{rate:.10f}".rstrip("0").rstrip(".")
+    return text or "0"
+
+
 def labelled_cost_items(q):
-    """Labelled amounts such as 'Цена: 120 000 €' or 'Комисиона - 3 600 лв'."""
+    """Labelled amounts such as 'Цена: 120 000 €', 'Комисиона - 3 600 лв' or 'Наем 1200 EUR'."""
+    found = []
+    for pattern in (_LABELLED_COST_RE, _LABELLED_SPACE_RE):
+        for match in pattern.finditer(q or ""):
+            found.append((match.start(), match))
+    found.sort(key=lambda item: item[0])
     items = []
     seen = set()
-    for match in _LABELLED_COST_RE.finditer(q or ""):
+    for _start, match in found:
         label = " ".join(match.group(1).split()).strip(" .-:/")
         if not label or _LABELLED_SKIP_RE.match(label):
             continue
@@ -123,6 +158,11 @@ def labelled_cost_items(q):
             label = label.rsplit(":", 1)[-1].strip()
         key = label.casefold()
         amount = _labelled_amount(match.group(2))
+        tail = (q or "")[match.end():]
+        has_currency = bool(re.search(r"(?:€|евро|EUR|лв\.?|BGN|USD|\$)\s*$", match.group(0), re.I))
+        # "агенция: 3 реда" is a count, not a cost. A bare number needs a currency or a stop.
+        if not has_currency and re.match(r"\s*[A-Za-zА-Яа-я]", tail):
+            continue
         if not label or amount is None or key in seen:
             continue
         seen.add(key)
@@ -133,20 +173,29 @@ def labelled_cost_items(q):
 
 
 def labelled_cost_spec(q):
-    """A 2-column sheet with a real SUM formula, or None when fewer than two labelled amounts."""
+    """A sheet with a real SUM formula, plus VAT formulas when the prompt asks for ДДС N%."""
     items = labelled_cost_items(q)
     if len(items) < 2:
         return None
-    rows = [[label, amount] for label, amount in items]
-    last = len(rows) + 1
-    rows.append(["Общо", f"=SUM(B2:B{last})"])
+    last = len(items) + 1
+    percent = _vat_percent(q)
+    if percent is None:
+        rows = [[label, amount] for label, amount in items]
+        rows.append(["Общо", f"=SUM(B2:B{last})"])
+        columns = ["Позиция", "Сума"]
+    else:
+        rate = _vat_rate_text(percent)
+        shown = f"{percent:g}"
+        rows = [[label, amount, f"=B{index}*{rate}"] for index, (label, amount) in enumerate(items, start=2)]
+        rows.append(["Общо", f"=SUM(B2:B{last})", f"=SUM(C2:C{last})"])
+        columns = ["Позиция", "Сума", f"ДДС ({shown}%)"]
     title = "Разходи"
     city = re.search(r"\b(?:в|във)\s+([A-ZА-Я][\wА-Яа-я-]{2,30})", q or "")
     if city:
         title = f"Разходи – {city.group(1)}"
     return {
         "title": title,
-        "sheets": [{"name": "Разходи", "columns": ["Позиция", "Сума"], "rows": rows, "totals": False}],
+        "sheets": [{"name": "Разходи", "columns": columns, "rows": rows, "totals": False}],
     }
 
 async def structured(llm, model, instruction, user, schema, budget):

@@ -159,6 +159,31 @@ def test_labelled_cost_prompt_is_not_a_quantity_purchase() -> None:
     assert split == [("Цена", 120000), ("Комисиона", 3600), ("Нотариус", 2400)]
 
 
+SPACE_VAT_XLSX = "Наем 1200 EUR, Реклама 600 EUR, Софтуер 200 EUR, колона ДДС 20% и ред Общо"
+
+
+def test_labelled_cost_spec_reads_space_separated_amounts_and_vat_formulas() -> None:
+    items = labelled_cost_items(SPACE_VAT_XLSX)
+    assert items == [("Наем", 1200), ("Реклама", 600), ("Софтуер", 200)]
+    spec = labelled_cost_spec(SPACE_VAT_XLSX)
+    assert spec is not None
+    sheet = spec["sheets"][0]
+    assert sheet["columns"] == ["Позиция", "Сума", "ДДС (20%)"]
+    assert sheet["rows"][:3] == [
+        ["Наем", 1200, "=B2*0.2"],
+        ["Реклама", 600, "=B3*0.2"],
+        ["Софтуер", 200, "=B4*0.2"],
+    ]
+    assert sheet["rows"][-1] == ["Общо", "=SUM(B2:B4)", "=SUM(C2:C4)"]
+    raw, formulas = build_xlsx(spec)
+    book = load_workbook(io.BytesIO(raw), data_only=False)
+    cells = book.active
+    assert cells["C2"].value == "=B2*0.2"
+    assert cells["B5"].value == "=SUM(B2:B4)"
+    assert cells["C5"].value == "=SUM(C2:C4)"
+    assert formulas >= 5
+
+
 def test_labelled_cost_spec_has_two_columns_and_a_real_sum() -> None:
     spec = labelled_cost_spec(LIVE_XLSX)
     assert spec is not None

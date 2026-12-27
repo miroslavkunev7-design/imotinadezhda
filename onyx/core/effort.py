@@ -1,7 +1,10 @@
-"""Effort levels: Basic, Pro, Ultra and UltraCode.
+"""Effort levels: Light, Medium, High, Extra High, Max and Ultra.
 
 The levels are data. The names of the local models come from the settings; which of them answers is decided here, so a
 model that is not on the server yet is replaced by the best one that is, and the person is told.
+
+The live CRM sends the six Codex ids. Older studio names stay as aliases: basic→light, pro→medium,
+extra_high→xhigh, ultracode→max.
 """
 
 from __future__ import annotations
@@ -15,7 +18,7 @@ from typing import Annotated, Any, Literal
 
 from pydantic import BeforeValidator
 
-DEFAULT_LEVEL = "pro"
+DEFAULT_LEVEL = "medium"
 
 
 @dataclass(frozen=True)
@@ -45,8 +48,8 @@ class EffortLevel:
 
 LEVELS: tuple[EffortLevel, ...] = (
     EffortLevel(
-        id="basic",
-        title="Basic",
+        id="light",
+        title="Light",
         hint="Най-бързо. За кратки въпроси, преводи и ежедневни задачи.",
         model_setting="onyx_basic_model",
         num_ctx=16384,
@@ -61,8 +64,8 @@ LEVELS: tuple[EffortLevel, ...] = (
         total_seconds=900,
     ),
     EffortLevel(
-        id="pro",
-        title="Pro",
+        id="medium",
+        title="Medium",
         hint="По-силно и с повече памет за разговора. За повечето задачи.",
         model_setting="onyx_pro_model",
         num_ctx=24576,
@@ -77,9 +80,9 @@ LEVELS: tuple[EffortLevel, ...] = (
         total_seconds=1500,
     ),
     EffortLevel(
-        id="ultra",
-        title="Ultra",
-        hint="Най-силно. Планира, проверява фактите и преглежда отговора си. По-бавно.",
+        id="high",
+        title="High",
+        hint="Планира и преглежда отговора. По-бавно, за по-трудни задачи.",
         model_setting="onyx_ultra_model",
         num_ctx=32768,
         num_predict=6144,
@@ -93,9 +96,9 @@ LEVELS: tuple[EffortLevel, ...] = (
         total_seconds=2700,
     ),
     EffortLevel(
-        id="ultracode",
-        title="UltraCode",
-        hint="Ultra за програмиране. Проверява кода и го поправя, преди да ти го покаже.",
+        id="xhigh",
+        title="Extra High",
+        hint="Extra High за програмиране. Проверява кода и го поправя, преди да ти го покаже.",
         # Същият модел като Ultra и същият num_ctx, за да не се зарежда втори път.
         model_setting="onyx_ultra_model",
         num_ctx=32768,
@@ -109,10 +112,50 @@ LEVELS: tuple[EffortLevel, ...] = (
         first_token_seconds=900,
         total_seconds=3600,
     ),
+    EffortLevel(
+        id="max",
+        title="Max",
+        hint="Най-дълъг контекст и проверка на кода. За големи задачи.",
+        model_setting="onyx_ultra_model",
+        num_ctx=49152,
+        num_predict=9216,
+        think=True,
+        history_chars=24000,
+        sources=5,
+        second_pass="always",
+        code_check=True,
+        image=3,
+        first_token_seconds=900,
+        total_seconds=3600,
+    ),
+    EffortLevel(
+        id="ultra",
+        title="Ultra",
+        hint="Най-силно. Планира, проверява фактите и преглежда отговора си. По-бавно.",
+        model_setting="onyx_ultra_model",
+        num_ctx=32768,
+        num_predict=10240,
+        think=True,
+        history_chars=24000,
+        sources=5,
+        second_pass="always",
+        code_check=False,
+        image=3,
+        first_token_seconds=900,
+        total_seconds=3600,
+    ),
 )
 _BY_ID = {level.id: level for level in LEVELS}
 # Старите настройки за дълбочина продължават да работят.
-_FROM_DEPTH = {"fast": "basic", "deep": "ultra"}
+_FROM_DEPTH = {"fast": "light", "deep": "ultra"}
+# Старите имена на нивата и изписванията от CRM.
+_ALIASES = {
+    "basic": "light",
+    "pro": "medium",
+    "extrahigh": "xhigh",
+    "ultracode": "max",
+    "obsidian": "ultra",
+}
 CODER_CONTEXT = 16384
 # Старите имена на модела. Сочат към нивото на текущия отговор и към Ultra.
 _LEGACY = ("onyx_core_model", "onyx_deep_model")
@@ -124,13 +167,17 @@ _CURRENT: ContextVar[EffortLevel] = ContextVar("onyx_effort_level", default=_BY_
 
 
 def level_id(value: Any) -> str:
-    """A known level, or an empty string for everything else."""
-    text = str(value or "").strip().lower().replace(" ", "").replace("-", "")
+    """A known level, or an empty string for everything else. Legacy aliases become the Codex id."""
+    text = str(value or "").strip().lower().replace(" ", "").replace("-", "").replace("_", "")
+    text = _ALIASES.get(text, text)
     return text if text in _BY_ID else ""
 
 
-# За заявките отвън: „UltraCode“ и „ultracode“ са едно и също.
-EffortId = Annotated[Literal["basic", "pro", "ultra", "ultracode"], BeforeValidator(lambda value: level_id(value) or value)]
+# За заявките отвън: „Medium“ и „medium“ са едно и също, а „pro“ става medium.
+EffortId = Annotated[
+    Literal["light", "medium", "high", "xhigh", "max", "ultra"],
+    BeforeValidator(lambda value: level_id(value) or value),
+]
 
 
 def get_level(value: Any) -> EffortLevel:
@@ -143,7 +190,7 @@ def rank(value: Any) -> int:
 
 
 def pick_level(effort: Any = None, depth: Any = None, agent: dict[str, Any] | None = None) -> EffortLevel:
-    """What the person chose now, then the old depth field, then the agent's own settings, then Pro.
+    """What the person chose now, then the old depth field, then the agent's own settings, then Medium.
 
     An agent may have a floor: Obsidian 7.1 never works below Ultra.
     """
@@ -205,8 +252,8 @@ def _chain(settings: Any, level: EffortLevel) -> list[str]:
     core, deep = (str(getattr(settings, name)) for name in _LEGACY)
     basic, pro, ultra = settings.onyx_basic_model, settings.onyx_pro_model, settings.onyx_ultra_model
     order = {
-        "basic": (basic, pro, core, deep, ultra),
-        "pro": (pro, basic, core, deep, ultra),
+        "light": (basic, pro, core, deep, ultra),
+        "medium": (pro, basic, core, deep, ultra),
     }.get(level.id, (ultra, deep, core, pro, basic))
     return list(dict.fromkeys(order))
 
@@ -220,7 +267,7 @@ def installed_model(chain: Iterable[str], installed: Iterable[str] | None) -> st
 def resolve_model(settings: Any, name: str | None, installed: Iterable[str] | None, level: EffortLevel | None = None) -> str:
     """The model that will really answer.
 
-    The old main name follows the level of the current answer, so a translation asked for on Basic does not wake up the
+    The old main name follows the level of the current answer, so a translation asked for on Light does not wake up the
     big model. A name that is not on the server falls to the level's own choice.
     """
     level = level or current()
@@ -261,7 +308,7 @@ def choose(settings: Any, level: EffortLevel, installed: Iterable[str] | None) -
         return Choice(level, model)
     if model in {str(getattr(settings, name)) for name in _LEGACY}:
         # За Ultra това е същата сила, качена под старото си име. За по-леките нива е по-тежката.
-        heavier = level.id not in {"ultra", "ultracode"}
+        heavier = level.id not in {"high", "xhigh", "max", "ultra"}
         return Choice(level, model, f"{missing}. Отговарям с по-силното, което е налично, затова е по-бавно." if heavier else "")
     used = next(item for item in LEVELS if model_of(settings, item) == model)
     slower = ", затова е по-бавно" if rank(used.id) > rank(level.id) else ""
@@ -269,7 +316,7 @@ def choose(settings: Any, level: EffortLevel, installed: Iterable[str] | None) -
 
 
 def levels_status(settings: Any, installed: Iterable[str] | None) -> list[dict[str, Any]]:
-    """The four levels for the menu. ``ready`` is false when a level answers with a borrowed model."""
+    """The six Codex levels for the menu. ``ready`` is false when a level answers with a borrowed model."""
     rows = []
     for level in LEVELS:
         choice = choose(settings, level, installed)
@@ -307,7 +354,7 @@ def model_options(settings: Any, model: str) -> dict[str, Any]:
 
 
 def sources(settings: Any) -> int:
-    """Pages for one web check. The setting is the number for Pro, the other levels read a little less or more."""
+    """Pages for one web check. The setting is the number for Medium, the other levels read a little less or more."""
     more = current().sources - _BY_ID[DEFAULT_LEVEL].sources
     return max(1, int(settings.onyx_autolearn_max_pages) + more)
 
