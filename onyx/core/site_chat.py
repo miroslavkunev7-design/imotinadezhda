@@ -4089,9 +4089,13 @@ class SiteChat:
                         if native is None:
                             native = await self._native_media(body, prepared)
                         if native is None:
+                            native = await self._native_module10(body, prepared)
+                        if native is None:
                             native = await self._native_docs(body, prepared)
                         if native is None:
                             native = await self._native_agents(body, prepared)
+                        if native is None:
+                            native = await self._native_module10(body, prepared)
                         if native is None:
                             native = await self._native_security(body, prepared)
                         if native is not None:
@@ -4190,9 +4194,13 @@ class SiteChat:
                         if native is None:
                             native = await self._native_media(job.body, prepared)
                         if native is None:
+                            native = await self._native_module10(job.body, prepared)
+                        if native is None:
                             native = await self._native_docs(job.body, prepared)
                         if native is None:
                             native = await self._native_agents(job.body, prepared)
+                        if native is None:
+                            native = await self._native_module10(job.body, prepared)
                         if native is None:
                             native = await self._native_security(job.body, prepared)
                         if native is not None:
@@ -5815,9 +5823,35 @@ class SiteChat:
 
     # ------------------------------------------------------------ Module 9: agents and automation
 
-    def bind_native(self, agents: Any = None, automations: Any = None, engine: Any = None, tasks: Any = None) -> None:
+    def bind_native(
+        self,
+        agents: Any = None,
+        automations: Any = None,
+        engine: Any = None,
+        tasks: Any = None,
+        plugins: Any = None,
+        proposals: Any = None,
+        connectors: Any = None,
+        sync: Any = None,
+        permissions: Any = None,
+        safety: Any = None,
+        approvals: Any = None,
+        rows: Any = None,
+        db: Any = None,
+    ) -> None:
         """Use the running server's native stores (Postgres + scheduler). Without this, memory stores are used."""
         self._m9 = {"agents": agents, "automations": automations, "engine": engine, "tasks": tasks}
+        self._m10 = {
+            "plugins": plugins,
+            "proposals": proposals,
+            "connectors": connectors,
+            "sync": sync,
+            "permissions": permissions,
+            "safety": safety,
+            "approvals": approvals or permissions,
+            "rows": rows,
+            "db": db,
+        }
 
     def _m9_stores(self) -> dict[str, Any]:
         if not hasattr(self, "_m9"):
@@ -6206,7 +6240,25 @@ class SiteChat:
         lines.append("Задачата е записана в собственото хранилище на Onyx. Кажи „Покажи автономните задачи“, за да я видиш.")
         return "\n".join(lines)
 
-    # ------------------------------------------------------------ Module 10: integrations and security (read-only)
+    # ------------------------------------------------------------ Module 10: integrations and security
+
+    async def _native_module10(self, body: SiteChatRequest, prepared: _Prepared) -> tuple[dict[str, Any], dict[str, Any]] | None:
+        """Module 10 actions №62–№69, including attachment prompt-injection defense. Runs before read-only status lists."""
+        from core.site_chat_m10 import handle
+
+        messages = prepared.messages
+        if not messages or messages[-1].get("role") != "user":
+            return None
+        try:
+            content = await asyncio.to_thread(handle, self, body, prepared)
+        except Exception as exc:  # noqa: BLE001 - the usual path stays available
+            log.warning("local module 10 action failed: %s", type(exc).__name__)
+            return None
+        if not content:
+            return None
+        return {"role": "assistant", "content": content}, {
+            "prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0, "reason": "stop"
+        }
 
     def bind_security(self, reader: Any = None, prober: Any = None) -> None:
         """Tests hand in their own read-only data source and service prober."""
@@ -8364,8 +8416,15 @@ async def _while_connected(request: Request, work: Any) -> Any:
 # --------------------------------------------------------------------------- Module 10: integrations and security (items 62-69), read-only
 
 _M10_ASK_RE = re.compile(
-    r"покажи|покажете|какви|какъв|каква|кои|списък|изброй|изброи|провери|проверка|статус|състояние|виж|дай|има\s+ли|"
-    r"свързан|как\s+е|как\s+са|преглед|доклад|show|list|status|check",
+    r"покажи|покажете|какви|какъв|каква|кои|списък|изброй|изброи|статус|състояние|виж|дай|има\s+ли|"
+    r"свързан|как\s+е|как\s+са|преглед|доклад|show|list|status",
+    re.I,
+)
+_M10_ACTION_RE = re.compile(
+    r"инсталирай|инсталирайте|включи(?:\s+разширен)?|провери\s+с|предложи\s+ново\s+умение|"
+    r"синхронизирай|направи\s+чернова|подготви\s+изпращане|отказвам|откажи|одобрявам|"
+    r"втори\s+тестов\s+профил|предварително\s+разрешена\s+тестова\s+папка|тестова\s+папка|"
+    r"провери\s+(?:iban|егн|еик)|bg-checks|проверка\s+на\s+номера",
     re.I,
 )
 _M10_BLOCK_RE = re.compile(
@@ -8403,6 +8462,8 @@ def security_integrations_intent(user_text: str) -> str | None:
         return None
     q = _question_only(raw)
     if not q or q.lstrip().startswith("/") or len(q) > 300:
+        return None
+    if _M10_ACTION_RE.search(q):
         return None
     if not _M10_ASK_RE.search(q):
         return None

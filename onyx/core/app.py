@@ -2283,6 +2283,15 @@ def create_app(
         automations=automation_store,
         engine=automation_engine,
         tasks=agent_tasks.store,
+        plugins=plugins,
+        proposals=proposals,
+        connectors=connectors,
+        sync=sync,
+        permissions=permissions,
+        safety=safety,
+        approvals=permissions,
+        rows=rows,
+        db=db,
     )
     app.state.site_chat = site_chat
     app.include_router(build_router(settings, site_chat))
