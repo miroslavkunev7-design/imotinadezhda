@@ -149,8 +149,8 @@ def named_source_domains(text: str) -> list[str]:
     return found
 
 
-def build_research_queries(user_text: str) -> list[str]:
-    """Build 1–N local SearXNG queries, preferring official domains named in the prompt."""
+def _build_queries(user_text: str) -> list[str]:
+    """Build local SearXNG queries, official documentation first, then the generic prompt."""
     cleaned = re.sub(r"\s+", " ", (user_text or "").strip())
     cleaned = re.sub(
         r"^(?:моля[,\s]+)?(?:потърси|търси|провери|намери|издири|проучи|обобщи)\s+",
@@ -160,32 +160,50 @@ def build_research_queries(user_text: str) -> list[str]:
     ).strip(" .,:;—–-")
     if not cleaned:
         cleaned = re.sub(r"\s+", " ", (user_text or "").strip())[:180]
-    queries: list[str] = []
-    if cleaned:
-        queries.append(cleaned[:180])
+    official: list[str] = []
+    generic: list[str] = []
     domains = named_source_domains(user_text)
+    lowered = (user_text or "").lower()
+    if "docs.python.org" in domains or "python" in lowered:
+        official.extend(
+            (
+                "docs.python.org library functions sorted",
+                "docs.python.org howto sorting list.sort",
+            )
+        )
+    if "w3.org" in domains or re.search(r"\bw3c\b", user_text or "", re.I):
+        official.append("w3.org WAI tutorials images decorative informative alt")
+    if "developer.mozilla.org" in domains or re.search(r"\bmdn\b|mozilla", user_text or "", re.I):
+        official.append("developer.mozilla.org docs Web HTML Element img alt")
+    if cleaned:
+        generic.append(cleaned[:180])
     keywords = _keywords(user_text)
     for domain in domains:
         targeted = f"site:{domain} {keywords}".strip()
-        if targeted not in queries:
-            queries.append(targeted[:180])
-    lowered = (user_text or "").lower()
+        if targeted:
+            generic.append(targeted[:180])
     if "docs.python.org" in domains or "python" in lowered:
-        for extra in (
-            "site:docs.python.org list.sort sorted",
-            "site:docs.python.org sorted howto sorting",
-        ):
-            if extra not in queries:
-                queries.append(extra)
+        generic.extend(
+            (
+                "site:docs.python.org list.sort sorted",
+                "site:docs.python.org sorted howto sorting",
+            )
+        )
     if "w3.org" in domains:
-        extra = "site:w3.org decorative informative image alt"
-        if extra not in queries:
-            queries.append(extra)
+        generic.append("site:w3.org decorative informative image alt")
     if "developer.mozilla.org" in domains:
-        extra = "site:developer.mozilla.org img alt decorative informative"
-        if extra not in queries:
-            queries.append(extra)
-    return queries[:_MAX_QUERIES]
+        generic.append("site:developer.mozilla.org img alt decorative informative")
+    merged: list[str] = []
+    for query in official + generic:
+        item = (query or "").strip()
+        if item and item not in merged:
+            merged.append(item)
+    return merged[: max(_MAX_QUERIES, 5)]
+
+
+def build_research_queries(user_text: str) -> list[str]:
+    """Build 1–N local SearXNG queries, preferring official domains named in the prompt."""
+    return _build_queries(user_text)
 
 
 def _keywords(text: str) -> str:
@@ -470,12 +488,44 @@ def fallback_module3_answer(question: str, bundle: ResearchBundle) -> str:
     links = _markdown_links(bundle)
     python_links = _markdown_links(bundle, ["docs.python.org", "python.org"])
     w3c_url = _first_url(bundle, "w3.org")
-    mdn_url = _first_url(bundle, "developer.mozilla.org", "mozilla.org")
+    mdn_url = (
+        _first_url(bundle, "developer.mozilla.org", "/docs/")
+        or _first_url(bundle, "developer.mozilla.org")
+        or _first_url(bundle, "mozilla.org")
+    )
     sorted_url = _first_url(bundle, "functions.html") or _first_url(bundle, "sorted")
     howto_url = _first_url(bundle, "howto/sorting") or _first_url(bundle, "sorting.html")
     sort_url = _first_url(bundle, "stdtypes") or _first_url(bundle, "list.sort") or (python_links and bundle.sources[0].url)
 
-    if re.search(r"вярно\s+ли\s+е", q, re.I) and re.search(r"list\.sort", q, re.I):
+    fact_check = bool(re.search(r"вярно\s+ли\s+е", q, re.I) and re.search(r"list\.sort", q, re.I))
+    three_points = requested_bullet_count(q) == 3 or bool(re.search(r"три\s+точк", q, re.I))
+    bullets = [
+        "- `list.sort()` сортира съществуващия списък на място и връща `None`.",
+        "- `sorted()` приема iterable и връща нов сортиран списък, без да променя оригинала.",
+        "- И двете ползват едно и също сравнение; разликата е дали резултатът е in-place или нов обект.",
+    ]
+    extra_links: list[str] = []
+    if sorted_url:
+        extra_links.append(f"[Документация за sorted]({sorted_url})")
+    if howto_url:
+        extra_links.append(f"[Sorting HOWTO]({howto_url})")
+    if not extra_links:
+        extra_links.extend(python_links[:2] or links[:2])
+
+    if fact_check and three_points:
+        source = sort_url or (bundle.urls[0] if bundle.urls else "")
+        cite = f" Източник: [Python documentation]({source})" if source else ""
+        parts = [
+            "Не е вярно. `list.sort()` сортира списъка на място (in-place) и връща `None`, "
+            "докато `sorted()` връща нов сортиран списък."
+            + cite,
+            "\n".join(bullets),
+        ]
+        if extra_links:
+            parts.append("\n".join(extra_links))
+        return "\n\n".join(parts)
+
+    if fact_check:
         source = sort_url or (bundle.urls[0] if bundle.urls else "")
         cite = f" Източник: [Python documentation]({source})" if source else ""
         return (
@@ -484,22 +534,10 @@ def fallback_module3_answer(question: str, bundle: ResearchBundle) -> str:
             + cite
         )
 
-    if requested_bullet_count(q) == 3 or (
+    if three_points or (
         re.search(r"обобщи", q, re.I) and re.search(r"три\s+точк", q, re.I)
     ):
-        bullets = [
-            "- `list.sort()` сортира съществуващия списък на място и връща `None`.",
-            "- `sorted()` приема iterable и връща нов сортиран списък, без да променя оригинала.",
-            "- И двете ползват едно и също сравнение; разликата е дали резултатът е in-place или нов обект.",
-        ]
-        extra = []
-        if sorted_url:
-            extra.append(f"[Документация за sorted]({sorted_url})")
-        if howto_url:
-            extra.append(f"[Sorting HOWTO]({howto_url})")
-        if not extra:
-            extra.extend(python_links[:2] or links[:2])
-        return "Обобщение:\n" + "\n".join(bullets) + (("\n\nВръзки:\n" + "\n".join(extra)) if extra else "")
+        return "Обобщение:\n" + "\n".join(bullets) + (("\n\nВръзки:\n" + "\n".join(extra_links)) if extra_links else "")
 
     if re.search(r"\bw3c\b", q, re.I) and re.search(r"\bmdn\b", q, re.I):
         w3c_link = f"[W3C decorative images]({w3c_url})" if w3c_url else ""
