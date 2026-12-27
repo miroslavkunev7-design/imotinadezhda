@@ -235,7 +235,18 @@ function videoFiles(list) {
     mime: audioMime(f.mime), data: String(f.data), name: String(f.name || "").replace(/[„“"\r\n<>]/g, " ").trim().slice(0, 120) || ("video-" + (i + 1) + "." + ({ "video/mp4": "mp4", "video/webm": "webm", "video/quicktime": "mov" }[audioMime(f.mime)] || "mp4"))
   }));
 }
-function chatFiles(list) { return audioFiles(list).concat(videoFiles(list)).slice(0, 3); }
+const DOC_MIME = /^(text\/(plain|markdown|csv)|application\/csv|application\/vnd\.openxmlformats-officedocument\.wordprocessingml\.document|application\/vnd\.openxmlformats-officedocument\.spreadsheetml\.sheet|application\/vnd\.openxmlformats-officedocument\.presentationml\.presentation)$/;
+const DOC_EXT = /\.(docx|xlsx|pptx|txt|md|csv)$/i;
+const DOC_EXT_MIME = { docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation", txt: "text/plain", md: "text/markdown", csv: "text/csv" };
+const docExt = (f) => ((/\.([a-z0-9]{1,8})$/i.exec(String(f && f.name || "").trim()) || [])[1] || "").toLowerCase();
+const docMime = (f) => { const mime = audioMime(f && f.mime); if (DOC_MIME.test(mime)) return mime; if ((!mime || mime === "application/octet-stream") && DOC_EXT.test(String(f && f.name || ""))) return DOC_EXT_MIME[docExt(f)] || mime; return mime; };
+const isDoc = (f) => !!(f && f.data && (DOC_MIME.test(audioMime(f.mime)) || ((!audioMime(f.mime) || audioMime(f.mime) === "application/octet-stream") && DOC_EXT.test(String(f.name || "")))));
+function docFiles(list) {
+  return (Array.isArray(list) ? list : []).filter(isDoc).slice(0, 8).map((f, i) => ({
+    mime: docMime(f) || "application/octet-stream", data: String(f.data), name: String(f.name || "").replace(/[„“"\r\n<>]/g, " ").trim().slice(0, 120) || ("dokument-" + (i + 1) + "." + (docExt(f) || "txt"))
+  }));
+}
+function chatFiles(list) { return audioFiles(list).concat(videoFiles(list)).concat(docFiles(list)).slice(0, 8); }
 function livekitUrl(raw) {
   const fallback = (() => { try { const u = new URL(base()); return (u.protocol === "https:" ? "wss://" : "ws://") + u.host + "/livekit"; } catch (e) { return ""; } })();
   const s = String(raw || "").trim() || fallback;
@@ -473,5 +484,5 @@ async function chat(opts) {
   return null;
 }
 
-module.exports = { media, ID, NAME, PROVIDER, LEVELS, effortOf, limits, effortSlow, same, CONTEXT, ANSWER, CHARS_PER_TOKEN, OnyxError, ready, isConfigured, list, failure, complete, fileText, tokens, fit, result, chat, beginChat, chatTurn, applyCompletion, readCompletion, uiBlocksOf, jobStart, jobStatus, jobCancel, jobIdOf, voiceToken, tts, siteChat, audioFiles, isAudio, videoFiles, isVideo, chatFiles, livekitUrl };
+module.exports = { media, ID, NAME, PROVIDER, LEVELS, effortOf, limits, effortSlow, same, CONTEXT, ANSWER, CHARS_PER_TOKEN, OnyxError, ready, isConfigured, list, failure, complete, fileText, tokens, fit, result, chat, beginChat, chatTurn, applyCompletion, readCompletion, uiBlocksOf, jobStart, jobStatus, jobCancel, jobIdOf, voiceToken, tts, siteChat, audioFiles, isAudio, videoFiles, isVideo, docFiles, isDoc, chatFiles, livekitUrl };
 module.exports._test = { deps, base };

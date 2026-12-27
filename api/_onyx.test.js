@@ -424,6 +424,59 @@ test("files: when Onyx is away the turn stops at once with its message", async (
   assert.strictEqual(r.status, 503); assert.strictEqual(r.body.code, "onyx_offline"); assert.strictEqual(toOnyx().length, 0);
 });
 
+const b64 = (s) => Buffer.from(String(s)).toString("base64");
+const TXT_A = { name: "doc_a_oferta.txt", mime: "text/plain", data: b64("Оферта А: 120 000 евро") };
+const TXT_B = { name: "doc_b_oferta.txt", mime: "text/plain", data: b64("Оферта Б: 118 000 евро") };
+const MD = { name: "belezhka.md", mime: "text/markdown", data: b64("# Бележка") };
+const CSV = { name: "ceni.csv", mime: "text/csv", data: b64("grad,cena\nШумен,120000") };
+const DOCX = { name: "oferta.docx", mime: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", data: b64("PK-docx") };
+const XLSX = { name: "smetka.xlsx", mime: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", data: b64("PK-xlsx") };
+const PPTX = { name: "prezentacia.pptx", mime: "application/vnd.openxmlformats-officedocument.presentationml.presentation", data: b64("PK-pptx") };
+const lastFiles = (body) => (body.messages.filter((m) => m.role === "user").slice(-1)[0].files || []);
+test("files: two txt offers plus office documents pass keepFile and reach Onyx intact", async () => {
+  start(says("Оферта А е по-скъпа."));
+  fileText = () => { throw new Error("documents must not go to /api/v1/files/text"); };
+  const files = [TXT_A, TXT_B, DOCX, XLSX, PPTX, CSV, MD];
+  const r = await chat("Сравни офертите", { files, body: { model: "onyx-7.3" } });
+  assert.strictEqual(r.status, 200); assert.strictEqual(r.body.ok, true);
+  assert.ok(!calls.some((c) => c.path === "/api/v1/files/text"), "txt/office files stay on messages.files");
+  const packed = lastFiles(toOnyx()[0].body);
+  for (const f of files) assert.ok(packed.some((x) => x && x.name === f.name && x.mime === f.mime && x.data === f.data), f.name);
+  assert.deepStrictEqual(ONYX.chatFiles(files).map((f) => f.name), files.map((f) => f.name));
+});
+
+test("files: empty or octet-stream mime still keeps documents by extension, and the ninth file is dropped", async () => {
+  start(says("Приех документите."));
+  const loose = [
+    { name: "doc_a_oferta.txt", mime: "", data: TXT_A.data },
+    { name: "doc_b_oferta.txt", mime: "application/octet-stream", data: TXT_B.data },
+    { name: "tablica.csv", mime: "application/csv", data: CSV.data }
+  ];
+  const r = await chat("Прочети файловете", { files: loose, body: { model: "onyx-7.3" } });
+  assert.strictEqual(r.body.ok, true);
+  const packed = lastFiles(toOnyx()[0].body);
+  assert.ok(packed.some((f) => f.name === "doc_a_oferta.txt" && f.mime === "text/plain" && f.data === TXT_A.data));
+  assert.ok(packed.some((f) => f.name === "doc_b_oferta.txt" && f.mime === "text/plain" && f.data === TXT_B.data));
+  assert.ok(packed.some((f) => f.name === "tablica.csv" && f.data === CSV.data));
+  start(says("Осем файла."));
+  const many = Array.from({ length: 9 }, (_, i) => ({ name: "doc_" + (i + 1) + ".txt", mime: "text/plain", data: b64("ред " + (i + 1)) }));
+  await chat("Сравни всички", { files: many, body: { model: "onyx-7.3" } });
+  assert.strictEqual(lastFiles(toOnyx()[0].body).length, 8);
+  assert.ok(!lastFiles(toOnyx()[0].body).some((f) => f.name === "doc_9.txt"));
+});
+
+test("files: async Onyx jobs keep document bytes on the last user message", async () => {
+  start(says("Разликата е 2 000 евро."));
+  fileText = () => { throw new Error("documents must not go to /api/v1/files/text"); };
+  const started = await ask({ action: "onyx_job_start", messages: [{ role: "user", text: "Сравни doc_a_oferta.txt и doc_b_oferta.txt", files: [TXT_A, TXT_B, DOCX, XLSX, PPTX, CSV] }], model: "onyx-7.3" });
+  assert.strictEqual(started.status, 200); assert.strictEqual(started.body.ok, true);
+  const job = calls.find((c) => c.path === "/api/v1/chat/jobs" && c.method === "POST");
+  assert.ok(job);
+  const packed = lastFiles(job.body);
+  for (const f of [TXT_A, TXT_B, DOCX, XLSX, PPTX, CSV]) assert.ok(packed.some((x) => x && x.name === f.name && x.mime === f.mime && x.data === f.data), f.name);
+  assert.ok(!calls.some((c) => c.path === "/api/v1/files/text"));
+});
+
 /* ================================================================ указанията */
 const py = (v) => (Array.isArray(v) ? "[" + v.map(py).join(", ") + "]" : v && typeof v === "object" ? "{" + Object.entries(v).map(([k, x]) => JSON.stringify(k) + ": " + py(x)).join(", ") + "}" : JSON.stringify(v));
 /* сметката на Onyx (core/site_chat.py estimated_tokens; JSON с интервали като в Python) */
@@ -600,7 +653,7 @@ test("graphic_card themes sanitize hex colors, apply scoped CSS vars, and keep i
   assert.match(src, /state\.theme/); assert.match(src, /gcPersistTheme/);
   const htmls = ["mobile/ilj.html", "mobile/crm/crm-chat.html", "mobile/crm/crm-nachalo.html"].map((f) => fs.readFileSync(path.join(__dirname, "..", f), "utf8"));
   assert.match(htmls[0], /ash\.js\?v=27chatgpt20/);
-  htmls.slice(1).forEach((h) => { assert.match(h, /ash\.js\?v=27chatgpt26-m7a/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt26-m6c/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt26-m6(?!c)/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt20/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt14/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt13/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt12/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt11/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt10/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt9/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt8/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt7/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt5/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt4/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt3/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt2(?!\d)/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt1(?!\d)/); assert.doesNotMatch(h, /ash\.js\?v=26gc5/); });
+  htmls.slice(1).forEach((h) => { assert.match(h, /ash\.js\?v=27chatgpt26-m8a/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt26-m7a/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt26-m6c/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt26-m6(?!c)/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt20/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt14/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt13/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt12/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt11/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt10/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt9/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt8/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt7/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt5/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt4/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt3/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt2(?!\d)/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt1(?!\d)/); assert.doesNotMatch(h, /ash\.js\?v=26gc5/); });
   const crmUi = fs.readFileSync(path.join(__dirname, "..", "mobile/crm/crm-ui.js"), "utf8");
   assert.match(crmUi, /title="DeepShark"/); assert.match(crmUi, /<span>DeepShark<\/span>/); assert.doesNotMatch(crmUi, /title="Тед Асистент"/); assert.doesNotMatch(crmUi, /<span>Тед<\/span>/);
   const css = fs.readFileSync(path.join(__dirname, "..", "mobile/ted-chatgpt.css"), "utf8");
@@ -746,6 +799,7 @@ test("Onyx TTS links render a safe inline audio player; http and script URLs sta
   assert.match(src, /createElement\(["']audio["']\)/);
   assert.match(src, /audio\/\*,video\/mp4,video\/webm,video\/quicktime,\.mp4,\.webm,\.mov,\.wav,\.mp3,\.m4a,\.ogg,\.webm/);
   assert.match(src, /image\/\*,application\/pdf/);
+  assert.match(src, /\.docx,\.xlsx,\.pptx,\.txt,\.md,\.csv/);
   assert.match(src, /"video\/mp4": "mp4"/);
   assert.match(src, /"video\/webm": "webm"/);
   assert.match(src, /"video\/quicktime": "mov"/);

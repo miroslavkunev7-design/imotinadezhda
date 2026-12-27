@@ -612,7 +612,9 @@ module.exports = async (req, res) => {
   const rawChat = HIST_CHRONO(Array.isArray(b.messages) ? b.messages : []).slice(-16);
   const current = rawChat.at(-1);
   let firstDocs = null;
-  if ((!b.action || b.action==="chat") && !N8N.isN8n(b.model) && Array.isArray(b.messages) &&
+  const lastAttach = Array.isArray(current?.files) ? current.files : [];
+  const mixedAttach = lastAttach.some((f) => f && !wordLike(f));
+  if ((!b.action || b.action==="chat") && !N8N.isN8n(b.model) && Array.isArray(b.messages) && !mixedAttach &&
       b.messages.some(m => Array.isArray(m?.files) ? m.files.some(wordLike) : wordLike(m?.files))) {
     if (!token || !tenantId || !user.id || tenant.staff!==true || b.channel!=="crm" || (b.ownerId!=null && b.ownerId!==user.id))
       return send(res,403,{ok:false,error:"DOCX изисква активен служебен профил в CRM."});
@@ -1353,8 +1355,17 @@ module.exports = async (req, res) => {
     }
   }
   const VIDEO = /^video\/(mp4|webm|quicktime)$/;
-  const keepFile = (f) => f && f.data && (/^(image\/(jpeg|png|webp)|application\/pdf)$/.test(mimeOf(f)) || (onyxVoice && AUDIO.test(mimeOf(f))) || VIDEO.test(mimeOf(f)));
-  const clean = msgs.map((m) => ({ role: m.role === "assistant" ? "assistant" : "user", text: String(m.text || "").slice(0, 8000), files: (Array.isArray(m.files) ? m.files : []).slice(0, 3).filter(keepFile).map((f) => ({ name: String(f.name || "").slice(0, 120), mime: mimeOf(f), data: f.data })) }))
+  const DOC_MIME = /^(text\/(plain|markdown|csv)|application\/csv|application\/vnd\.openxmlformats-officedocument\.wordprocessingml\.document|application\/vnd\.openxmlformats-officedocument\.spreadsheetml\.sheet|application\/vnd\.openxmlformats-officedocument\.presentationml\.presentation)$/;
+  const DOC_EXT = /\.(pdf|docx|xlsx|pptx|txt|md|csv)$/i;
+  const EXT_MIME = { pdf: "application/pdf", docx: WORD_MIME, xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation", txt: "text/plain", md: "text/markdown", csv: "text/csv" };
+  const extOf = (f) => ((/\.([a-z0-9]{1,8})$/i.exec(String(f && f.name || "").trim()) || [])[1] || "").toLowerCase();
+  const fileMime = (f) => { const mime = mimeOf(f); if (mime && mime !== "application/octet-stream") return mime; return EXT_MIME[extOf(f)] || mime; };
+  const keepFile = (f) => {
+    if (!f || !f.data) return false;
+    const mime = fileMime(f), raw = mimeOf(f);
+    return /^(image\/(jpeg|png|webp)|application\/pdf)$/.test(mime) || (onyxVoice && AUDIO.test(mime)) || VIDEO.test(mime) || DOC_MIME.test(mime) || ((!raw || raw === "application/octet-stream") && DOC_EXT.test(String(f.name || "")));
+  };
+  const clean = msgs.map((m) => ({ role: m.role === "assistant" ? "assistant" : "user", text: String(m.text || "").slice(0, 8000), files: (Array.isArray(m.files) ? m.files : []).slice(0, 8).filter(keepFile).map((f) => ({ name: String(f.name || "").slice(0, 120), mime: fileMime(f), data: f.data })) }))
     .filter((c, i0) => !(i0 === 0 && c.role === "assistant"));
   if (!clean.length) return send(res, 400, { ok: false, error: "Празно съобщение" });
   /* „Тед (n8n)“: ходът отива към агента в n8n (същото тяло като чата в CRM); при отказ на n8n отговаря Onyx 7.3 и го казва */
