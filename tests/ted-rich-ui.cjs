@@ -216,6 +216,21 @@ assert.match(twoTone, /--gc-bg:#fffdf9/);
 assert.match(twoTone, /--gc-accent:#7a162b/);
 assert.match(twoTone, /data-gc-mode="light"/);
 
+const paintMsg = sandbox.NDAsh.paintMsg;
+const dupText = "Резюме\n\n| Параметър | Стойност |\n| --- | --- |\n| Град | Шумен |\n| Цена | 100000 |\n| Стаи | 3 |\n| Площ | 86 |";
+const dupHtml = paintMsg({
+  text: dupText,
+  ui_blocks: [{ type: "table", columns: ["Параметър", "Стойност"], rows: [["Град", "Шумен"], ["Цена", "100000"], ["Стаи", "3"], ["Площ", "86"]] }]
+});
+assert.match(dupHtml, /ted-md-table/);
+assert.doesNotMatch(dupHtml, /ted-ui-filter/);
+assert.equal((dupHtml.match(/Шумен/g) || []).length, 1);
+const kept = paintMsg({
+  text: "Само текст без таблица.",
+  ui_blocks: [{ type: "table", columns: ["Град", "Цена"], rows: [["Шумен", "100000"]] }]
+});
+assert.match(kept, /ted-ui-filter/);
+
 const ui = renderUiBlocks([
   { type: "table", columns: ["Град", "Цена"], rows: [["Шумен", "100000"]] },
   { type: "mermaid", code: "flowchart LR\nA-->B" },

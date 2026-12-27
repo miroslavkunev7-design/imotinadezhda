@@ -2249,7 +2249,35 @@
       return "";
     }).join("") + "</div>";
   }
-  function paintMsg(m) { return fmt(m && m.text) + renderUiBlocks(m && m.ui_blocks) + tedImages(m || {}); }
+  function mdTablesFromText(text) {
+    var lines = String(text || "").split("\n"), tables = [], i = 0;
+    while (i < lines.length) {
+      if (isTableRow(lines[i]) && i + 1 < lines.length && (isTableSep(lines[i + 1]) || isTableRow(lines[i + 1]))) {
+        var rows = [splitRow(lines[i])]; i++;
+        if (i < lines.length && isTableSep(lines[i])) i++;
+        while (i < lines.length && isTableRow(lines[i]) && !isTableSep(lines[i])) { rows.push(splitRow(lines[i])); i++; }
+        tables.push({ cols: rows[0] || [], rows: rows.slice(1) });
+        continue;
+      }
+      i++;
+    }
+    return tables;
+  }
+  function tableFingerprint(cols, rows) {
+    var norm = function (v) { return String(v == null ? "" : v).replace(/\s+/g, " ").trim().toLowerCase(); };
+    return JSON.stringify([(cols || []).map(norm), (rows || []).map(function (r) { return (r || []).map(norm); })]);
+  }
+  function uniqueUiBlocks(text, uiBlocks) {
+    if (!Array.isArray(uiBlocks) || !uiBlocks.length) return uiBlocks;
+    var seen = {};
+    mdTablesFromText(text).forEach(function (t) { seen[tableFingerprint(t.cols, t.rows)] = true; });
+    return uiBlocks.filter(function (block) {
+      if (!block || String(block.type || "").toLowerCase().replace(/-/g, "_") !== "table") return true;
+      var tm = uiTableModel(Object.assign({}, block, { columns: block.columns || block.headers }));
+      return !seen[tableFingerprint(tm.cols, tm.rows)];
+    });
+  }
+  function paintMsg(m) { return fmt(m && m.text) + renderUiBlocks(uniqueUiBlocks(m && m.text, m && m.ui_blocks)) + tedImages(m || {}); }
   function sortTable(th) {
     var table = th.closest("table"); if (!table) return;
     var col = +th.getAttribute("data-col") || 0, dir = th.getAttribute("aria-sort") === "ascending" ? "descending" : "ascending";
@@ -2900,7 +2928,7 @@
               lastTry = null; followChat(); return;
             }
             var rl = !curMode && j.mode && MODE_BY[j.mode] ? MODE_BY[j.mode][4] + " " + MODE_BY[j.mode][1].split(" – ")[0] : "";
-            w.innerHTML = fmt(j.text) + renderUiBlocks(j.ui_blocks) + (prefs.showActions && ((j.actions && j.actions.length) || rl) ? '<span class="acts">' + (rl ? esc(rl) + (j.actions && j.actions.length ? " · " : "") : "") + (j.actions && j.actions.length ? "✔ " + esc(j.actions.join(" · ")) : "") + "</span>" : "") + (j.fallback ? '<div class="nda-fb">' + esc(j.fallback) + "</div>" : ""); hydrateRich(w); speaker(w, /само (?:pdf|пдф)/i.test(cur.text) ? false : /превод|превед|преве[жд]|translation/i.test(cur.text) ? "translation" : true); choicesUi(w, j.choices); followChat();
+            w.innerHTML = fmt(j.text) + renderUiBlocks(uniqueUiBlocks(j.text, j.ui_blocks)) + (prefs.showActions && ((j.actions && j.actions.length) || rl) ? '<span class="acts">' + (rl ? esc(rl) + (j.actions && j.actions.length ? " · " : "") : "") + (j.actions && j.actions.length ? "✔ " + esc(j.actions.join(" · ")) : "") + "</span>" : "") + (j.fallback ? '<div class="nda-fb">' + esc(j.fallback) + "</div>" : ""); hydrateRich(w); speaker(w, /само (?:pdf|пдф)/i.test(cur.text) ? false : /превод|превед|преве[жд]|translation/i.test(cur.text) ? "translation" : true); choicesUi(w, j.choices); followChat();
             if (wordBatch && /(?:pdf|пдф)/i.test(cur.text) &&
                 !Array.from(w.querySelectorAll('a.nda-file-get[download]')).some(function(a){ return docExt(a.getAttribute("href")) === "pdf"; })) {
               var missing = document.createElement("div");
@@ -3349,7 +3377,7 @@
   function boot() {
     if (booted) return; booted = true;
     var st = document.createElement("style"); st.textContent = css; document.head.appendChild(st);
-    var gptCss = document.createElement("link"); gptCss.rel = "stylesheet"; gptCss.href = "/mobile/ted-chatgpt.css?v=27chatgpt23-485b"; document.head.appendChild(gptCss);
+    var gptCss = document.createElement("link"); gptCss.rel = "stylesheet"; gptCss.href = "/mobile/ted-chatgpt.css?v=27chatgpt24-485b"; document.head.appendChild(gptCss);
     fab = document.createElement("button"); fab.type = "button"; fab.className = "nda-fab"; fab.setAttribute("aria-label", "DeepShark"); fab.title = "DeepShark";
     fab.innerHTML = '<img src="' + BOT + '" alt="">';
     win = document.createElement("section"); win.className = "nda-win nda-gpt"; win.hidden = true; win.tabIndex = -1; win.setAttribute("role", "dialog"); win.setAttribute("aria-label", "DeepShark");
@@ -3423,7 +3451,7 @@
       }
     }
     inboxStart();
-    var gptReady = import("/mobile/ted-chatgpt.mjs?v=27chatgpt23-485b").then(function (gpt) {
+    var gptReady = import("/mobile/ted-chatgpt.mjs?v=27chatgpt24-485b").then(function (gpt) {
       gpt.mountShell({ historyAction: crmThreads() ? function (name) { if (desk) desk.open(name); else api.add("a", "Историята още не е заредена."); } : null,
         win: win, token: token, prefs: prefs, savePrefs: savePrefs, closeChat: closeChat, openDotCall: openDotCall, pickChat: function () { if (foot && foot._pick) foot._pick(); }, openTedTool: openTedTool, draft: function (t) { var ta = foot && foot.querySelector("textarea"); if (ta) { ta.value = t; ta.focus(); } } });
       gpt.attachPlusMenu(win, token, function () { if (foot && foot._pick) foot._pick(); });
@@ -3435,8 +3463,8 @@
       sheet.rel="stylesheet";sheet.href="/mobile/ted-desk.css?v=27chatgpt20";
       const styled=new Promise((resolve,reject)=>{sheet.onload=resolve;sheet.onerror=reject;});
       document.head.append(sheet);
-      Promise.all([gptReady, import("/mobile/ted-desk.mjs?v=27chatgpt23-485b"),styled]).then(function(parts){
-        var gptAgain=document.createElement("link");gptAgain.rel="stylesheet";gptAgain.href="/mobile/ted-chatgpt.css?v=27chatgpt23-485b";document.head.appendChild(gptAgain);
+      Promise.all([gptReady, import("/mobile/ted-desk.mjs?v=27chatgpt24-485b"),styled]).then(function(parts){
+        var gptAgain=document.createElement("link");gptAgain.rel="stylesheet";gptAgain.href="/mobile/ted-chatgpt.css?v=27chatgpt24-485b";document.head.appendChild(gptAgain);
         desk=parts[1].mount({
           initialChatLink,win,foot,list,menu,fab,token,fmt,esc,plain,fileData,tedImages,api,BOT,prefs,VOICES,STYLES,
           inCrmPath,savePrefs,previewVoice,loadModels,curModel,n8nModelName,chatSkill,n8nSkill,N8N_MODELS,n8nModelId,
@@ -3519,7 +3547,7 @@
   function hideOnCrmRoute() { var crm = /^#\/crm/.test(location.hash || "") && !/\/mobile\/crm\//.test(location.pathname); fab.style.display = crm ? "none" : ""; if (crm) win.hidden = true; }
 
   window.NDAsh = {
-    ask: ask, token: token, esc: esc, fmt: fmt, renderUiBlocks: renderUiBlocks, paintMsg: paintMsg, hydrateRich: hydrateRich, css: css,
+    ask: ask, token: token, esc: esc, fmt: fmt, renderUiBlocks: renderUiBlocks, uniqueUiBlocks: uniqueUiBlocks, paintMsg: paintMsg, hydrateRich: hydrateRich, css: css,
     addSkill: function (s, first) { if (s && s.embed) { embedded.push(s); embedded.sort(function (a, b) { return (a.order || 9) - (b.order || 9); }); return; } if (typeof first === "number") skills.splice(Math.min(first, skills.length), 0, s); else if (first) skills.unshift(s); else skills.push(s); if (booted && !skill) setSkill(homeSkill()); },
     open: function () { boot(); fab.click(); },
     _fileCommand: fileCommand,

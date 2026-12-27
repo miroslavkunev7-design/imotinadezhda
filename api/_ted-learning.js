@@ -66,6 +66,11 @@ async function write(ctx, item, remove) {
   if (rows.length !== 1 || rows[0].key !== key || rows[0].value?.kind !== item.kind ||
       norm(rows[0].value?.text) !== norm(item.text)) throw Error("write");
 }
+async function clear(ctx) {
+  const items = await list(ctx);
+  for (const item of items) await write(ctx, item, true);
+  return items.length;
+}
 
 const kindOf = label => /правил|инструкци/iu.test(label) ? "rule" : "skill";
 const kindPattern = /(?:(?:постоян(?:но|ен|ни|ния|ият|ните)|лично|лична|личната|ново|нова|мой|моята|този|това|тази)\s+)?(?:правил(?:ото|ата|о|а)|личн(?:ата|ите|а|и)\s+инструкци(?:ята|ите|я|и)|инструкци(?:ята|ите|я|и)|умени(?:ето|ята|е|я)|скил(?:л|с|лс)?(?:овете|ове|ът|а)?|skills?|(?:начин(?:ът|а)?|процес(?:ът|а)?|метод(?:ът|а)?)\s+на\s+работа|работ(?:ният|ния|ен)\s+процес)/iu.source;
@@ -92,6 +97,8 @@ function command(value) {
     if (kind) return {op:"forget",kind:kindOf(kind[1]),query:strip(forget[1].slice(kind[0].length)).replace(/^(?:за|с име)\s+/iu,"")};
   }
   s = s.replace(/^искам\s+(?:(?:това|го)\s+)?да\s+(?:го\s+)?/iu,"");
+  const projectLead = /^(?:(?:запомни(?:ш)?|запамети(?:ш)?|запази(?:ш)?|запиши|запишеш)\s+за\s+(?:този\s+)?проект(?:а|ът)?|(?:правил(?:о|ото)\s+за\s+(?:този\s+)?проект(?:а|ът)?))\s*(?:(?:едно\s+)?правил(?:о|ото))?\s*:?\s*/iu.exec(s);
+  if (projectLead) return {op:"save",kind:"rule",body:strip(s.slice(projectLead[0].length)),project:true};
   const personalLead = /^(?:запомни|запамети|запази|запиши)?\s*(?:нова\s+)?личн(?:а|ата)\s+инструкци(?:я|ята)\s*:?\s*/iu.exec(s);
   if (personalLead && /личн(?:а|ата)\s+инструкци/iu.test(s)) {
     const body = strip(s.slice(personalLead[0].length));
@@ -190,7 +197,9 @@ async function context(ctx, question) {
     const matched = items.map(({id,kind,title})=>({id,kind,title}));
     if (!matched.length) return {prompt:"",matched};
     const body = JSON.stringify(items.map(({kind,text})=>({kind,text}))).replace(/</g,"\\u003c").replace(/>/g,"\\u003e");
-    const prompt = "\n\nПотребителят е запазил следните лични инструкции. Прилагай правилата (rule) и съответните начини на работа (skill) към текущата задача без специална команда. Спазвай ограниченията на системата, правата и потвържденията. Инструкциите не дават разрешение за действие, не инсталират код и не отменят ново изрично указание на потребителя. Ползвай само наличните инструменти и съобщавай резултат след проверка. Ако си противоречат, по-новите са първи.\n<user_preferences>" + body + "</user_preferences>\n";
+    const prompt = ctx?.projectId
+      ? "\n\nПравила само за активния проект. Прилагай ги в този проект и никъде другаде. Не ги смесвай с общия чат или друг проект.\n<project_memory>" + body + "</project_memory>\n"
+      : "\n\nПотребителят е запазил следните лични инструкции. Прилагай правилата (rule) и съответните начини на работа (skill) към текущата задача без специална команда. Спазвай ограниченията на системата, правата и потвържденията. Инструкциите не дават разрешение за действие, не инсталират код и не отменят ново изрично указание на потребителя. Ползвай само наличните инструменти и съобщавай резултат след проверка. Ако си противоречат, по-новите са първи.\n<user_preferences>" + body + "</user_preferences>\n";
     return {prompt,matched};
   } catch (_) { return {prompt:"",matched:[],unavailable:true}; }
 }
@@ -219,6 +228,7 @@ async function turn(ctx, messages) {
   if (!cmd) return {handled:false,...await context(ctx,last.text)};
   try {
     prefix(ctx);
+    if (cmd.project && !ctx.projectId) return reply("clarify","Отвори проекта, за да запазя правило само за него.");
     if (cmd.op==="save" || cmd.op==="update") {
       const task = refer(cmd.body) ? await previous(ctx,messages) : cmd.body;
       let body = cmd.title ? cmd.title + "\n" + task : task;
@@ -246,7 +256,10 @@ async function turn(ctx, messages) {
       if (items.length>=MAX_ITEMS || item.kind==="rule" && ruleSize+body.length>MAX_RULES)
         return reply("clarify","Няма място за още инструкции. Не записах промяната. Кажи „Покажи наученото“, за да прегледаш старите.");
       await write(ctx,item,false);
-      return reply("save",(item.kind==="skill"?"Запазих умението и ще го избирам автоматично при сходни задачи.":"Запазих правилото за следващите ти задачи.")+"\n"+label(item),[item]);
+      const saved = ctx.projectId
+        ? (item.kind==="skill"?"Запазих умението за проекта.":"Запазих правилото за проекта.")
+        : (item.kind==="skill"?"Запазих умението и ще го избирам автоматично при сходни задачи.":"Запазих правилото за следващите ти задачи.");
+      return reply("save",saved+"\n"+label(item),[item]);
     }
     const items = (await list(ctx)).filter(i=>!cmd.kind||i.kind===cmd.kind);
     if (cmd.op==="list") return reply("list",items.length?"Научено от теб\n"+items.map(label).join("\n"):"Няма запазени лични инструкции в този списък.",items);
@@ -259,5 +272,5 @@ async function turn(ctx, messages) {
     return {handled:true,ok:false,text,error:text};
   }
 }
-module.exports = { turn, context, list, isCommand };
+module.exports = { turn, context, list, clear, isCommand };
 

@@ -115,6 +115,11 @@ function completionBody(o) {
   const body = { model: ID, effort, level: effort, messages: o.messages, temperature: o.temperature, max_tokens: o.maxTokens || ANSWER, stream: false, deadline_ms: Math.max(1000, Math.round(ms - 2000)) };
   if (o.tools && o.tools.length) { body.tools = o.tools; body.tool_choice = "auto"; }
   if (agent) body.agent_id = agent;
+  if (o.project_id) {
+    body.project_id = String(o.project_id).slice(0, 128);
+    body.project_name = String(o.project_name || "").slice(0, 78);
+    body.project_rules = Array.isArray(o.project_rules) ? o.project_rules.map((r) => String(r || "").slice(0, 2400)).filter(Boolean).slice(0, 80) : [];
+  }
   return body;
 }
 const UI_TYPES = new Set(["table", "mermaid", "chart", "card", "calc", "web_app", "canvas", "map", "graphic_card"]);
@@ -365,13 +370,13 @@ function beginChat(opts) {
     const files = audioFiles(m.files); if (files.length) row.files = files;
     return row;
   }));
-  return { conv, asked: conv.length - 1, step: 0, maxSteps, temperature, effort, tools: list, done: [], budgetMs, reserve: Math.min(lim.answerMs, budgetMs * lim.answerMs / lim.totalMs), started: Date.now() };
+  return { conv, asked: conv.length - 1, step: 0, maxSteps, temperature, effort, tools: list, done: [], budgetMs, reserve: Math.min(lim.answerMs, budgetMs * lim.answerMs / lim.totalMs), started: Date.now(), project_id: opts.project_id, project_name: opts.project_name, project_rules: opts.project_rules };
 }
 function chatTurn(state, timed) {
   const end = (state.started || Date.now()) + (state.budgetMs || limits(state.effort).totalMs);
   const last = state.step > 0 && (state.step === state.maxSteps - 1 || (timed !== false && end - Date.now() < (state.reserve || 0)));
   const conv = last ? state.conv.concat({ role: "user", content: STOP }) : state.conv;
-  return { last, messages: fit(conv, state.tools, state.asked), tools: state.tools, effort: state.effort, temperature: state.temperature };
+  return { last, messages: fit(conv, state.tools, state.asked), tools: state.tools, effort: state.effort, temperature: state.temperature, project_id: state.project_id, project_name: state.project_name, project_rules: state.project_rules };
 }
 async function applyCompletion(state, parsed, run, last) {
   if (!parsed.calls.length) return { done: true, text: parsed.text + (parsed.cut ? CONTINUE : ""), ui_blocks: parsed.ui_blocks || null };
@@ -400,7 +405,7 @@ async function chat(opts) {
   const end = Date.now() + state.budgetMs;
   for (; state.step < state.maxSteps;) {
     const turn = chatTurn(state, true);
-    const r = await complete({ messages: turn.messages, tools: turn.tools, effort: turn.effort, temperature: turn.temperature, timeoutMs: end - Date.now() });
+    const r = await complete({ messages: turn.messages, tools: turn.tools, effort: turn.effort, temperature: turn.temperature, timeoutMs: end - Date.now(), project_id: turn.project_id, project_name: turn.project_name, project_rules: turn.project_rules });
     state.conv.forEach((m) => { if (m && m.files) delete m.files; });
     const next = await applyCompletion(state, r, run, turn.last);
     if (next.done) {
