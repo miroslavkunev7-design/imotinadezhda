@@ -1522,13 +1522,15 @@
   }, true);
   function inlineFmt(escaped) {
     var h = String(escaped || "").replace(/\s*\((?:doc_|client_)?id[:\s`]*[0-9a-f-]{20,40}`?\)/gi, "").replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>"); /* вътрешните номера не се показват */
+    var slots = [];
+    function hold(html) { slots.push(html); return "\u0000L" + (slots.length - 1) + "\u0000"; }
     h = h.replace(/!?\[([^\]]{1,120})\]\(((?:https?:|data:image\/|\/(?:sm|f)\/)[^)\s]+)\)/g, function (m, a, u) {
-      var au = tedAudioSlot(u); if (au) return au;
-      u = srvUrl(u); if (isPicUrl(u)) return picHtml(u, a);
-      if (isFileUrl(u.replace(/&amp;/g, "&")) && docExt(u, a)) return fileCard(u, a);
-      return '<a class="nda-dl" href="' + u + '" target="_blank" rel="noopener">' + (/\.pdf/i.test(a + u) ? "📄 " : "🔗 ") + a + "</a>";
+      var au = tedAudioSlot(u); if (au) return hold(au);
+      u = srvUrl(u); if (isPicUrl(u)) return hold(picHtml(u, a));
+      if (isFileUrl(u.replace(/&amp;/g, "&")) && docExt(u, a)) return hold(fileCard(u, a));
+      return hold('<a class="nda-dl" href="' + u + '" target="_blank" rel="noopener">' + (/\.pdf/i.test(a + u) ? "📄 " : "🔗 ") + a + "</a>");
     });
-    h = h.replace(/(^|[^"'>=])((?:https?:\/\/|\/(?:sm|f)\/)[^\s<)]+)/g, function (m, pre, u) {
+    h = h.replace(/(^|[\s(>])((?:https?:\/\/|\/(?:sm|f)\/)[^\s<)"']+)/g, function (m, pre, u) {
       var au = tedAudioSlot(u); if (au) return pre + au;
       var tail = (/[.,;:!]+$/.exec(u) || [""])[0]; u = srvUrl(tail ? u.slice(0, -tail.length) : u);
       if (isPicUrl(u)) return pre + picHtml(u, "Снимка") + tail;
@@ -1536,7 +1538,7 @@
       u += tail;
       return pre + '<a class="nda-dl" href="' + u + '" target="_blank" rel="noopener">' + u.replace(/^https?:\/\//, "").slice(0, 60) + (u.length > 68 ? "…" : "") + "</a>";
     });
-    return h;
+    return h.replace(/\u0000L(\d+)\u0000/g, function (_, i) { return slots[+i] || ""; });
   }
   function isNumCell(s) { return /^[-+]?\d{1,3}(?:[ \u00a0.,]\d{3})*(?:[.,]\d+)?(?:\s*[€%]| ?м²| ?EUR)?$/i.test(String(s || "").trim()); }
   function splitRow(line) {
