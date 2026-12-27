@@ -595,7 +595,8 @@ test("graphic_card themes sanitize hex colors, apply scoped CSS vars, and keep i
   assert.match(src, /--gc-bg/); assert.match(src, /--gc-surface/); assert.match(src, /--gc-accent-2/);
   assert.match(src, /state\.theme/); assert.match(src, /gcPersistTheme/);
   const htmls = ["mobile/ilj.html", "mobile/crm/crm-chat.html", "mobile/crm/crm-nachalo.html"].map((f) => fs.readFileSync(path.join(__dirname, "..", f), "utf8"));
-  htmls.forEach((h) => { assert.match(h, /ash\.js\?v=27chatgpt20/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt14/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt13/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt12/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt11/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt10/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt9/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt8/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt7/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt5/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt4/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt3/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt2(?!\d)/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt1(?!\d)/); assert.doesNotMatch(h, /ash\.js\?v=26gc5/); });
+  assert.match(htmls[0], /ash\.js\?v=27chatgpt20/);
+  htmls.slice(1).forEach((h) => { assert.match(h, /ash\.js\?v=27chatgpt26-m6/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt20/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt14/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt13/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt12/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt11/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt10/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt9/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt8/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt7/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt5/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt4/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt3/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt2(?!\d)/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt1(?!\d)/); assert.doesNotMatch(h, /ash\.js\?v=26gc5/); });
   const crmUi = fs.readFileSync(path.join(__dirname, "..", "mobile/crm/crm-ui.js"), "utf8");
   assert.match(crmUi, /title="DeepShark"/); assert.match(crmUi, /<span>DeepShark<\/span>/); assert.doesNotMatch(crmUi, /title="Тед Асистент"/); assert.doesNotMatch(crmUi, /<span>Тед<\/span>/);
   const css = fs.readFileSync(path.join(__dirname, "..", "mobile/ted-chatgpt.css"), "utf8");
@@ -628,6 +629,51 @@ test("Onyx audio: mic and uploaded recordings go to Onyx as files, Gemini is not
   assert.ok(!calls.some((c) => PROVIDERS.test(c.url)));
   const q = toOnyx()[0].body.messages.filter((m) => m.role === "user").slice(-1)[0];
   assert.ok((q.files || []).some((f) => f && f.mime === "audio/wav" && f.data === WAV.data) || /ted-chat\/\d{4}-\d{2}\/.+\.wav/.test(q.content));
+});
+
+const MP4 = { name: "clip.mp4", mime: "video/mp4", data: Buffer.from("ftypisom-video").toString("base64") };
+const WEBMV = { name: "clip.webm", mime: "video/webm", data: Buffer.from("webm-video").toString("base64") };
+test("Onyx video: mp4 and webm stay video, go to Onyx as files, and are not treated as audio", async () => {
+  start(says("Виждам късия клип."));
+  const r = await chat("Какво има във видеото?", { files: [MP4], body: { model: "onyx-7.3" } });
+  assert.strictEqual(r.status, 200); assert.strictEqual(r.body.ok, true);
+  const asked = toOnyx()[0].body.messages.filter((m) => m.role === "user").slice(-1)[0];
+  assert.ok((asked.files || []).some((f) => f && f.mime === "video/mp4" && f.data === MP4.data && f.name === "clip.mp4"), JSON.stringify(asked.files));
+  assert.ok(!JSON.stringify(asked.files || []).includes("audio/"));
+  assert.match(String(asked.content || ""), /ВИДЕО КЪМ СЪОБЩЕНИЕТО|видеоклип/);
+  assert.ok(calls.some((c) => /\/storage\/v1\/object\/nd-files\/ted-chat\/\d{4}-\d{2}\/.+\.mp4$/.test(c.path)));
+  start(says("Webm клипът е приет."));
+  const w = await chat("Опиши клипа.", { files: [WEBMV], body: { model: "onyx-7.3" } });
+  assert.strictEqual(w.body.ok, true);
+  const q = toOnyx()[0].body.messages.filter((m) => m.role === "user").slice(-1)[0];
+  assert.ok((q.files || []).some((f) => f && f.mime === "video/webm" && f.data === WEBMV.data));
+});
+
+test("Onyx images: a returned edited PNG is kept on the answer for inline chat render", async () => {
+  start(() => json({ choices: [{ index: 0, finish_reason: "stop", message: { role: "assistant", content: "Готовата редакция.", images: [{ name: "edit.png", mime: "image/png", url: "https://imotinadezhda.bg/sm/abcdefghijklmnop.png" }] } }] }));
+  const r = await chat("Редактирай снимката", { body: { model: "onyx-7.3" } });
+  assert.strictEqual(r.body.ok, true);
+  assert.match(r.body.text, /\[Снимка\]\(https:\/\/imotinadezhda\.bg\/sm\/abcdefghijklmnop\.png\)/);
+  assert.ok(Array.isArray(r.body.images) && r.body.images[0].url === "https://imotinadezhda.bg/sm/abcdefghijklmnop.png");
+  const fs = require("node:fs"), path = require("node:path"), vm = require("node:vm");
+  const src = fs.readFileSync(path.join(__dirname, "..", "mobile", "ash.js"), "utf8");
+  const sandbox = {
+    console, setTimeout, clearTimeout, Promise, URL, TextDecoder, AbortController,
+    MutationObserver: class { observe() {} disconnect() {} },
+    fetch: async () => ({ ok: true, json: async () => ({}) }),
+    sessionStorage: { getItem() { return null; }, setItem() {}, removeItem() {} },
+    localStorage: { store: {}, getItem(k) { return this.store[k] || null; }, setItem(k, v) { this.store[k] = String(v); }, removeItem(k) { delete this.store[k]; } },
+    navigator: { clipboard: { writeText: async () => {} }, userAgent: "node" },
+    location: { pathname: "/mobile/crm/crm-nachalo.html", search: "", hash: "", href: "https://imotinadezhda.bg/mobile/crm/crm-nachalo.html" },
+    document: { readyState: "complete", visibilityState: "visible", documentElement: { classList: { contains() { return false; } } }, head: { appendChild() {}, append() {} }, body: { appendChild() {} }, createElement() { return { style: {}, classList: { add() {}, remove() {}, toggle() {}, contains() { return false; } }, setAttribute() {}, appendChild() {}, querySelector() { return null; }, querySelectorAll() { return []; }, addEventListener() {} }; }, querySelector() { return null; }, addEventListener() {} },
+    addEventListener() {}, innerWidth: 390
+  };
+  sandbox.window = sandbox; sandbox.self = sandbox; sandbox.top = sandbox; sandbox.NDAshNoWidget = true; sandbox.globalThis = sandbox;
+  vm.createContext(sandbox); vm.runInContext(src, sandbox, { filename: "mobile/ash.js" });
+  const html = sandbox.NDAsh.fmt("[Снимка](https://imotinadezhda.bg/sm/abcdefghijklmnop.png)");
+  assert.match(html, /<img class="nda-img"/);
+  assert.match(html, /Изтегли снимката/);
+  assert.match(html, /nda-pic/);
 });
 
 test("Onyx audio: n8n still transcribes with Gemini and does not send the recording to Onyx", async () => {
@@ -682,8 +728,11 @@ test("Onyx TTS links render a safe inline audio player; http and script URLs sta
     assert.doesNotMatch(html, /<script>/);
   }
   assert.match(src, /createElement\(["']audio["']\)/);
-  assert.match(src, /audio\/\*,\.wav,\.mp3,\.m4a,\.ogg,\.webm/);
+  assert.match(src, /audio\/\*,video\/mp4,video\/webm,video\/quicktime,\.mp4,\.webm,\.mov,\.wav,\.mp3,\.m4a,\.ogg,\.webm/);
   assert.match(src, /image\/\*,application\/pdf/);
+  assert.match(src, /"video\/mp4": "mp4"/);
+  assert.match(src, /"video\/webm": "webm"/);
+  assert.match(src, /"video\/quicktime": "mov"/);
   assert.match(src, /DeepShark · Onyx 7\.3/);
   assert.match(src, /voice_token/);
   assert.match(src, /nda-dot/);

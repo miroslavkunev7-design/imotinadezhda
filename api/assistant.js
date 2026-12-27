@@ -722,7 +722,7 @@ module.exports = async (req, res) => {
         const did = TURN.changed(ctx.actions);
         return send(res, 200, { ok: true, status: "done", text: "Задачата изисква твърде много стъпки – разделете я на по-малки." + (did.length ? " Дотук е изпълнено: " + did.join(", ") + "." : "") + ((ctx.unsure || []).length ? " Не е ясно дали е изпълнено: " + ctx.unsure.join(", ") + ". Проверете в CRM." : ""), reply: null, actions: ctx.actions, staff: true, model: model.id, model_name: model.name, ui: ctx.ui || null });
       }
-      const out = TURN.finish(await TURN.ensurePicture(next.text, ctx, packed.lastUserText, (c) => runTool(c, ctx)), ctx) + (packed.notes || []).map((n) => "\n\nБележка: " + n).join("");
+      const out = TURN.withMedia(TURN.finish(await TURN.ensurePicture(next.text, ctx, packed.lastUserText, (c) => runTool(c, ctx)), ctx), next) + (packed.notes || []).map((n) => "\n\nБележка: " + n).join("");
       if (!ctx.choices && ctx.multi && ctx.multi.items.length > 1 && /\?/.test(out)) {
         const task = String(packed.lastUserText || "").slice(0, 300);
         ctx.choices = { question: "Кой клиент?", options: ctx.multi.items.map((c) => ({ label: [c.name, c.city || c.phone].filter(Boolean).join(" · "), message: task + " – клиент: " + c.name + " (client_id: " + c.id + ")" })) };
@@ -732,7 +732,7 @@ module.exports = async (req, res) => {
       if (packed.lastUserText) await HIST.append(token, tenantId, user.id, [{ role: "user", text: packed.lastUserText }, { role: "assistant", text: out, ui_blocks: uiBlocks }], packed.channel || "ted").catch(() => null);
       const note = packed.n8nNote ? packed.n8nNote + " – отговори " + model.name : model.replaced ? "Избраният преди модел вече не се предлага – отговори " + model.name : null;
       const text = out + (ctx.sources && ctx.sources.length ? "\n\nИзточници:\n" + ctx.sources.filter((x, i0, a) => x.url && a.findIndex((y) => y.url === x.url) === i0).slice(0, 6).map((x) => "• " + (x.title || x.url) + " – " + x.url).join("\n") : "");
-      return send(res, 200, { ok: true, status: "done", reply: text, text, ui_blocks: uiBlocks || null, matched: packed.matched, learningUnavailable: packed.learningUnavailable, jobs: ctx.jobs.length ? ctx.jobs : undefined, transcript: packed.transcript, choices: ctx.choices || null, actions: ctx.actions, staff: true, listings: ctx.listings || null, video: ctx.video || null, ui: ctx.ui || null, email: ctx.email || null, mode: packed.mode || null, model: model.id, model_name: model.name, fallback: note });
+      return send(res, 200, { ok: true, status: "done", reply: text, text, ui_blocks: uiBlocks || null, images: next.images || null, files: next.files || null, matched: packed.matched, learningUnavailable: packed.learningUnavailable, jobs: ctx.jobs.length ? ctx.jobs : undefined, transcript: packed.transcript, choices: ctx.choices || null, actions: ctx.actions, staff: true, listings: ctx.listings || null, video: ctx.video || null, ui: ctx.ui || null, email: ctx.email || null, mode: packed.mode || null, model: model.id, model_name: model.name, fallback: note });
     } catch (e) {
       if (e && e.onyx === "empty" && await rescue()) return;
       const failed = ONYX.failure(e, { n8n: N8N.enabled(), before: packed.n8nNote, effort: packed.effort, actions: ctx.actions, done: TURN.changed(ctx.actions), unsure: ctx.unsure });
@@ -1352,7 +1352,8 @@ module.exports = async (req, res) => {
       if (answer) return send(res, 200, answer);
     }
   }
-  const keepFile = (f) => f && f.data && (/^(image\/(jpeg|png|webp)|application\/pdf)$/.test(mimeOf(f)) || (onyxVoice && AUDIO.test(mimeOf(f))));
+  const VIDEO = /^video\/(mp4|webm|quicktime)$/;
+  const keepFile = (f) => f && f.data && (/^(image\/(jpeg|png|webp)|application\/pdf)$/.test(mimeOf(f)) || (onyxVoice && AUDIO.test(mimeOf(f))) || VIDEO.test(mimeOf(f)));
   const clean = msgs.map((m) => ({ role: m.role === "assistant" ? "assistant" : "user", text: String(m.text || "").slice(0, 8000), files: (Array.isArray(m.files) ? m.files : []).slice(0, 3).filter(keepFile).map((f) => ({ name: String(f.name || "").slice(0, 120), mime: mimeOf(f), data: f.data })) }))
     .filter((c, i0) => !(i0 === 0 && c.role === "assistant"));
   if (!clean.length) return send(res, 400, { ok: false, error: "Празно съобщение" });
@@ -1406,7 +1407,7 @@ module.exports = async (req, res) => {
     }
     const read = firstDocs ? {block:"",notes:[]} : await TURN.files(lastUser && lastUser.files, { save: (f) => N8N.upload(ctx.token, f) });
     const question = PROMPT.question({ text: lastUser && lastUser.text, before: earlier.slice(-2).map((m) => m.text).join("\n"), email: user.email, page: b.page, mode: MODES.prompt(mode), prefs: prefs.prompt, style, mem, files: read.block });
-    const asked = { role: "user", text: question, files: ONYX.audioFiles(lastUser && lastUser.files) };
+    const asked = { role: "user", text: question, files: ONYX.chatFiles(lastUser && lastUser.files) };
     if (asyncOnyx) {
       const loop = ONYX.beginChat({ system: systemPrompt(), msgs: PROMPT.history(earlier).concat(asked), tools: PROMPT.TOOLS, effort, budgetMs: ONYX.effortSlow(effort) ? 480000 : 180000, ...onyxProject() });
       const turn = ONYX.chatTurn(loop, false);
@@ -1439,7 +1440,7 @@ module.exports = async (req, res) => {
     const uiBlocks = chatOpts.ui_blocks && chatOpts.ui_blocks.length ? chatOpts.ui_blocks : undefined;
     const did = TURN.changed(ctx.actions);
     if (text === null) return send(res, 200, { ok: true, text: "Задачата изисква твърде много стъпки – разделете я на по-малки." + (did.length ? " Дотук е изпълнено: " + did.join(", ") + "." : "") + (ctx.unsure.length ? " Не е ясно дали е изпълнено: " + ctx.unsure.join(", ") + ". Проверете в CRM." : ""), actions: ctx.actions, staff: ctx.staff, model: model.id, model_name: model.name, ui: ctx.ui || null });
-    const out = TURN.finish(await TURN.ensurePicture(text, ctx, lastUser && lastUser.text, (c) => runTool(c, ctx)), ctx) + read.notes.map((n) => "\n\nБележка: " + n).join("");
+    const out = TURN.withMedia(TURN.finish(await TURN.ensurePicture(text, ctx, lastUser && lastUser.text, (c) => runTool(c, ctx)), ctx), chatOpts) + read.notes.map((n) => "\n\nБележка: " + n).join("");
     /* няколко клиента със същото име и моделът пита „кой“ без бутони → бутоните се правят тук, от реалния резултат */
     if (!ctx.choices && ctx.multi && ctx.multi.items.length > 1 && /\?/.test(out)) {
       const task = String(lastUser && lastUser.text || "").slice(0, 300);
@@ -1448,7 +1449,7 @@ module.exports = async (req, res) => {
     if (ctx.staff && mem.enabled && lastUser) { await MEM.save(ctx.token, user.id, caseId, lastUser.text, out, { meta: { mode: mode || null, model: model.id }, tenantId, local: true }).catch(() => null); if (caseId && mem.kase) await MEM.maybeSummarize(ctx.token, caseId, LLM).catch(() => null); }
     if (lastUser) await remember(lastUser.text, out, uiBlocks);
     const note = n8nNote ? n8nNote + " – отговори " + model.name : model.replaced ? "Избраният преди модел вече не се предлага – отговори " + model.name : null;
-    return send(res, 200, { ok: true, ...prefsMeta(), jobs: ctx.jobs.length ? ctx.jobs : undefined, text: out + (ctx.sources && ctx.sources.length ? "\n\nИзточници:\n" + ctx.sources.filter((x, i0, a) => x.url && a.findIndex((y) => y.url === x.url) === i0).slice(0, 6).map((x) => "• " + (x.title || x.url) + " – " + x.url).join("\n") : ""), ui_blocks: uiBlocks || null, transcript, choices: ctx.choices || null, actions: ctx.actions, staff: ctx.staff, listings: ctx.listings || null, video: ctx.video || null, ui: ctx.ui || null, email: ctx.email || null, mode: mode || null, model: model.id, model_name: model.name, fallback: note });
+    return send(res, 200, { ok: true, ...prefsMeta(), jobs: ctx.jobs.length ? ctx.jobs : undefined, text: out + (ctx.sources && ctx.sources.length ? "\n\nИзточници:\n" + ctx.sources.filter((x, i0, a) => x.url && a.findIndex((y) => y.url === x.url) === i0).slice(0, 6).map((x) => "• " + (x.title || x.url) + " – " + x.url).join("\n") : ""), ui_blocks: uiBlocks || null, images: chatOpts.images || null, files: chatOpts.files || null, transcript, choices: ctx.choices || null, actions: ctx.actions, staff: ctx.staff, listings: ctx.listings || null, video: ctx.video || null, ui: ctx.ui || null, email: ctx.email || null, mode: mode || null, model: model.id, model_name: model.name, fallback: note });
   } catch (e) {
     const failed = ONYX.failure(e, { n8n: N8N.enabled(), before: n8nNote, effort, actions: ctx.actions, done: TURN.changed(ctx.actions), unsure: ctx.unsure });
     if (!/^(busy|too_long|not_configured)$/.test(e.onyx || "")) await require("./_monitor.js").report({ event: "assistant_error", errorCode: e.onyx ? "onyx_" + e.onyx : "assistant_failed", endpoint: "/api/assistant", requestId: String(req.headers["x-vercel-id"] || "") }).catch(() => null);

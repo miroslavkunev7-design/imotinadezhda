@@ -51,7 +51,7 @@ function base() {
 }
 const key = () => { const k = String(process.env.ONYX_API_TOKEN || "").trim(); return /^[\x21-\x7e]+$/.test(k) && k !== "CHANGE_ME" ? k : ""; };
 /* файл, който сървърът е направил (site-media): само от нашия Onyx и само по точно име */
-const media = (name) => /^[\w-]{16,80}\.(pdf|docx?|xlsx?|pptx?|csv|txt|png|jpe?g|webp|gif)$/i.test(String(name || "")) && base() ? deps.fetch(base() + "/api/v1/site-media/" + name, { redirect: "error", signal: AbortSignal.timeout(50000) }) : Promise.resolve(null);
+const media = (name) => /^[\w-]{16,80}\.(pdf|docx?|xlsx?|pptx?|csv|txt|png|jpe?g|webp|gif|mp4|webm|mov)$/i.test(String(name || "")) && base() ? deps.fetch(base() + "/api/v1/site-media/" + name, { redirect: "error", signal: AbortSignal.timeout(50000) }) : Promise.resolve(null);
 const ready = () => !!(base() && key());
 const list = () => ready() ? [{ id: ID, name: NAME, note: NOTE, provider: PROVIDER, vision: true, pdf: true }] : [];
 
@@ -157,14 +157,32 @@ function uiBlocksOf(j) {
   try { if (JSON.stringify(out).length > UI_MAX_JSON) return out.slice(0, 8); } catch (e) { return null; }
   return out;
 }
+function mediaItems(list) {
+  return (Array.isArray(list) ? list : []).slice(0, 8).map((x) => {
+    if (!x || typeof x !== "object") return null;
+    const mime = String(x.mime || x.type || x.mime_type || "").split(";")[0].trim().toLowerCase();
+    const name = String(x.name || x.filename || "").replace(/[„“"\r\n<>]/g, " ").trim().slice(0, 120);
+    const url = String(x.url || x.download_url || x.src || "").trim();
+    const data = typeof x.data === "string" ? x.data : (typeof x.b64 === "string" ? x.b64 : "");
+    if (!url && !data) return null;
+    if (url && !/^(https:\/\/|\/(?:sm|f)\/|data:image\/)/i.test(url)) return null;
+    return { name: name || undefined, mime: mime || undefined, url: url || undefined, data: data || undefined };
+  }).filter(Boolean);
+}
+function mediaFromCompletion(j, m) {
+  const images = mediaItems([].concat(j && j.images || [], m && m.images || []));
+  const files = mediaItems([].concat(j && j.files || [], m && m.files || []));
+  return { images: images.length ? images : null, files: files.length ? files : null };
+}
 function readCompletion(j) {
   const choice = (Array.isArray(j && j.choices) ? j.choices : [])[0] || {}, m = choice.message;
   if (!m) throw new OnyxError("empty");
   const calls = (Array.isArray(m.tool_calls) ? m.tool_calls : []).filter((c) => c && c.function && c.function.name);
   const text = String(m.content || "").trim();
   const ui_blocks = uiBlocksOf(j);
-  if (!calls.length && !text && !ui_blocks) throw new OnyxError("empty");
-  return { text, calls, cut: choice.finish_reason === "length", ui_blocks };
+  const mediaOut = mediaFromCompletion(j, m);
+  if (!calls.length && !text && !ui_blocks && !mediaOut.images && !mediaOut.files) throw new OnyxError("empty");
+  return { text, calls, cut: choice.finish_reason === "length", ui_blocks, images: mediaOut.images, files: mediaOut.files };
 }
 /* една стъпка на модела → {text, calls, cut} */
 async function complete(o) {
@@ -209,6 +227,14 @@ function audioFiles(list) {
     mime: audioMime(f.mime), data: String(f.data), name: String(f.name || "").replace(/[„“"\r\n<>]/g, " ").trim().slice(0, 120) || ("glas-" + (i + 1) + "." + (audioMime(f.mime).split("/")[1] || "webm"))
   }));
 }
+const VIDEO_MIME = /^video\/(mp4|webm|quicktime)$/;
+const isVideo = (f) => !!(f && f.data && VIDEO_MIME.test(audioMime(f.mime)));
+function videoFiles(list) {
+  return (Array.isArray(list) ? list : []).filter(isVideo).slice(0, 3).map((f, i) => ({
+    mime: audioMime(f.mime), data: String(f.data), name: String(f.name || "").replace(/[„“"\r\n<>]/g, " ").trim().slice(0, 120) || ("video-" + (i + 1) + "." + ({ "video/mp4": "mp4", "video/webm": "webm", "video/quicktime": "mov" }[audioMime(f.mime)] || "mp4"))
+  }));
+}
+function chatFiles(list) { return audioFiles(list).concat(videoFiles(list)).slice(0, 3); }
 function livekitUrl(raw) {
   const fallback = (() => { try { const u = new URL(base()); return (u.protocol === "https:" ? "wss://" : "ws://") + u.host + "/livekit"; } catch (e) { return ""; } })();
   const s = String(raw || "").trim() || fallback;
@@ -367,7 +393,7 @@ function beginChat(opts) {
   const list = tools.map(asTool);
   const conv = [{ role: "system", content: system }].concat(msgs.map((m) => {
     const row = { role: m.role === "assistant" ? "assistant" : "user", content: m.text || "(без текст)" };
-    const files = audioFiles(m.files); if (files.length) row.files = files;
+    const files = chatFiles(m.files); if (files.length) row.files = files;
     return row;
   }));
   return { conv, asked: conv.length - 1, step: 0, maxSteps, temperature, effort, tools: list, done: [], budgetMs, reserve: Math.min(lim.answerMs, budgetMs * lim.answerMs / lim.totalMs), started: Date.now(), project_id: opts.project_id, project_name: opts.project_name, project_rules: opts.project_rules };
@@ -379,8 +405,8 @@ function chatTurn(state, timed) {
   return { last, messages: fit(conv, state.tools, state.asked), tools: state.tools, effort: state.effort, temperature: state.temperature, project_id: state.project_id, project_name: state.project_name, project_rules: state.project_rules };
 }
 async function applyCompletion(state, parsed, run, last) {
-  if (!parsed.calls.length) return { done: true, text: parsed.text + (parsed.cut ? CONTINUE : ""), ui_blocks: parsed.ui_blocks || null };
-  if (last) return { done: true, text: parsed.text || null, ui_blocks: parsed.ui_blocks || null };
+  if (!parsed.calls.length) return { done: true, text: parsed.text + (parsed.cut ? CONTINUE : ""), ui_blocks: parsed.ui_blocks || null, images: parsed.images || null, files: parsed.files || null };
+  if (last) return { done: true, text: parsed.text || null, ui_blocks: parsed.ui_blocks || null, images: parsed.images || null, files: parsed.files || null };
   const done = new Map(state.done || []);
   /* само извикването: с текст до него шаблонът на модела би изпуснал инструмента */
   state.conv.push({ role: "assistant", content: "", tool_calls: parsed.calls.map((c, i) => ({ id: String(c.id || "call_" + state.step + "_" + i), type: "function", function: { name: c.function.name, arguments: typeof c.function.arguments === "string" ? c.function.arguments : JSON.stringify(c.function.arguments || {}) } })) });
@@ -409,12 +435,12 @@ async function chat(opts) {
     state.conv.forEach((m) => { if (m && m.files) delete m.files; });
     const next = await applyCompletion(state, r, run, turn.last);
     if (next.done) {
-      if (opts && typeof opts === "object") opts.ui_blocks = next.ui_blocks || null;
+      if (opts && typeof opts === "object") { opts.ui_blocks = next.ui_blocks || null; opts.images = next.images || null; opts.files = next.files || null; }
       return next.text;
     }
   }
   return null;
 }
 
-module.exports = { media, ID, NAME, PROVIDER, LEVELS, effortOf, limits, effortSlow, same, CONTEXT, ANSWER, CHARS_PER_TOKEN, OnyxError, ready, list, failure, complete, fileText, tokens, fit, result, chat, beginChat, chatTurn, applyCompletion, readCompletion, uiBlocksOf, jobStart, jobStatus, jobCancel, jobIdOf, voiceToken, siteChat, audioFiles, isAudio, livekitUrl };
+module.exports = { media, ID, NAME, PROVIDER, LEVELS, effortOf, limits, effortSlow, same, CONTEXT, ANSWER, CHARS_PER_TOKEN, OnyxError, ready, list, failure, complete, fileText, tokens, fit, result, chat, beginChat, chatTurn, applyCompletion, readCompletion, uiBlocksOf, jobStart, jobStatus, jobCancel, jobIdOf, voiceToken, siteChat, audioFiles, isAudio, videoFiles, isVideo, chatFiles, livekitUrl };
 module.exports._test = { deps, base };
