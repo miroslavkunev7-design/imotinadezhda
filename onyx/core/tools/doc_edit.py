@@ -12,9 +12,11 @@ from core.tools import doc_blocks, doc_pdf, doc_render
 from core.tools.doc_blocks import Block, open_docx
 from core.tools.doc_io import DocumentError, decode, source_file, workspace_paths
 
-NO_PDF_REPLACE = (
-    "Текстът вътре в PDF не се сменя, без да се развалят снимките, таблиците и подписите. "
-    "Обърни файла в Word, смени текста там и после го върни в PDF"
+NO_PDF_REPLACE = "„{find}“ го няма в PDF файла"
+_FONT_CANDIDATES = (
+    Path(__file__).resolve().parents[1] / "assets" / "fonts" / "DejaVuSans.ttf",
+    Path("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"),
+    Path("/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf"),
 )
 
 
@@ -176,9 +178,245 @@ def _delete_paragraph(document: Any, find: str) -> str:
 # --------------------------------------------------------------------------- PDF
 
 
+def pdf_font_path() -> Path:
+    """A font that keeps Bulgarian Cyrillic. Never a base-14 face that turns letters into boxes."""
+    for path in _FONT_CANDIDATES:
+        if path.is_file():
+            return path
+    raise DocumentError("липсва шрифт с кирилица (DejaVuSans)")
+
+
+def replace_pdf_bytes(data: bytes, find: str, replace: str) -> tuple[bytes, dict[str, Any]]:
+    """Replace every occurrence of ``find`` and keep pages, tables and the rest of the text."""
+    needle = str(find or "")
+    if not needle:
+        raise DocumentError("липсва текст за търсене")
+    new = str(replace or "")
+    try:
+        return _replace_pdf_pymupdf(data, needle, new)
+    except ImportError:
+        return _replace_pdf_fallback(data, needle, new)
+
+
+def replace_pdf_file(source: Path, target: Path, find: str, replace: str) -> dict[str, Any]:
+    data, info = replace_pdf_bytes(source.read_bytes(), find, replace)
+    target.write_bytes(data)
+    return info
+
+
+def _replace_pdf_pymupdf(data: bytes, find: str, replace: str) -> tuple[bytes, dict[str, Any]]:
+    import pymupdf
+
+    fontfile = str(pdf_font_path())
+    font = pymupdf.Font(fontfile=fontfile)
+    doc = pymupdf.open(stream=data, filetype="pdf")
+    try:
+        pages_before = doc.page_count
+        hits = 0
+        for page in doc:
+            found = _pdf_hits(page, find)
+            if not found:
+                continue
+            planned: list[tuple[Any, float, tuple[float, float, float], tuple[float, float, float]]] = []
+            for rect in found:
+                size, color = _span_look(page, rect)
+                planned.append((rect, size, color, _background(page, rect)))
+            for rect, _size, _color, fill in planned:
+                page.add_redact_annot(rect, fill=fill)
+            page.apply_redactions(images=getattr(pymupdf, "PDF_REDACT_IMAGE_NONE", 0))
+            for rect, size, color, _fill in planned:
+                _write_pdf_text(page, rect, replace, size, color, font, fontfile)
+                hits += 1
+        if not hits:
+            raise DocumentError(NO_PDF_REPLACE.format(find=find))
+        out = doc.tobytes(deflate=True, garbage=4)
+        if doc.page_count != pages_before:
+            raise DocumentError("броят страници се промени при смяната")
+    finally:
+        doc.close()
+    return out, {"summary": f"сменени са {hits} места" if hits > 1 else "сменено е 1 място", "pages": pages_before, "count": hits}
+
+
+def _pdf_hits(page: Any, find: str) -> list[Any]:
+    hits = list(page.search_for(find) or [])
+    if hits:
+        return hits
+    words = page.get_text("words") or []
+    tokens = find.split()
+    if not tokens or not words:
+        return []
+    texts = [str(item[4]) for item in words]
+    found = []
+    width = len(tokens)
+    for index in range(len(texts) - width + 1):
+        if texts[index:index + width] != tokens:
+            continue
+        piece = words[index:index + width]
+        found.append(type(page.rect)(min(w[0] for w in piece), min(w[1] for w in piece), max(w[2] for w in piece), max(w[3] for w in piece)))
+    return found
+
+
+def _span_look(page: Any, rect: Any) -> tuple[float, tuple[float, float, float]]:
+    size, color = 11.0, (0.0, 0.0, 0.0)
+    try:
+        blocks = page.get_text("dict").get("blocks") or []
+    except Exception:  # noqa: BLE001
+        return size, color
+    for block in blocks:
+        if block.get("type") != 0:
+            continue
+        for line in block.get("lines") or []:
+            for span in line.get("spans") or []:
+                box = span.get("bbox") or (0, 0, 0, 0)
+                if rect.x1 < box[0] or rect.x0 > box[2] or rect.y1 < box[1] or rect.y0 > box[3]:
+                    continue
+                size = float(span.get("size") or size)
+                raw = int(span.get("color") or 0)
+                color = ((raw >> 16) & 255) / 255, ((raw >> 8) & 255) / 255, (raw & 255) / 255
+                return size, color
+    return size, color
+
+
+def _background(page: Any, rect: Any) -> tuple[float, float, float]:
+    """The page colour just left of the letters, so the redaction does not leave a white patch on a tinted cell."""
+    import pymupdf
+
+    x1 = max(rect.x0 - 0.4, 0.4)
+    x0 = max(x1 - 3.0, 0.0)
+    clip = pymupdf.Rect(x0, rect.y0, x1, max(rect.y1, rect.y0 + 1))
+    try:
+        pix = page.get_pixmap(clip=clip, dpi=72)
+        if pix.width and pix.height:
+            sample = pix.pixel(0, pix.height // 2)
+            return sample[0] / 255, sample[1] / 255, sample[2] / 255
+    except Exception:  # noqa: BLE001
+        pass
+    return 1.0, 1.0, 1.0
+
+
+def _write_pdf_text(page: Any, rect: Any, text: str, size: float, color: tuple[float, float, float], font: Any, fontfile: str) -> None:
+    import html
+    import pymupdf
+
+    fontsize = max(float(size or 11), 6.0)
+    width = max(rect.width, 4.0)
+    while fontsize > 6 and font.text_length(text, fontsize=fontsize) > width + 1:
+        fontsize -= 0.4
+    needed = font.text_length(text, fontsize=fontsize) + 2
+    box = pymupdf.Rect(rect.x0, rect.y0 - 0.6, rect.x0 + max(width, needed), rect.y1 + 1.2)
+    rgb = tuple(max(0, min(255, round(channel * 255))) for channel in color)
+    css = (
+        "<div style='font-family: \"DejaVu Sans\", sans-serif; "
+        f"font-size: {fontsize:.2f}px; color: rgb({rgb[0]},{rgb[1]},{rgb[2]}); "
+        "margin: 0; padding: 0; line-height: 1;'>"
+        f"{html.escape(text)}</div>"
+    )
+    try:
+        page.insert_htmlbox(box, css)
+        return
+    except Exception:  # noqa: BLE001
+        page.insert_font(fontname="DejaVuSans", fontfile=fontfile)
+        baseline = rect.y1 - max(1.0, fontsize * 0.15)
+        page.insert_text((rect.x0, baseline), text, fontname="DejaVuSans", fontsize=fontsize, color=color)
+
+
+def _replace_pdf_fallback(data: bytes, find: str, replace: str) -> tuple[bytes, dict[str, Any]]:
+    """pdfplumber finds the boxes, pypdf keeps the pages, reportlab writes the new Cyrillic line."""
+    from io import BytesIO
+
+    import pdfplumber
+    from pypdf import PdfReader, PdfWriter
+    from reportlab.pdfbase import pdfmetrics
+    from reportlab.pdfbase.ttfonts import TTFont
+    from reportlab.pdfgen.canvas import Canvas
+
+    fontfile = str(pdf_font_path())
+    pdfmetrics.registerFont(TTFont("OnyxDejaVu", fontfile))
+    reader = PdfReader(BytesIO(data))
+    writer = PdfWriter()
+    hits = 0
+    with pdfplumber.open(BytesIO(data)) as pdf:
+        if len(pdf.pages) != len(reader.pages):
+            raise DocumentError("PDF файлът не може да се прочете за смяна на текст")
+        for index, plumber_page in enumerate(pdf.pages):
+            page = reader.pages[index]
+            width, height = float(page.mediabox.width), float(page.mediabox.height)
+            boxes = _plumber_hits(plumber_page, find)
+            if boxes:
+                overlay = BytesIO()
+                canvas = Canvas(overlay, pagesize=(width, height))
+                for x0, top, x1, bottom, size in boxes:
+                    canvas.setFillColorRGB(1, 1, 1)
+                    canvas.rect(x0 - 0.6, height - bottom - 0.6, (x1 - x0) + 8, (bottom - top) + 1.4, fill=1, stroke=0)
+                    canvas.setFillColorRGB(0, 0, 0)
+                    canvas.setFont("OnyxDejaVu", size)
+                    canvas.drawString(x0, height - bottom + 1.2, replace)
+                    hits += 1
+                canvas.save()
+                overlay.seek(0)
+                page.merge_page(PdfReader(overlay).pages[0])
+                _blank_pdf_literal(page, find)
+            writer.add_page(page)
+    if not hits:
+        raise DocumentError(NO_PDF_REPLACE.format(find=find))
+    out = BytesIO()
+    writer.write(out)
+    return out.getvalue(), {"summary": f"сменени са {hits} места" if hits > 1 else "сменено е 1 място", "pages": len(reader.pages), "count": hits}
+
+
+def _plumber_hits(page: Any, find: str) -> list[tuple[float, float, float, float, float]]:
+    words = page.extract_words() or []
+    tokens = find.split()
+    texts = [str(item.get("text") or "") for item in words]
+    found: list[tuple[float, float, float, float, float]] = []
+    width = len(tokens)
+    if not width:
+        return found
+    for index in range(len(texts) - width + 1):
+        if texts[index:index + width] != tokens:
+            continue
+        piece = words[index:index + width]
+        found.append((
+            min(float(item["x0"]) for item in piece),
+            min(float(item["top"]) for item in piece),
+            max(float(item["x1"]) for item in piece),
+            max(float(item["bottom"]) for item in piece),
+            max(float(item.get("height") or 11) for item in piece),
+        ))
+    if found:
+        return found
+    whole = page.extract_text() or ""
+    if find in whole:
+        # Last resort: one box covering the first visual line that contains the phrase.
+        for item in words:
+            if find.split()[0] == item.get("text"):
+                found.append((float(item["x0"]), float(item["top"]), float(item["x1"]) + 80, float(item["bottom"]), float(item.get("height") or 11)))
+                break
+    return found
+
+
+def _blank_pdf_literal(page: Any, find: str) -> None:
+    """Drop a literal Tj string when the producer stored the phrase as plain text."""
+    try:
+        contents = page.get_contents()
+        if contents is None:
+            return
+        data = contents.get_data()
+        raw = find.encode("utf-8")
+        if raw in data:
+            contents.set_data(data.replace(raw, b""))
+            page[page.indirect_reference]  # keep a reference so the change sticks
+    except Exception:  # noqa: BLE001
+        return
+
+
 def change_pdf(settings: Settings, source: Path, target: Path, action: str, args: dict[str, Any]) -> dict[str, Any]:
     if action == "replace":
-        raise DocumentError(NO_PDF_REPLACE)
+        find = str(args.get("find") or "")
+        if not find:
+            raise DocumentError("липсва текст за търсене")
+        info = replace_pdf_file(source, target, find, str(args.get("replace") or args.get("new") or ""))
+        return {"summary": info["summary"], "pages": info["pages"]}
     if action in {"add_page", "add_paragraph", "add_section", "add_table"}:
         blocks = content(args)
         if not blocks:
@@ -278,4 +516,4 @@ CHANGERS: dict[str, Callable[[Settings, Path, Path, str, dict[str, Any]], dict[s
     ".docx": change_docx, ".pdf": change_pdf, ".txt": change_text, ".md": change_text, ".html": change_text, ".htm": change_text,
 }
 NEW_FILE = {"merge", "extract_pages"}
-__all__ = ["CHANGERS", "NEW_FILE", "content", "paragraphs_of", "put_spans", "split", "texts_of", "workspace_paths"]
+__all__ = ["CHANGERS", "NEW_FILE", "content", "paragraphs_of", "put_spans", "replace_pdf_bytes", "replace_pdf_file", "split", "texts_of", "workspace_paths"]

@@ -187,11 +187,14 @@ def test_add_page_keeps_the_pages_that_are_there(settings: Settings) -> None:
 
 
 def test_pdf_text_is_not_flattened_by_replace(settings: Settings) -> None:
+    from pypdf import PdfReader
+
     write_report(settings, "a.pdf", "pdf", "Договор", paragraphs=[CONTRACT])
-    data = (settings.onyx_workspace_dir / "outputs/a.pdf").read_bytes()
-    with pytest.raises(DocumentError, match="Обърни файла в Word"):
-        edit_document(settings, "outputs/a.pdf", "replace", find="Иван", replace="Петър")
-    assert (settings.onyx_workspace_dir / "outputs/a.pdf").read_bytes() == data
+    edit_document(settings, "outputs/a.pdf", "replace", find="Иван Петров", replace="Петър Колев")
+    pages = PdfReader(settings.onyx_workspace_dir / "outputs/a.pdf").pages
+    text = " ".join((page.extract_text() or "") for page in pages)
+    assert "Петър Колев" in text and "Иван Петров" not in text
+    assert "Мария Иванова" in text
 
 
 def test_pages_are_taken_deleted_rotated_and_split(settings: Settings) -> None:

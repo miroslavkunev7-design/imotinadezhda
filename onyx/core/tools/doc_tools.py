@@ -71,7 +71,7 @@ SCHEMAS: dict[str, dict[str, Any]] = {
             "Променя съществуващ файл; предишният вид се пази и action=restore го връща. "
             "Excel: update_cell (cell, value), set_range (range, values), set_formula (cell, formula), add_total (ред със сбор), add_row (row), delete_row (index), delete_column, "
             "sort и filter (column, value), number_format, add_sheet. Word: replace (find, replace), add_paragraph (paragraph), add_section, add_table (rows), add_row, delete_paragraph (find). "
-            "PDF: add_page (paragraphs), merge (paths), extract_pages, delete_pages, rotate_pages (pages \"2-4\", angle), split. PowerPoint: set_slide, add_slide, delete_slide, move_slide (index, slide, to), replace. "
+            "PDF: replace (find, replace), add_page (paragraphs), merge (paths), extract_pages, delete_pages, rotate_pages (pages \"2-4\", angle), split. PowerPoint: set_slide, add_slide, delete_slide, move_slide (index, slide, to), replace. "
             "С output_name резултатът е нов файл."
         ),
         "timeout_seconds": 120,

@@ -3,6 +3,7 @@ import json
 import re
 from decimal import Decimal
 from io import BytesIO
+from typing import Any
 
 SYSTEM = """Прочети бележката на български. Извади от нея покупките, като копираш дословно фразата от количеството до валутата. Не добавяй данни. Отделно препиши всяко твърдение за сума. Всяко твърдение има начало и край, посочени като поредни номера на покупките, започващи от едно. Ползвай само JSON. currency е валутата от бележката. items е списък с дословните фрази за покупките. checks е списък. За всяка посочена сума добави в checks отделен списък от три елемента, като първи елемент е пълният цитат за сумата, а вторият и третият са номера на първата и последната покупка, които тя обхваща. При липса на такива суми остави checks празен. Не включвай номера на поръчката и инструкциите за оформление. Не пресмятай."""
 
@@ -242,3 +243,193 @@ async def prepare(llm,model,fmt,q,context):
         if n is not None:
             return await plan_slides(llm,model,q,n,context),None
     return None,None
+
+
+# --------------------------------------------------------------------------- Module 8: PDF replace and multi-document labels
+
+_QUOTE = r"[„“\"'«»]"
+_INNER = r"[^„“\"'«»\n]{1,160}"
+_PDF_EDIT_RE = re.compile(
+    r"(?:поправи|замени|смени|редактирай|коригирай|оправи|replace|edit|fix)\w*.{0,80}(?:pdf|пдф)|"
+    r"(?:pdf|пдф).{0,80}(?:поправи|замени|смени|редактирай|коригирай|replace|edit)|"
+    r"от\s+" + _QUOTE + r".+?" + _QUOTE + r"\s+на\s+" + _QUOTE,
+    re.I | re.S,
+)
+_REPLACE_PATTERNS = (
+    re.compile(rf"от\s+{_QUOTE}({_INNER}){_QUOTE}\s+на\s+{_QUOTE}({_INNER}){_QUOTE}", re.I),
+    re.compile(rf"from\s+{_QUOTE}({_INNER}){_QUOTE}\s+to\s+{_QUOTE}({_INNER}){_QUOTE}", re.I),
+    re.compile(rf"(?:замени|смени|replace)\s+{_QUOTE}({_INNER}){_QUOTE}\s+(?:с|със|на|with)\s+{_QUOTE}({_INNER}){_QUOTE}", re.I),
+    re.compile(rf"(?:замени|смени)\s+({_INNER}?)\s+(?:с|със|на)\s+{_QUOTE}({_INNER}){_QUOTE}", re.I),
+    re.compile(rf"от\s+({_INNER}?)\s+на\s+{_QUOTE}({_INNER}){_QUOTE}", re.I),
+)
+_NEW_NAME_RE = re.compile(
+    rf"(?:поправи|смени|замени|коригирай).{{0,40}}(?:име(?:то)?|наименовани\w*|продукт\w*).{{0,20}}на\s+{_QUOTE}({_INNER}){_QUOTE}",
+    re.I,
+)
+_PRODUCT_RE = re.compile(
+    r"(?:продукт|product|артикул|стока)\s*[:\-–]?\s*([^\n|]{2,80})|"
+    r"\b((?:стар|тест\w*|нов)\s+продукт\s+[A-ZА-Я0-9][\wА-Яа-я-]*)",
+    re.I,
+)
+_AMOUNT_RE = re.compile(
+    r"(?<![\w])(\d{1,3}(?:[ \u00a0]\d{3})+(?:[.,]\d{1,2})?|\d+(?:[.,]\d{1,2})?)\s*(лв\.?|лева|евро|eur|€|bgn|usd|\$)?",
+    re.I,
+)
+_WEEKDAY_RE = re.compile(r"\b(понеделник|вторник|сряда|четвъртък|петък|събота|неделя)\b", re.I)
+_DEADLINE_RE = re.compile(
+    r"(?:срок\w*|краен срок|deadline|доставка|до)\s*[:\-–]?\s*([^\n,;.]{1,40})|"
+    r"\b(\d{1,2}[./-]\d{1,2}(?:[./-]\d{2,4})?)\b|"
+    r"\b(\d{1,2}\s+(?:януари|февруари|март|април|май|юни|юли|август|септември|октомври|ноември|декември)(?:\s+\d{4})?)\b",
+    re.I,
+)
+_FIELD_RE = re.compile(r"(?im)^\s*([A-Za-zА-Яа-я][^:\n]{1,40})\s*:\s*(.+?)\s*$")
+_COMPARE_RE = re.compile(r"разлик|сравни|липсва|двата|двете|документ", re.I)
+
+
+def pdf_edit_request(question: str) -> bool:
+    return bool(_PDF_EDIT_RE.search(question or ""))
+
+
+def parse_pdf_replacements(question: str, document_text: str = "") -> list[dict[str, str]]:
+    """Old → new pairs from the person's words. Empty when the phrase is not a clear replacement."""
+    text = " ".join((question or "").split())
+    found: list[dict[str, str]] = []
+    seen: set[tuple[str, str]] = set()
+    for pattern in _REPLACE_PATTERNS:
+        for match in pattern.finditer(text):
+            old, new = match.group(1).strip(" .,;:"), match.group(2).strip(" .,;")
+            if old and new and old != new and (old, new) not in seen:
+                seen.add((old, new))
+                found.append({"find": old, "replace": new})
+        if found:
+            return found
+    named = _NEW_NAME_RE.search(text)
+    if named:
+        new = named.group(1).strip(" .,;")
+        old = _guess_product_name(document_text)
+        if old and new and old != new:
+            return [{"find": old, "replace": new}]
+    return found
+
+
+def _guess_product_name(document_text: str) -> str:
+    for match in _PRODUCT_RE.finditer(document_text or ""):
+        name = (match.group(1) or match.group(2) or "").strip(" .,;")
+        if name and len(name) >= 3:
+            return name
+    return ""
+
+
+async def extract_pdf_replacements(llm: Any, model: str, question: str, document_text: str) -> list[dict[str, str]]:
+    parsed = parse_pdf_replacements(question, document_text)
+    if parsed:
+        return parsed
+    if llm is None:
+        return []
+    schema = {
+        "type": "object",
+        "properties": {"find": {"type": "string"}, "replace": {"type": "string"}},
+        "required": ["find", "replace"],
+        "additionalProperties": False,
+    }
+    try:
+        data = await structured(
+            llm, model,
+            "Извади една замяна на текст в PDF. find е точният стар текст от документа. replace е новият текст. Само JSON.",
+            f"Заявка:\n{question}\n\nДокумент:\n{document_text[:4000]}",
+            schema, 200,
+        )
+    except Exception:
+        return []
+    find, replace = str(data.get("find") or "").strip(), str(data.get("replace") or "").strip()
+    if find and replace and find != replace and find in (document_text or ""):
+        return [{"find": find, "replace": replace}]
+    return []
+
+
+def labelled_document_context(parts: list[tuple[str, str]]) -> str:
+    """Every attached document, numbered, with its full extracted text."""
+    blocks = []
+    for index, (name, text) in enumerate(parts, start=1):
+        blocks.append(f"=== Документ {index}: {name} ===\n{(text or '').strip()}")
+    return "\n\n".join(blocks)
+
+
+def compare_documents_locally(parts: list[tuple[str, str]]) -> str:
+    """Amounts, deadlines and missing fields across two or more extracted documents."""
+    if len(parts) < 2:
+        return ""
+    reports = numbered_facts(parts)
+    lines = ["Сравнение на прикачените документи:", ""]
+    for item in reports:
+        amounts = ", ".join(item["amounts"]) or "няма посочена сума"
+        deadlines = ", ".join(item["deadlines"]) or "няма посочен срок"
+        lines.append(f"Документ {item['index']}: {item['name']}")
+        lines.append(f"- Суми: {amounts}")
+        lines.append(f"- Срокове: {deadlines}")
+    lines.append("")
+    lines.append("Разлики по суми:")
+    amount_sets = [tuple(item["amounts"]) for item in reports]
+    if len(set(amount_sets)) == 1:
+        lines.append("- Сумите съвпадат.")
+    else:
+        for item in reports:
+            lines.append(f"- {item['name']}: {', '.join(item['amounts']) or 'липсва сума'}")
+    lines.append("Разлики по срокове:")
+    deadline_sets = [tuple(item["deadlines"]) for item in reports]
+    if len(set(deadline_sets)) == 1 and all(item["deadlines"] for item in reports):
+        lines.append("- Сроковете съвпадат.")
+    else:
+        for item in reports:
+            lines.append(f"- {item['name']}: {', '.join(item['deadlines']) or 'липсва срок'}")
+    missing = []
+    keys = set()
+    for item in reports:
+        keys.update(item["fields"])
+    for key in sorted(keys):
+        present = [item["name"] for item in reports if key in item["fields"]]
+        absent = [item["name"] for item in reports if key not in item["fields"]]
+        if present and absent:
+            missing.append(f"- „{key}“ е в {', '.join(present)}, но липсва в {', '.join(absent)}")
+    for item in reports:
+        if not item["deadlines"]:
+            missing.append(f"- В „{item['name']}“ липсва срок.")
+        if not item["amounts"]:
+            missing.append(f"- В „{item['name']}“ липсва сума.")
+    lines.append("Липсваща информация:")
+    lines.extend(missing or ["- Няма липсващи суми или срокове спрямо другия документ."])
+    return "\n".join(lines)
+
+
+def wants_document_compare(question: str, count: int) -> bool:
+    return count >= 2 and bool(_COMPARE_RE.search(question or ""))
+
+
+def _document_facts(name: str, text: str) -> dict[str, Any]:
+    amounts: list[str] = []
+    for match in _AMOUNT_RE.finditer(text or ""):
+        number, unit = match.group(1), (match.group(2) or "").strip()
+        label = f"{number} {unit}".strip()
+        if label not in amounts:
+            amounts.append(label)
+    deadlines: list[str] = []
+    for match in _WEEKDAY_RE.finditer(text or ""):
+        day = match.group(1).lower()
+        if day not in deadlines:
+            deadlines.append(day)
+    for match in _DEADLINE_RE.finditer(text or ""):
+        value = next((group for group in match.groups() if group), "")
+        value = " ".join(value.split()).strip(" .,:;")
+        if value and value.lower() not in {item.lower() for item in deadlines} and not _AMOUNT_RE.fullmatch(value):
+            deadlines.append(value)
+    fields = {match.group(1).strip().lower(): match.group(2).strip() for match in _FIELD_RE.finditer(text or "")}
+    return {"name": name, "index": 0, "amounts": amounts, "deadlines": deadlines, "fields": fields}
+
+
+def numbered_facts(parts: list[tuple[str, str]]) -> list[dict[str, Any]]:
+    rows = []
+    for index, (name, text) in enumerate(parts, start=1):
+        item = _document_facts(name, text)
+        item["index"] = index
+        rows.append(item)
+    return rows

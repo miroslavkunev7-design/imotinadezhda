@@ -24,7 +24,7 @@ log = logging.getLogger("onyx.documents")
 
 Emit = Callable[[dict[str, Any]], None]
 ATTACHED_CHARS = 7_000
-SEVERAL_CHARS = 3_500
+SEVERAL_CHARS = 7_000
 VALUE_SECONDS = 90
 FILLED = re.compile(r"(?m)^\s*Файл:\s*(.+?)\s*$")
 _ENDINGS = "pdf|docx?|odt|rtf|xlsx?|ods|csv|pptx?|odp|txt|md|html?|png|jpe?g|webp|heic"
