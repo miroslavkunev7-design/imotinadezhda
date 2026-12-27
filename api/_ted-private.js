@@ -31,7 +31,7 @@ const TOOLS = [{
 }];
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const AUDIO = /^audio\/(webm|ogg|mp4|mpeg|mp3|wav|x-wav|aac|m4a|x-m4a|3gpp|flac)$/;
-const MEDIA = /^(image\/(jpeg|png|webp)|application\/pdf)$/;
+const MEDIA = /^(image\/(jpeg|png|webp)|application\/pdf|video\/(mp4|webm|quicktime))$/;
 const fail = (status,error) => ({status,body:{ok:false,privateChat:true,error}});
 // n8n is not offered here: a private conversation never leaves for a workflow.
 const denied = (error,effort) => { const f = ONYX.failure(error,{effort}); return {status:f.status,body:{...f.body,privateChat:true}}; };

@@ -297,9 +297,18 @@
   /* any=true (агентът в n8n): и други файлове (Word, Excel, аудио…) минават както са, вместо да се изпуснат */
   function audioMimeOf(f) {
     var t = String(f && f.type || "").split(";")[0].toLowerCase();
+    if (/^video\//.test(t)) return "";
     if (/^audio\//.test(t)) return t;
     var ext = ((/\.([a-z0-9]{1,6})$/i.exec(f && f.name || "") || [])[1] || "").toLowerCase();
     return { wav: "audio/wav", mp3: "audio/mpeg", m4a: "audio/mp4", ogg: "audio/ogg", webm: "audio/webm" }[ext] || "";
+  }
+  function videoMimeOf(f) {
+    var t = String(f && f.type || "").split(";")[0].toLowerCase();
+    if (/^video\/(mp4|webm|quicktime)$/.test(t)) return t;
+    if (/^(audio|image)\//.test(t)) return "";
+    var ext = ((/\.([a-z0-9]{1,6})$/i.exec(f && f.name || "") || [])[1] || "").toLowerCase();
+    if (t && t !== "application/octet-stream") return "";
+    return { mp4: "video/mp4", m4v: "video/mp4", mov: "video/quicktime", webm: t === "video/webm" ? "video/webm" : "" }[ext] || "";
   }
   var DOCX_MIME = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
   var DOCX_BATCH = 1800000; // локален бюджет за base64 при DOCX, преди обвивката на заявката
@@ -334,7 +343,8 @@
           catch (_) { return ok(null); }
         }
         var am = audioMimeOf(f); if (am) { raw.mime = am; return ok(raw); }
-        if (f.type === "application/pdf" || (any && !/^image\//.test(f.type))) return ok(raw);
+        var vm = videoMimeOf(f); if (vm) { raw.mime = vm; return ok(raw); }
+        if (f.type === "application/pdf" || /^video\//.test(f.type) || (any && !/^image\//.test(f.type))) return ok(raw);
         var im = new Image(); im.onload = function () { var k = Math.min(1, (side || 1400) / Math.max(im.width, im.height)), c = document.createElement("canvas"); c.width = im.width * k; c.height = im.height * k; c.getContext("2d").drawImage(im, 0, 0, c.width, c.height); ok({ name: f.name, mime: "image/jpeg", data: c.toDataURL("image/jpeg", .85).split(",")[1] }); };
         im.onerror = function () { ok(any ? raw : null); }; im.src = r.result;
       };
@@ -636,9 +646,9 @@
   var CHAT_MAX_FILES = 8;   /* превод, PDF и запис на файлове в CRM чата; за анализ от модела – до 3 */
   var N8N_MAX_FILES = 6, N8N_MAX_MB = 20, ATT_RE = /\n*\[ATTACHMENTS\][\s\S]*?\[\/ATTACHMENTS\]\n*/g;
   var AUTO_TXT = /^(\(гласово съобщение\)|Анализирай прикачените файлове\.)$/;
-  var EXT = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/gif": "gif", "application/pdf": "pdf", "audio/webm": "webm", "audio/mp4": "m4a", "audio/aac": "aac", "audio/ogg": "ogg", "audio/mpeg": "mp3", "audio/wav": "wav" };
+  var EXT = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/gif": "gif", "application/pdf": "pdf", "audio/webm": "webm", "audio/mp4": "m4a", "audio/aac": "aac", "audio/ogg": "ogg", "audio/mpeg": "mp3", "audio/wav": "wav", "video/mp4": "mp4", "video/webm": "webm", "video/quicktime": "mov" };
   function isN8n() { return !!(skill && skill.id === "n8n"); }
-  function kindOf(m) { return /^image\//.test(m) ? "image" : m === "application/pdf" ? "pdf" : /^audio\//.test(m) ? "audio" : "file"; }
+  function kindOf(m) { return /^image\//.test(m) ? "image" : m === "application/pdf" ? "pdf" : /^audio\//.test(m) ? "audio" : /^video\//.test(m) ? "video" : "file"; }
   function uErr(msg) { var e = new Error(msg); e.user = true; return e; }
   function b64Blob(data, mime) { var bin = atob(data), u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return new Blob([u], { type: mime }); }
   function upFile(tok, f, refreshed) {
@@ -666,6 +676,7 @@
     var k = {}, h = []; att.forEach(function (a) { k[a.kind] = 1; });
     if (k.image) h.push("всяка снимка → analyze_image с нейния path (поотделно; един отказ не спира другите)");
     if (k.pdf) h.push("PDF → analyze_document с path");
+    if (k.video) h.push("видео → анализирай клипа по path; не го третирай като аудио");
     if (k.file) h.push("друг файл → files.attach, ако служителят поиска да се запише при клиент или имот");
     h.push("запис при клиент/имот → files.attach {path, name, mime, client_id или client_name, property_id или property_code}");
     h.push("„направи ги на PDF / на един файл / събери / групирай“ → files.to_pdf {files:[{path,name,mime}…] в реда им, title, client_name или property_code; group_by_type:true = отделен PDF за всеки вид документ} – прави файла и го записва при клиента с едно извикване");
@@ -1471,21 +1482,51 @@
     var dl = /\/(f|sm)\//.test(u) ? u + (u.indexOf("?") >= 0 ? "&amp;" : "?") + "dl=1" + (/\/sm\//.test(u) ? "&amp;name=" + encodeURIComponent(n.replace(/&[a-z#0-9]+;/gi, "")) : "") : u;
     return '<span class="nda-file" data-file="' + u + '"><a class="nda-file-open" href="' + u + '" data-name="' + n.replace(/"/g, "&quot;") + '" target="_blank" rel="noopener"><i class="k-' + ext.slice(0, 3) + '">' + k[0] + '</i><span><b>' + n + '</b><small>' + k[1] + ' · отвори</small></span></a><a class="nda-file-get" href="' + dl + '" download aria-label="Изтегли ' + n.replace(/"/g, "&quot;") + '">Изтегли</a></span>';
   }
-  function isPicUrl(u) { return /\.(png|jpe?g|webp|gif)(\?|$)/i.test(String(u || "").split("#")[0]); }
-  function picHtml(u, name) { return '<a class="nda-pic" href="' + u + '" target="_blank" rel="noopener"><img class="nda-img" src="' + u + '" alt="' + String(name || "Снимка").replace(/"/g, "&quot;") + '"></a>'; }
+  function isPicUrl(u) {
+    var s = String(u || "").split("#")[0];
+    return /^data:image\/(png|jpe?g|webp|gif);base64,/i.test(s) || /\.(png|jpe?g|webp|gif)(\?|$)/i.test(s);
+  }
+  function picHref(u) {
+    var s = String(u || "");
+    if (/^https?:\/\//i.test(s) || /^data:image\//i.test(s) || /^\/(?:sm|f)\//i.test(s)) return s;
+    return "";
+  }
+  function picHtml(u, name) {
+    var href = picHref(u); if (!href) return "";
+    var n = String(name || "Снимка").replace(/"/g, "&quot;");
+    var dl = /\/(f|sm)\//.test(href) ? href + (href.indexOf("?") >= 0 ? "&amp;" : "?") + "dl=1" : href;
+    return '<a class="nda-pic" href="' + href + '" target="_blank" rel="noopener"><img class="nda-img" src="' + href + '" alt="' + n + '"></a>' +
+      '<a class="nda-dl nda-file-get" href="' + dl + '" download="' + n + '" target="_blank" rel="noopener">Изтегли снимката</a>';
+  }
+  function replyMediaHtml(j, text) {
+    var seen = {}, html = [], src = String(text || "");
+    function take(x) {
+      if (!x) return;
+      var mime = String(x.mime || x.type || "").split(";")[0].toLowerCase();
+      var name = x.name || "Снимка";
+      var url = x.url || x.download_url || x.src || "";
+      if (!url && x.data && /^image\//.test(mime || "image/png")) url = "data:" + (mime || "image/png") + ";base64," + x.data;
+      url = srvUrl(url); if (!url || seen[url] || src.indexOf(url) >= 0) return; seen[url] = 1;
+      if (/^image\//.test(mime) || isPicUrl(url)) html.push(picHtml(esc(url), esc(name)));
+      else html.push('<a class="nda-dl" href="' + esc(url) + '" target="_blank" rel="noopener">' + esc(name) + "</a>");
+    }
+    (Array.isArray(j && j.images) ? j.images : []).forEach(take);
+    (Array.isArray(j && j.files) ? j.files : []).forEach(take);
+    return html.join("");
+  }
   document.addEventListener("error", function (e) {
     var im = e.target, a = im && im.classList && im.classList.contains("nda-img") && im.closest("a.nda-pic"); if (!a) return;
     a.className = "nda-dl"; a.textContent = "🖼️ " + (im.alt || "Снимка") + " – отвори";
   }, true);
   function inlineFmt(escaped) {
     var h = String(escaped || "").replace(/\s*\((?:doc_|client_)?id[:\s`]*[0-9a-f-]{20,40}`?\)/gi, "").replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>"); /* вътрешните номера не се показват */
-    h = h.replace(/\[([^\]]{1,120})\]\((https?:[^)\s]+)\)/g, function (m, a, u) {
+    h = h.replace(/!?\[([^\]]{1,120})\]\(((?:https?:|data:image\/|\/(?:sm|f)\/)[^)\s]+)\)/g, function (m, a, u) {
       var au = tedAudioSlot(u); if (au) return au;
       u = srvUrl(u); if (isPicUrl(u)) return picHtml(u, a);
       if (isFileUrl(u.replace(/&amp;/g, "&")) && docExt(u, a)) return fileCard(u, a);
       return '<a class="nda-dl" href="' + u + '" target="_blank" rel="noopener">' + (/\.pdf/i.test(a + u) ? "📄 " : "🔗 ") + a + "</a>";
     });
-    h = h.replace(/(^|[^"'>=])(https?:\/\/[^\s<)]+)/g, function (m, pre, u) {
+    h = h.replace(/(^|[^"'>=])((?:https?:\/\/|\/(?:sm|f)\/)[^\s<)]+)/g, function (m, pre, u) {
       var au = tedAudioSlot(u); if (au) return pre + au;
       var tail = (/[.,;:!]+$/.exec(u) || [""])[0]; u = srvUrl(tail ? u.slice(0, -tail.length) : u);
       if (isPicUrl(u)) return pre + picHtml(u, "Снимка") + tail;
@@ -2406,7 +2447,7 @@
       return !seen[tableFingerprint(tm.cols, tm.rows)];
     });
   }
-  function paintMsg(m) { return fmt(m && m.text) + renderUiBlocks(uniqueUiBlocks(m && m.text, m && m.ui_blocks)) + tedImages(m || {}); }
+  function paintMsg(m) { return fmt(m && m.text) + replyMediaHtml(m || {}, m && m.text) + renderUiBlocks(uniqueUiBlocks(m && m.text, m && m.ui_blocks)) + tedImages(m || {}); }
   function sortTable(th) {
     var table = th.closest("table"); if (!table) return;
     var col = +th.getAttribute("data-col") || 0, dir = th.getAttribute("aria-sort") === "ascending" ? "descending" : "ascending";
@@ -3076,7 +3117,7 @@
               lastTry = null; followChat(); return;
             }
             var rl = !curMode && j.mode && MODE_BY[j.mode] ? MODE_BY[j.mode][4] + " " + MODE_BY[j.mode][1].split(" – ")[0] : "";
-            w.innerHTML = fmt(j.text) + renderUiBlocks(uniqueUiBlocks(j.text, j.ui_blocks)) + (prefs.showActions && ((j.actions && j.actions.length) || rl) ? '<span class="acts">' + (rl ? esc(rl) + (j.actions && j.actions.length ? " · " : "") : "") + (j.actions && j.actions.length ? "✔ " + esc(j.actions.join(" · ")) : "") + "</span>" : "") + (j.fallback ? '<div class="nda-fb">' + esc(j.fallback) + "</div>" : ""); hydrateRich(w); speaker(w, /само (?:pdf|пдф)/i.test(cur.text) ? false : /превод|превед|преве[жд]|translation/i.test(cur.text) ? "translation" : true); choicesUi(w, j.choices); followChat();
+            w.innerHTML = fmt(j.text) + replyMediaHtml(j, j.text) + renderUiBlocks(uniqueUiBlocks(j.text, j.ui_blocks)) + (prefs.showActions && ((j.actions && j.actions.length) || rl) ? '<span class="acts">' + (rl ? esc(rl) + (j.actions && j.actions.length ? " · " : "") : "") + (j.actions && j.actions.length ? "✔ " + esc(j.actions.join(" · ")) : "") + "</span>" : "") + (j.fallback ? '<div class="nda-fb">' + esc(j.fallback) + "</div>" : ""); hydrateRich(w); speaker(w, /само (?:pdf|пдф)/i.test(cur.text) ? false : /превод|превед|преве[жд]|translation/i.test(cur.text) ? "translation" : true); choicesUi(w, j.choices); followChat();
             if (wordBatch && /(?:pdf|пдф)/i.test(cur.text) &&
                 !Array.from(w.querySelectorAll('a.nda-file-get[download]')).some(function(a){ return docExt(a.getAttribute("href")) === "pdf"; })) {
               var missing = document.createElement("div");
@@ -3196,7 +3237,7 @@
       ta.oninput = function () { ta.style.height = "auto"; ta.style.height = Math.min(120, ta.scrollHeight) + "px"; followChat(); };
       function pickChat(mode) {
         var n8 = isN8n(); /* агентът в n8n: до 6 файла, и Word/Excel/аудио */
-        var i = document.createElement("input"); i.type = "file"; i.multiple = true; i.accept = mode === "gallery" ? "image/*" : n8 ? "image/*,application/pdf,audio/*,.doc,.docx,.xls,.xlsx,.csv,.txt,.odt,.ods,.rtf" : "image/*,application/pdf,audio/*,.wav,.mp3,.m4a,.ogg,.webm"; i.style.cssText = "position:fixed;left:-999px;opacity:0"; document.body.appendChild(i);
+        var i = document.createElement("input"); i.type = "file"; i.multiple = true; i.accept = mode === "gallery" ? "image/*" : n8 ? "image/*,application/pdf,audio/*,video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov,.doc,.docx,.xls,.xlsx,.csv,.txt,.odt,.ods,.rtf" : "image/*,application/pdf,audio/*,video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov,.wav,.mp3,.m4a,.ogg,.webm"; i.style.cssText = "position:fixed;left:-999px;opacity:0"; document.body.appendChild(i);
         if (!n8 && me === chatSkill && staffCtx && inCrmPath() && mode !== "gallery" && mode !== "camera") i.accept += ",.docx," + DOCX_MIME;
         if(mode==="camera"){i.multiple=false;i.accept="image/*";i.setAttribute("capture","environment");}
         i.onchange = function () { files = files.concat([].slice.call(i.files || [])).slice(0, n8 ? N8N_MAX_FILES : staffCtx ? CHAT_MAX_FILES : 3); i.remove(); showFiles(); }; i.click();

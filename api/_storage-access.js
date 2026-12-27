@@ -54,7 +54,8 @@ const MIME = {
   m4a: "audio/mp4",
   mp4: "audio/mp4",
   wav: "audio/wav",
-  webm: "audio/webm"
+  webm: "audio/webm",
+  mov: "video/quicktime"
 };
 
 function mimeFromName(name, fallback) {
