@@ -136,7 +136,8 @@ function cleanUiValue(v, depth) {
 }
 function uiBlocksOf(j) {
   const choice = (Array.isArray(j && j.choices) ? j.choices : [])[0] || {}, m = choice.message || {};
-  const raw = (j && j.ui_blocks) || m.ui_blocks || choice.ui_blocks || null;
+  const raw = [j && j.ui_blocks, m.ui_blocks, choice.ui_blocks]
+    .find((v) => v && (!Array.isArray(v) || v.length));
   if (!Array.isArray(raw) || !raw.length) return null;
   const out = [];
   for (const item of raw.slice(0, UI_MAX_BLOCKS)) {

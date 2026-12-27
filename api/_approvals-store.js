@@ -64,7 +64,29 @@ async function patchApproval(token, tenantId, id, patch) {
   return { unavailable: false, row: Array.isArray(r.json) ? r.json[0] : r.json };
 }
 
-async function decideApproval(token, tenantId, id, decision, userId) {
+async function decideApproval(token, tenantId, id, decision, userId, restored) {
+  if (decision === "deny" && restored) {
+    const conflict = { ok: false, error: "refusal_unconfirmed" };
+    if (!tenantId || !userId || restored.tenantId !== tenantId || restored.ownerId !== userId) return conflict;
+    const target = "approvals?id=eq." + encodeURIComponent(id) + "&tenant_id=eq." + encodeURIComponent(tenantId) +
+      "&state=eq.pending&task_id=" + (restored.taskId === null ? "is.null" : "eq." + encodeURIComponent(restored.taskId));
+    const read = await q(token, target + "&select=id,tenant_id,task_id,state,expires_at&limit=1");
+    if (!read.ok) return conflict;
+    const row = Array.isArray(read.json) && read.json.length === 1 && read.json[0];
+    if (!row || row.id !== id || row.tenant_id !== tenantId || row.task_id !== restored.taskId ||
+        row.state !== "pending" || !(Date.parse(row.expires_at) > Date.now())) return conflict;
+    const moved = MACHINE.decide(row, decision, { decidedBy: userId });
+    if (!moved.ok || moved.state !== "aborted") return conflict;
+    // Повторна проверка на състоянието и срока в самия условен запис.
+    const write = await q(token, target + "&expires_at=gt.now&select=id,tenant_id,task_id,state,decided_by", {
+      method: "PATCH", headers: { Prefer: "return=representation" },
+      body: JSON.stringify({ state: moved.state, decided_by: userId })
+    });
+    const saved = write.ok && Array.isArray(write.json) && write.json.length === 1 && write.json[0];
+    if (!saved || saved.id !== id || saved.tenant_id !== tenantId || saved.task_id !== row.task_id ||
+        saved.state !== "aborted" || saved.decided_by !== userId) return conflict;
+    return { ok: true, approval: saved, persisted: true };
+  }
   const listed = await listApprovals(token, tenantId, null);
   if (listed.unavailable) return listed;
   const row = (listed.approvals || []).find((a) => a.id === id);

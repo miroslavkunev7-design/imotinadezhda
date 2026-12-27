@@ -2698,9 +2698,6 @@ function privateThread(root,ctx,thread,temporary) {
           if(!d.threads.includes(t))d.threads.unshift(t)
         }
         store.version=r?.version||0;store.data=d;
-        if(!r&&k==='chat'&&!bridge.group&&bridge.history.length){
-          const t=current(k);t.messages=cleanMessages(bridge.history);t.title='Предишен разговор';
-        }
         return d;
       })();
       return await store.loading;
@@ -2732,6 +2729,28 @@ function privateThread(root,ctx,thread,temporary) {
     });
     return s.chain
   }
+  function sharedReady(){
+    if(channel!=='chat'||!principal()||!current('chat')){
+      toast('Изчакай връзка с историята на разговорите.');
+      if(alive&&!win.hidden&&!chat())connect();
+      return false;
+    }
+    if(stores.chat.conflict){toast('Друг прозорец е записал промени. Обнови преди да продължиш.');return false}
+    return true
+  }
+  function canSwitchChat(){
+    if(!sharedReady())return false;
+    if(bridge.busy||el(foot,'.mic.rec')||el(foot,'textarea')?.value||el(foot,'.ted-file')){
+      toast('Довърши текущата заявка или запази черновата преди смяна на разговора.');
+      return false;
+    }
+    return true
+  }
+  function fileScope(){
+    const t=current('chat');
+    if(channel!=='chat'||!principal()||!t?.id||stores.chat.conflict)return null;
+    return JSON.stringify([owner,'chat',t.projectId||'',t.id,bridge.group?.id||''])
+  }
   function saveShared(history){
     if(!chat()||!principal())return false;
     const t=current('chat');
@@ -2743,7 +2762,7 @@ function privateThread(root,ctx,thread,temporary) {
   const titleFrom=t=>String(t||'Нов чат').replace(/\s+/g,' ').slice(0,72);
   function paintShared(s){
     if(!chat()||!principal()||!([chatSkill,n8nSkill].includes(s)))return false;
-    const t=current('chat');bridge.setHistory(t.messages.slice());
+    const t=current('chat');activeProject=t.projectId||'';bridge.setHistory(t.messages.slice());
     t.messages.forEach(m=>api.add(m.role==='assistant'?'a':'u',(bridge.paintMsg?bridge.paintMsg(m):fmt(m.text)+tedImages(m))));
     changed();return true;
   }
@@ -2775,7 +2794,8 @@ function privateThread(root,ctx,thread,temporary) {
       const c=await loadSpace('chat');
       if(!principal())return;
       if(!bridge.group&&!bridge.busy&&[chatSkill,n8nSkill].includes(bridge.skill)){
-        if(!el(foot,'textarea')?.value&&!el(foot,'.ted-file'))resetShared();
+        if(!el(foot,'textarea')?.value&&!el(foot,'.ted-file')&&!el(foot,'.mic.rec'))resetShared();
+        else {list.replaceChildren();paintShared(bridge.skill);followChat(true)}
       }
       if(!stores.chat.version&&current('chat').messages.length)write('chat');
       changed();
@@ -2815,10 +2835,12 @@ function privateThread(root,ctx,thread,temporary) {
     el(main,'.tg-live-chat')?.remove();
     d.current=id;activeProject=current(k).projectId||'';
     switchTo(k,true);
+    if(k==='chat'&&channel==='chat')win.dispatchEvent(new Event('ted-thread-open'));
     write(k)
   }
   function startThread(k,projectId='',data=null){
     if(k==='temp')return switchTo('temp',true);
+    if(k==='chat'&&!canSwitchChat())return;
     if(!selected(k)||privateBusy()||k==='chat'&&bridge.busy)return;
     const d=selected(k),t=fresh(projectId);
     if(data){t.messages=structuredClone(data.messages);t.title=titleFrom(data.title)}
@@ -3045,6 +3067,7 @@ function privateThread(root,ctx,thread,temporary) {
     if(k==='chat'&&navigator.share)row(r,'share','Сподели…',()=>navigator.share({title:t.title,text:asText(t,k)}).catch(()=>{}));
     const remove=deleted=>{
       if(privateBusy()||bridge.busy)return;
+      if(k==='chat'&&!canSwitchChat())return;
       if(deleted)d.threads=d.threads.filter(v=>v!==t);else t.archived=!t.archived;
       if(d.current===t.id&&(deleted||t.archived)){
         let next=d.threads.find(v=>!v.archived);
@@ -3065,20 +3088,76 @@ function privateThread(root,ctx,thread,temporary) {
     for(const t of sorted){
       const wrap=node(r,'div','tg-thread');
       if(t.id===current(k)?.id)wrap.classList.add('tg-current');
-      const b=row(wrap,t.pinned?'pin':null,t.title,()=>{if(t.archived)t.archived=false;pickThread(k,t.id)},
+      const b=row(wrap,t.pinned?'pin':null,t.title,()=>{if(k==='chat'&&!canSwitchChat())return;if(t.archived)t.archived=false;pickThread(k,t.id)},
         term?t.messages.find(m=>m.text.toLowerCase().includes(term))?.text.slice(0,90):'');
       b.oncontextmenu=e=>{e.preventDefault();options(k,t)};
       btn(wrap,'options','Опции за '+t.title,()=>options(k,t))
     }
   }
+  // Saved replies can mention files. Neither the text nor a media ID grants access.
+  function fileMentions(payload,id,projectId){
+    if(payload?.current!==id||!Array.isArray(payload.threads)||!Array.isArray(payload.projects))return null;
+    const matches=payload.threads.filter(t=>t?.id===id),t=matches[0];
+    if(matches.length!==1||t.archived||t.projectId!==projectId||!Array.isArray(t.messages))return null;
+    if(projectId&&payload.projects.filter(p=>p?.id===projectId).length!==1)return null;
+    const found=new Map();
+    const references=/(?:^|\s)(?:\[([\p{L}\p{N} _.,()+-]{1,120})\]\()?(?:https:\/\/imotinadezhda\.bg)?\/sm\/([\w-]{16,80})\.(pdf|docx?|xlsx?|pptx?|csv|txt|png|jpe?g|webp|gif)(\))?(?=$|\s|[.,!;:](?:\s|$))/giu;
+    for(const m of t.messages){
+      if(m?.role!=='assistant'||typeof m.text!=='string')continue;
+      for(const [,caption,key,extension,close] of m.text.matchAll(references)){
+        if(!!caption!==!!close)continue;
+        const type=extension.toUpperCase(),ref=key+'.'+type;
+        const name=caption?.trim();
+        if(!found.has(ref))found.set(ref,name&&!/[\w-]{16,}/.test(name)?name+' · '+type:type);
+      }
+    }
+    return [...found.values()]
+  }
+  async function showChatFiles(){
+    const store=stores.chat,scope=fileScope(),t=current('chat');
+    if(!scope||bridge.group||bridge.busy||t.archived||typeof t.id!=='string'||typeof t.projectId!=='string')return;
+    const {id,projectId}=t,chain=store.chain;
+    const root=panel('Файлове в текущия разговор'),ticket=serial;
+    const status=node(root,'p','tg-muted','Проверявам запазения разговор…');
+    const valid=()=>ticket===serial&&!win.hidden&&!bridge.group&&!bridge.busy&&scope===fileScope()&&
+      stores.chat===store&&chain===store.chain&&current('chat')===t&&t.projectId===projectId&&!t.archived;
+    const unavailable='Историята не е потвърдена. Отвори разговора отново.';
+    try{
+      if(await chain===false||!valid())throw Error();
+      const version=store.version,identity=owner;
+      if(!Number.isSafeInteger(version)||version<1)throw Error();
+      const sessionOK=async()=>{
+        const result=await db.auth.getSession();
+        return valid()&&!result.error&&result.data?.session?.user?.id===identity&&version===store.version
+      };
+      if(!await sessionOK())throw Error();
+      const {data:r,error}=await db.from('nd_ted_spaces').select('owner_id,space,version,payload')
+        .eq('owner_id',identity).eq('space','chat').eq('version',version).maybeSingle();
+      if(error||r?.owner_id!==identity||r.space!=='chat'||r.version!==version||!await sessionOK())throw Error();
+      const items=fileMentions(r.payload,id,projectId);
+      if(!items||!valid())throw Error();
+      status.textContent=items.length?'Препратки от запазени отговори. Наличността и правата за сваляне не са проверени.':
+        'В запазените отговори няма разпознати препратки към файлове.';
+      if(items.length){
+        const list=node(root,'ol','');
+        for(const label of items)node(list,'li','',label)
+      }
+    }catch{status.textContent=unavailable}
+  }
   function search(k,archive){
     const root=panel(archive?'Архивирани чатове':'Търсене'),field=node(root,'input','tg-input');
+    if(k==='chat'&&!archive&&!bridge.group&&!bridge.busy&&fileScope()){
+      const ticket=serial,scope=fileScope();
+      btn(el(dialog,'.tg-bar'),'library','Файлове в текущия разговор',()=>{
+        if(ticket===serial&&scope===fileScope())return showChatFiles()
+      })
+    }
     field.type='search';field.placeholder='Търси в разговори и проекти';field.setAttribute('aria-label',field.placeholder);
     const results=node(root,'div','tg-results');
     field.oninput=()=>{
       const term=field.value.trim().toLowerCase();results.replaceChildren();
       if(!archive)selected(k).projects.filter(p=>p.title.toLowerCase().includes(term)).forEach(p=>row(results,'folder',p.title,()=>project(k,p)));
-      renderThreads(results,k,selected(k).threads.filter(t=>(archive?!!t.archived:term||!t.archived)&&
+      renderThreads(results,k,selected(k).threads.filter(t=>(archive?!!t.archived:!t.archived||(k==='dot'&&term))&&
         (!term||t.title.toLowerCase().includes(term)||t.messages.some(m=>String(m.text).toLowerCase().includes(term)))),term);
     };field.oninput();field.focus();
   }
@@ -3214,7 +3293,7 @@ function privateThread(root,ctx,thread,temporary) {
     if(v==='images'){library();el(dialog,'[data-filter="images"]')?.click();return}
     if(v==='apps')return pluginsPage();
     if(v==='temp')return switchTo('temp',true);
-    if(v==='new')return startThread(k,activeProject);
+    if(v==='new')return channel==='temp'?startThread('temp'):startThread(k,activeProject);
     if(v==='search'||v==='archive')return search(k,v==='archive');
     if(v==='projects')return projects(k);
     if(v==='settings')return settingsPage();
@@ -3229,7 +3308,7 @@ function privateThread(root,ctx,thread,temporary) {
     page.hidden=false;
     page.innerHTML='<div class="nda-setnav"><button type="button" class="tg-row" data-back>← Назад към чата</button></div><div data-plug style="flex:1;overflow:auto"></div>';
     el(page,'[data-back]').onclick=()=>{page.hidden=true;};
-    try{const gpt=await import('/mobile/ted-chatgpt.mjs?v=27chatgpt20');gpt.renderPluginsPage(el(page,'[data-plug]'),token,win);}
+    try{const gpt=await import('/mobile/ted-chatgpt.mjs?v=27chatgpt20-485b');gpt.renderPluginsPage(el(page,'[data-plug]'),token,win);}
     catch{toast('Плъгините не се заредиха.');}
   }
   async function settingsPage(){
@@ -3238,15 +3317,36 @@ function privateThread(root,ctx,thread,temporary) {
     if(!page){page=node(win,'div','nda-page');}
     page.hidden=false;
     try{
-      const gpt=await import('/mobile/ted-chatgpt.mjs?v=27chatgpt20');
+      const gpt=await import('/mobile/ted-chatgpt.mjs?v=27chatgpt20-485b');
       gpt.mountShell({win,token,prefs,savePrefs,closeChat:bridge.close,openTedTool,draft});
       const side=el(win,'.nda-side [data-act="settings"]');
       if(side)side.click();
       else tgSettings(panel('Настройки'),context(),'general');
     }catch{tgSettings(panel('Настройки'),context(),'general');}
   }
+  function renderChatHistory(){
+    const rail=el(win,'.nda-side-scroll');
+    if(!rail)return;
+    for(const b of rail.querySelectorAll('[data-ted-thread]'))b.remove();
+    if(channel!=='chat'||!principal()||!chat())return;
+    const rows=chat().threads.filter(t=>!t.archived&&(t.pinned||t.messages.length||t.id===chat().current));
+    for(const t of rows.sort((a,b)=>a.at-b.at)){
+      const anchor=el(rail,t.pinned?'[data-thread-group="pinned"]':'[data-thread-group="recent"]');
+      if(!anchor)continue;
+      const project=chat().projects.find(p=>p.id===t.projectId);
+      const label=project?project.title+' · '+t.title:t.title;
+      const b=btn(null,null,label,()=>{
+        if(canSwitchChat()&&chat().threads.includes(t)&&!t.archived)pickThread('chat',t.id)
+      },'nda-nav');
+      b.dataset.tedThread='';
+      if(t.id===chat().current){b.classList.add('on');b.setAttribute('aria-current','true')}
+      node(b,'span','',label).style.cssText='white-space:nowrap;overflow:hidden;text-overflow:ellipsis';
+      anchor.after(b)
+    }
+  }
   function renderSide(){
     if(!side)return;
+    renderChatHistory();
     const y=side.scrollTop;side.replaceChildren();
     const k=isDot()?'dot':'chat',data=selected(k);
     const h=node(side,'div','tg-side-head');
@@ -3446,7 +3546,7 @@ function privateThread(root,ctx,thread,temporary) {
       }else if(hash==='#ted-dot')enterDot();else connect().then(()=>switchTo('chat'));
     }
     addEventListener('hashchange',linked);linked(true);size();changed();
-    import('/mobile/ted-chatgpt.mjs?v=27chatgpt20').then(function(gpt){ if(gpt.unifyShell) gpt.unifyShell(win); }).catch(function(){});
+    import('/mobile/ted-chatgpt.mjs?v=27chatgpt20-485b').then(function(gpt){ if(gpt.unifyShell) gpt.unifyShell(win); }).catch(function(){});
   }
   function usePrivateCommand(text,attachments=false){
     const property=ownerCommand(text);
@@ -3468,7 +3568,7 @@ function privateThread(root,ctx,thread,temporary) {
     });
     return true
   }
-  return {init,changed,toast,open,paintShared,saveShared,dotSkills,usePrivateCommand,style:()=>{
+  return {init,changed,toast,open,paintShared,saveShared,sharedReady,fileScope,dotSkills,usePrivateCommand,style:()=>{
     const c=chat()?.custom||{},t=current('chat'),p=chat()?.projects.find(x=>x.id===t?.projectId);
     return {nick:c.nick,tone:c.tone,instructions:[c.instructions,p?.instructions].filter(Boolean).join('\n').slice(0,2000)};
   }};

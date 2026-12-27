@@ -294,7 +294,7 @@ export function mountShell(ctx) {
       '<button type="button" class="nda-nav" data-act="computer"><span>🖥️ Компютър</span></button>' +
       '<button type="button" class="nda-nav" data-act="cards"><span>📊 Карти / Планове</span></button>' +
       '<button type="button" class="nda-nav" data-act="learn"><span>🧠 Научено</span></button>' +
-      '<div class="nda-kicker">📌 Закачени</div><div class="nda-kicker">🕒 Скорошни</div></div>' +
+      '<div class="nda-kicker" data-thread-group="pinned">📌 Закачени</div><div class="nda-kicker" data-thread-group="recent">🕒 Скорошни</div></div>' +
       '<div class="nda-side-f"><button type="button" class="nda-user"><i>MK</i><span>Miroslav Kunev<br><small>Onyx 7.3</small></span></button><button type="button" class="nda-ico" data-act="settings" aria-label="Настройки">⚙</button></div>';
     win.insertBefore(side, win.firstChild);
     const shade = document.createElement("button");
@@ -304,9 +304,18 @@ export function mountShell(ctx) {
       win.classList.remove("nda-drawer");
     });
     win.appendChild(shade);
+    win.addEventListener("ted-thread-open", () => {
+      win.classList.remove("nda-drawer");
+      hidePage(win);
+    });
     side.addEventListener("click", (e) => {
       const b = e.target.closest("[data-act]"); if (!b) return;
       const a = b.getAttribute("data-act");
+      if ((a === "new" || a === "search") && ctx.historyAction) {
+        win.classList.remove("nda-drawer");
+        ctx.historyAction(a);
+        return;
+      }
       if (a === "collapse") toggleDrawer(win);
       if (a === "new") { const list = win.querySelector(".nda-list"); if (list) list.innerHTML = ""; paintHome(win); hidePage(win); }
       if (a === "plugins") showPluginsDirectory(win, token, win._hubCtx);

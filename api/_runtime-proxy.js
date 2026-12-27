@@ -115,6 +115,31 @@ async function handlePost(req, res, body) {
   }
 
   if (action === "approvals_decide") {
+    if (body.decision === "deny" && body.restored) {
+      const scope = body.restored, id = body.approvalId, userId = tenant.user && tenant.user.id, tenantId = tenant.tenantId;
+      if (!userId || !tenantId || scope.ownerId !== userId || scope.tenantId !== tenantId)
+        return send(res, 403, { ok: false, error: "forbidden" });
+      if (!(typeof id === "string" ? id.trim() : Number.isSafeInteger(id)) ||
+          !(scope.taskId === null || typeof scope.taskId === "string" && scope.taskId.trim() || Number.isSafeInteger(scope.taskId)))
+        return send(res, 400, { ok: false, error: "invalid_reference" });
+      const unknown = { ok: false, error: "refusal_unconfirmed" };
+      if (process.env.TED_RUNTIME_URL) return send(res, 409, unknown);
+      const rt = runtimeEnabled() && localRuntime();
+      if (rt) {
+        const pending = await Promise.resolve().then(() => rt.store.getApproval(id, tenantId)).catch(() => null);
+        if (!pending || pending.id !== id || pending.tenant_id !== tenantId || pending.task_id !== scope.taskId ||
+            pending.state !== "pending" || !(Date.parse(pending.expires_at) > Date.now())) return send(res, 409, unknown);
+      }
+      const db = await STORE.decideApproval(token, tenantId, id, "deny", userId, scope).catch(() => unknown);
+      if (!db || db.ok !== true || db.persisted !== true || db.unavailable) return send(res, 409, unknown);
+      if (rt) {
+        const local = await rt.decide(id, "deny", { tenantId, userId }).catch(() => null);
+        const row = local && local.ok && local.approval;
+        if (!row || row.id !== id || row.tenant_id !== tenantId || row.task_id !== scope.taskId ||
+            row.state !== "aborted" || row.decided_by !== userId) return send(res, 409, unknown);
+      }
+      return send(res, 200, db);
+    }
     const db = await STORE.decideApproval(token, tenant.tenantId, body.approvalId, body.decision, tenant.user.id).catch(() => ({ unavailable: true }));
     if (runtimeEnabled() && body.approvalId) {
       await localRuntime().decide(body.approvalId, body.decision, { tenantId: tenant.tenantId, userId: tenant.user.id }).catch(() => null);

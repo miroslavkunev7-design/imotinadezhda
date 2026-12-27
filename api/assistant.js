@@ -321,6 +321,43 @@ async function contractEdit(res, b) {
   return send(res, 200, { ok: true, patches, message: result.message.trim() });
 }
 
+// Only simple, non-encrypted DOCX packages. Reject ambiguous archives before transfer.
+const WORD_MIME = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+const wordLike = f => typeof f?.name === "string" && /\.docx\s*$/i.test(f.name) ||
+  typeof f?.mime === "string" && f.mime.split(";")[0].trim().toLowerCase() === WORD_MIME;
+function validDocx(data) {
+  const z = Buffer.from(data, "base64"), { inflateRawSync, crc32 } = require("node:zlib");
+  if (z.toString("base64") !== data || z.length < 22 || z.readUInt32LE(0) !== 0x04034b50) return false;
+  const end = z.length - 22, count = z.readUInt16LE(end+10), start = z.readUInt32LE(end+16);
+  if (z.readUInt32LE(end) !== 0x06054b50 || z.readUInt32LE(end+4) || z.readUInt16LE(end+20) ||
+      count !== z.readUInt16LE(end+8) || count > 300 || start + z.readUInt32LE(end+12) !== end) return false;
+  let p = start, expanded = 0;
+  const parts = new Map(), utf8 = new TextDecoder("utf-8",{fatal:true});
+  for (let i=0; i<count; i++) {
+    if (z.readUInt32LE(p) !== 0x02014b50) return false;
+    const method=z.readUInt16LE(p+10), flags=z.readUInt16LE(p+8), local=z.readUInt32LE(p+42);
+    const n=z.readUInt16LE(p+28), name=utf8.decode(z.subarray(p+46,p+46+n));
+    const size=z.readUInt32LE(p+24), packed=z.readUInt32LE(p+20);
+    const offset=local+30+n+z.readUInt16LE(local+28);
+    if ((expanded+=size)>12000000 || ![0,8].includes(method) || flags & ~0x080e ||
+        z.readUInt32LE(local)!==0x04034b50 || z.readUInt16LE(local+6)!==flags ||
+        z.readUInt16LE(local+8)!==method || z.readUInt16LE(local+26)!==n || offset+packed>start ||
+        z.subarray(local+30,local+30+n).toString()!==name || parts.has(name) ||
+        /(^\/|\\|:|\x00|(?:^|\/)\.\.(?:\/|$)|vbaProject|activeX|embeddings)/i.test(name)) return false;
+    const src=z.subarray(offset,offset+packed);
+    const bytes=method===8 ? inflateRawSync(src,{maxOutputLength:Math.max(1,size)}) : src;
+    if (bytes.length!==size || crc32(bytes)!==z.readUInt32LE(p+16)) return false;
+    const xml=/\.(?:xml|rels)$/i.test(name) ? utf8.decode(bytes) : "";
+    if (/<!DOCTYPE|<!ENTITY|TargetMode\s*=\s*["']External|macroEnabled|vbaProject|<w:altChunk\b/i.test(xml)) return false;
+    parts.set(name,xml);
+    p+=46+n+z.readUInt16LE(p+30)+z.readUInt16LE(p+32);
+  }
+  const main=parts.get("word/document.xml");
+  return p===end && /wordprocessingml\.document\.main\+xml/.test(parts.get("[Content_Types].xml")) &&
+    /Target\s*=\s*["']\/?word\/document\.xml["']/.test(parts.get("_rels/.rels")) &&
+    /<w:document\b/.test(main) && /<w:body\b/.test(main) && /<\/w:body>\s*<\/w:document>\s*$/.test(main);
+}
+
 module.exports = async (req, res) => {
   const T0 = Date.now();
   let checkedSession = null, rateUnavailable = false;
@@ -518,6 +555,33 @@ module.exports = async (req, res) => {
   if (b.action === "runtime_start") return send(res,200,{ok:true,fallback:true});
   const rawChat = Array.isArray(b.messages) ? b.messages.slice(-16) : [];
   const current = rawChat.at(-1);
+  let firstDocs = null;
+  if ((!b.action || b.action==="chat") && !N8N.isN8n(b.model) && Array.isArray(b.messages) &&
+      b.messages.some(m => Array.isArray(m?.files) ? m.files.some(wordLike) : wordLike(m?.files))) {
+    if (!token || !tenantId || !user.id || tenant.staff!==true || b.channel!=="crm" || (b.ownerId!=null && b.ownerId!==user.id))
+      return send(res,403,{ok:false,error:"DOCX изисква активен служебен профил в CRM."});
+    if (!asyncOnyx || b.skill != null || b.model!==ONYX.ID || current?.role!=="user" || typeof current.text!=="string" ||
+        !current.text.trim() || current.text.length>8000 || !Array.isArray(current.files) || !current.files.length ||
+        b.messages.slice(0,-1).some(m => !m || m.files?.length))
+      return send(res,400,{ok:false,error:"Прикачете DOCX само към последната си заявка за Onyx."});
+    if (current.files.length>3 || current.files.reduce((n,f)=>n+(typeof f?.data==="string"?f.data.length:0),0)>1800000)
+      return send(res,413,{ok:false,error:"До три DOCX файла и общо 1,8 MB след кодиране."});
+    if (typeof require("node:zlib").crc32 !== "function")
+      return send(res,503,{ok:false,error:"Проверката на DOCX е недостъпна. Файлът не е изпратен към Onyx."});
+    firstDocs = [];
+    for (const f of current.files) {
+      if (!f || f.mime!==WORD_MIME || typeof f.name!=="string" || f.name.length>120 ||
+          !/^.+\.docx$/i.test(f.name) || /[\x00-\x1f\x7f\\/<>:"|?*\u202a-\u202e\u2066-\u2069]/.test(f.name) ||
+          typeof f.data!=="string" || firstDocs.some(d => d.data===f.data || d.name.toLowerCase()===f.name.toLowerCase()))
+        return send(res,400,{ok:false,error:"Изпратете само отделни DOCX файлове с различни имена и съдържание."});
+      let valid=false;
+      try { valid=validDocx(f.data); } catch (_) { /* invalid or unsupported package */ }
+      if (!valid) return send(res,422,{ok:false,error:"DOCX е повреден или неподдържан. Проверете файла и опитайте отново."});
+      firstDocs.push({name:f.name,mime:WORD_MIME,data:f.data});
+    }
+    // Preserve attachment awareness for learning commands without exposing the binary.
+    rawChat[rawChat.length-1]={role:"user",text:current.text,files:firstDocs.map(() => ({mime:WORD_MIME}))};
+  }
   if (RUNTIME.isAction(b.action)) return RUNTIME.handlePost(req, res, b);
   if (tenant.staff && b.action === "n8n_chat") {
     const raw = typeof b.directText === "string" && String(b.message || "").startsWith(b.directText) ? b.directText : b.message;
@@ -586,7 +650,8 @@ module.exports = async (req, res) => {
     }
     try {
       const result = job.json.result && typeof job.json.result === "object" ? job.json.result : {};
-      if (!result.ui_blocks && Array.isArray(job.json.ui_blocks)) result.ui_blocks = job.json.ui_blocks;
+      if ((!result.ui_blocks || (Array.isArray(result.ui_blocks) && !result.ui_blocks.length)) &&
+          Array.isArray(job.json.ui_blocks)) result.ui_blocks = job.json.ui_blocks;
       const parsed = ONYX.readCompletion(result);
       const next = await ONYX.applyCompletion(packed.loop, parsed, TURN.guard((c) => runTool(c, ctx), ctx, packed.lastUserText, packed.previous), packed.last);
       packed.ctx = packCtx(ctx);
@@ -1210,7 +1275,7 @@ module.exports = async (req, res) => {
   }
   const key = process.env.GEMINI_API_KEY || process.env.GOOGLE_GENERATIVE_AI_API_KEY; /* само за гласовите съобщения извън Onyx */
   const ctx = { staff: !!user, token, actions: [], jobs: [], origin: "https://" + (req.headers["x-forwarded-host"] || req.headers.host || "imotinadezhda.bg") };
-  const msgs = (Array.isArray(b.messages) ? b.messages : []).slice(-16);
+  const msgs = firstDocs ? rawChat : (Array.isArray(b.messages) ? b.messages : []).slice(-16);
   /* voice message: Onyx 7.3 transcribes locally; n8n still uses Gemini first */
   let transcript = null;
   const lastMsg = msgs[msgs.length - 1];
@@ -1257,7 +1322,7 @@ module.exports = async (req, res) => {
   /* „Да“ след подготвен имейл → изпраща се веднага (без AI – бързо, без лимит, точно показаното) */
   const AFFIRM = /^\s*(да|да,?\s*(изпрати|прати|изпращай|го изпрати|го прати)(\s+го)?|изпрати(\s+го)?|прати(\s+го)?|ок|окей|потвърждавам|давай|yes)\s*[.!]*\s*$/i;
   const prevA = convo.filter((m) => m.role === "assistant").slice(-1)[0];
-  if (ctx.staff && lastUser && AFFIRM.test(lastUser.text || "") && !(lastUser.files || []).length && prevA && /изпратя ли/i.test(prevA.text || "")) {
+  if (!firstDocs && ctx.staff && lastUser && AFFIRM.test(lastUser.text || "") && !(lastUser.files || []).length && prevA && /изпратя ли/i.test(prevA.text || "")) {
     const r = await fetch(ctx.origin + "/api/tools", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + ctx.token }, body: JSON.stringify({ tool: "email.send", input: { confirm: true } }) }).catch(() => null);
     const j = r ? await r.json().catch(() => ({ ok: false, error: "HTTP " + r.status })) : { ok: false, error: "няма връзка" };
     const res2 = j.ok && j.result ? j.result : null;
@@ -1276,20 +1341,40 @@ module.exports = async (req, res) => {
     if (!model) throw new ONYX.OnyxError("not_configured");
     const earlier = convo.slice(0, -1), before = earlier.slice(-1)[0], previous = before && before.role === "assistant" ? before.text : "";
     /* ясна заявка „преведи документите на клиент …“ → направо, без да се чака моделът */
-    if (ctx.staff && lastUser && !(lastUser.files || []).length && TURN.onlyTranslate(lastUser.text)) {
+    if (!firstDocs && ctx.staff && lastUser && !(lastUser.files || []).length && TURN.onlyTranslate(lastUser.text)) {
       const direct = await TURN.finishTranslation(lastUser.text, ctx, (c) => runTool(c, ctx)).catch(() => null);
       if (direct) {
         await remember(lastUser.text, direct);
         return send(res, 200, { ok: true, text: direct, transcript, jobs: ctx.jobs.length ? ctx.jobs : undefined, choices: ctx.choices || null, actions: ctx.actions, staff: true, mode: mode || null, model: ONYX.ID, model_name: ONYX.NAME });
       }
     }
-    const read = await TURN.files(lastUser && lastUser.files, { save: (f) => N8N.upload(ctx.token, f) });
+    const read = firstDocs ? {block:"",notes:[]} : await TURN.files(lastUser && lastUser.files, { save: (f) => N8N.upload(ctx.token, f) });
     const question = PROMPT.question({ text: lastUser && lastUser.text, before: earlier.slice(-2).map((m) => m.text).join("\n"), email: user.email, page: b.page, mode: MODES.prompt(mode), prefs: prefs.prompt, style, mem, files: read.block });
     const asked = { role: "user", text: question, files: ONYX.audioFiles(lastUser && lastUser.files) };
     if (asyncOnyx) {
       const loop = ONYX.beginChat({ system: PROMPT.SYSTEM, msgs: PROMPT.history(earlier).concat(asked), tools: PROMPT.TOOLS, effort, budgetMs: ONYX.effortSlow(effort) ? 480000 : 180000 });
       const turn = ONYX.chatTurn(loop, false);
-      const jobId = await ONYX.jobStart({ messages: turn.messages, tools: turn.tools, effort: turn.effort, temperature: turn.temperature, timeoutMs: 8000, deadlineMs: loop.budgetMs });
+      let messages = turn.messages;
+      if (firstDocs) {
+        const last = messages.at(-1);
+        if (!last || last!==loop.conv[loop.asked] || last.role!=="user" || last.content!==question ||
+            loop.step!==0 || messages.some(m=>m.files) || lastUser!==clean.at(-1) || lastUser.text!==current.text)
+          return send(res,409,{ok:false,error:"DOCX не съответства на последната заявка. Изпратете я отново."});
+        // Only the first job receives bytes. fit() shares its message objects with loop.conv.
+        messages=messages.slice(0,-1).concat({...last,files:firstDocs});
+      }
+      const job = { messages, tools: turn.tools, effort: turn.effort, temperature: turn.temperature, timeoutMs: 8000, deadlineMs: loop.budgetMs };
+      if (firstDocs) {
+        // Mirrors _onyx.completionBody for this revision. Count UTF-8 bytes including tools.
+        const payload = { model: ONYX.ID, effort: job.effort, level: job.effort, messages, temperature: job.temperature,
+          max_tokens: ONYX.ANSWER, stream:false, deadline_ms: Math.max(1000,Math.round(job.deadlineMs-2000)) };
+        if (job.tools?.length) { payload.tools=job.tools; payload.tool_choice="auto"; }
+        const agent = String(process.env.ONYX_DEFAULT_AGENT_ID || "").trim();
+        if (agent) payload.agent_id=agent;
+        if (Buffer.byteLength(JSON.stringify(payload),"utf8")>2000000)
+          return send(res,413,{ok:false,error:"Заявката с DOCX надхвърля 2 MB. Намалете размера на файла или разговора."});
+      }
+      const jobId = await ONYX.jobStart(job);
       loop.conv.forEach((m) => { if (m && m.files) delete m.files; });
       return send(res, 200, { ok: true, jobId, status: "queued", turn: packTurn({ uid: user.id, jobId, loop, last: turn.last, ctx: packCtx(ctx), lastUserText: lastUser && lastUser.text, previous, mode, caseId, kase: !!(caseId && mem.kase), memEnabled: !!mem.enabled, channel, notes: read.notes, transcript, n8nNote, replaced: !!model.replaced, matched: prefs.matched, learningUnavailable: prefs.unavailable || undefined, effort }) });
     }
