@@ -42,6 +42,10 @@ async function fakeFetch(url, init) {
       if (voiceTokenMode === "missing") return json({ detail: "Not Found" }, 404);
       if (c.method === "GET" || c.method === "POST") return json({ token: "lk-test-token", url: "wss://onyx.example.test/livekit" });
     }
+    if (u.pathname === "/api/v1/voice/tts" && c.method === "POST") {
+      if (c.h.authorization !== "Bearer " + TOKEN) return json({ error: { code: "auth" } }, 401);
+      return new Response(Buffer.from("RIFF....WAVEfmt "), { status: 200, headers: { "Content-Type": "audio/wav" } });
+    }
     if (u.pathname === "/api/v1/files/text") return fileText ? fileText(c) : json({ ok: true, text: "", pages: 1, read_pages: 1, ocr: true, cut: false });
     if (u.pathname === "/api/v1/chat/jobs" && c.method === "POST") {
       if (jobs.full) return json({ error: { code: "busy", message: "full" } }, 429);
@@ -596,7 +600,7 @@ test("graphic_card themes sanitize hex colors, apply scoped CSS vars, and keep i
   assert.match(src, /state\.theme/); assert.match(src, /gcPersistTheme/);
   const htmls = ["mobile/ilj.html", "mobile/crm/crm-chat.html", "mobile/crm/crm-nachalo.html"].map((f) => fs.readFileSync(path.join(__dirname, "..", f), "utf8"));
   assert.match(htmls[0], /ash\.js\?v=27chatgpt20/);
-  htmls.slice(1).forEach((h) => { assert.match(h, /ash\.js\?v=27chatgpt26-m6c/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt26-m6(?!c)/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt20/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt14/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt13/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt12/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt11/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt10/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt9/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt8/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt7/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt5/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt4/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt3/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt2(?!\d)/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt1(?!\d)/); assert.doesNotMatch(h, /ash\.js\?v=26gc5/); });
+  htmls.slice(1).forEach((h) => { assert.match(h, /ash\.js\?v=27chatgpt26-m7a/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt26-m6c/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt26-m6(?!c)/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt20/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt14/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt13/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt12/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt11/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt10/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt9/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt8/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt7/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt5/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt4/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt3/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt2(?!\d)/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt1(?!\d)/); assert.doesNotMatch(h, /ash\.js\?v=26gc5/); });
   const crmUi = fs.readFileSync(path.join(__dirname, "..", "mobile/crm/crm-ui.js"), "utf8");
   assert.match(crmUi, /title="DeepShark"/); assert.match(crmUi, /<span>DeepShark<\/span>/); assert.doesNotMatch(crmUi, /title="Тед Асистент"/); assert.doesNotMatch(crmUi, /<span>Тед<\/span>/);
   const css = fs.readFileSync(path.join(__dirname, "..", "mobile/ted-chatgpt.css"), "utf8");
@@ -717,10 +721,22 @@ test("Onyx TTS links render a safe inline audio player; http and script URLs sta
   const md = fmt("[Аудио](" + wav + ")");
   assert.match(md, /data-ted-audio="https:\/\/169\.58\.15\.6\/api\/v1\/site-media\/aabbcc\.wav"/);
   assert.match(md, /ted-audio/);
+  const smWav = fmt("Чуйте: /sm/abcdefghijklmnop.wav");
+  assert.match(smWav, /data-ted-audio="\/sm\/abcdefghijklmnop\.wav"/);
+  assert.match(smWav, /ted-audio/);
+  assert.doesNotMatch(smWav, /&lt;audio|&lt;span class="ted-audio"/);
+  const smMp3 = fmt("[Аудио](/sm/abcdefghijklmnop.mp3)");
+  assert.match(smMp3, /data-ted-audio="\/sm\/abcdefghijklmnop\.mp3"/);
   const bare = fmt("Чуйте: https://onyx.example.test/voice/reply.mp3");
   assert.match(bare, /data-ted-audio="https:\/\/onyx\.example\.test\/voice\/reply\.mp3"/);
   const ogg = fmt("https://cdn.example.test/a.ogg");
   assert.match(ogg, /data-ted-audio="https:\/\/cdn\.example\.test\/a\.ogg"/);
+  assert.match(src, /nda-tts/); assert.match(src, /Пауза/); assert.match(src, /Продължи/); assert.match(src, /Повтори/); assert.match(src, /Спри/);
+  assert.match(src, /audio\.play\(\)/); assert.match(src, /audio\.pause\(\)/); assert.match(src, /audio\.currentTime = 0/);
+  assert.match(src, /provider: "onyx"/);
+  const ttsSrc = fs.readFileSync(path.join(__dirname, "_tts.js"), "utf8");
+  assert.match(ttsSrc, /ONYX\.tts/); assert.match(ttsSrc, /onyx-local-piper/); assert.match(ttsSrc, /X-TTS-Provider/);
+  assert.match(ttsSrc, /wantsLocalOnyx/);
   for (const bad of ["http://169.58.15.6/api/v1/site-media/x.wav", "javascript:alert(1)//x.wav", "https://evil.test/x.wav\"><script>alert(1)</script>", "https://evil.test/note.wav.exe"]) {
     const html = fmt("[Аудио](" + bad + ") " + bad);
     assert.doesNotMatch(html, /<audio[\s>]/);
@@ -740,6 +756,30 @@ test("Onyx TTS links render a safe inline audio player; http and script URLs sta
   const host = el("div");
   host.querySelectorAll = (sel) => String(sel).includes("data-ted-audio") ? [{ attrs: { "data-ted-audio": wav }, getAttribute(k) { return this.attrs[k]; }, innerHTML: "", appendChild(c) { this.child = c; }, children: [] }] : [];
   if (typeof hydrate === "function") hydrate(host);
+});
+
+test("local Piper TTS: Onyx /api/v1/voice/tts uses the site Bearer and returns WAV, never Gemini", async () => {
+  start();
+  assert.strictEqual(ONYX.isConfigured(), true);
+  const out = await ONYX.tts("Здравейте от DeepShark.", { voice: "bg", language: "bg" });
+  assert.strictEqual(out.contentType, "audio/wav");
+  assert.ok(Buffer.isBuffer(out.buffer) && out.buffer.length > 0);
+  const hit = calls.find((c) => c.path === "/api/v1/voice/tts");
+  assert.ok(hit); assert.strictEqual(hit.method, "POST");
+  assert.strictEqual(hit.h.authorization, "Bearer " + TOKEN);
+  assert.strictEqual(hit.body.text, "Здравейте от DeepShark.");
+  assert.strictEqual(hit.body.language, "bg");
+  assert.ok(!calls.some((c) => PROVIDERS.test(c.url)));
+  const TTS = require("./_tts.js");
+  const wavOut = await new Promise((resolve) => {
+    const chunks = [];
+    const res = { headers: {}, statusCode: 0, setHeader(k, v) { this.headers[k] = v; }, end(s) { resolve({ status: this.statusCode, headers: this.headers, body: s }); } };
+    TTS({ method: "POST", url: "/api/tts", headers: { authorization: "Bearer staff-token", host: "imotinadezhda.bg" }, body: { text: "Здравейте от DeepShark.", provider: "onyx", language: "bg" } }, res);
+  });
+  assert.strictEqual(wavOut.status, 200);
+  assert.strictEqual(wavOut.headers["Content-Type"], "audio/wav");
+  assert.strictEqual(wavOut.headers["X-TTS-Provider"], "onyx-local-piper");
+  assert.ok(!calls.some((c) => /generativelanguage\.googleapis\.com/.test(c.url)));
 });
 
 test("voice_token: staff get a LiveKit token from Onyx; a missing VPS route is a clear status, never the site key", async () => {

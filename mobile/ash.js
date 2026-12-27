@@ -107,7 +107,8 @@
     ".nda-lvs .nda-effort-lab{display:block;width:100%;min-height:0;margin:0;padding:0;border:0;background:none;color:inherit;text-align:center;cursor:pointer;font:700 10px/1.15 'Roboto Condensed','Roboto Condensed Local',Arial,sans-serif}.nda-lvs button:focus-visible,.nda-c .nda-lv:focus-visible,.nda-effort-slider:focus-visible{outline:2px solid #7a0f22;outline-offset:2px}" +
     ".nda-dl{display:inline-flex;align-items:center;gap:6px;max-width:100%;padding:7px 13px;margin:3px 0;border-radius:14px;font:600 14.5px/1.4 -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Inter','Helvetica Neue',Arial,sans-serif;color:#0f172a;text-decoration:none;background:#ffffff;border:1px solid #e5e7eb;box-shadow:0 2px 10px rgba(15,23,42,.08);word-break:break-all}.nda-dl:hover{background:#f9fafb;border-color:#d1d5db}.nda-say{display:inline-grid;place-items:center;vertical-align:middle;width:30px;height:30px;margin:6px 0 0 6px;float:right;border-radius:50%;border:1.5px solid #e3b25e;background:radial-gradient(circle at 35% 28%,#c42a4a,#7a0f22 58%,#4a0613);color:#fff3dc;cursor:pointer;padding:0;box-shadow:inset 0 1px 1px rgba(255,255,255,.3),0 0 10px rgba(255,190,120,.6)}" +
     ".nda-pic{display:block;max-width:100%}.nda-img{display:block;max-width:100%;max-height:min(70vh,560px);margin:8px 0 2px;border-radius:16px;border:1.5px solid #edc47a;box-shadow:0 8px 18px -10px rgba(94,10,26,.5),0 0 14px rgba(255,214,150,.55);object-fit:cover}.nda-say svg{width:16px;height:16px}.nda-say.on{background:linear-gradient(150deg,#fff0aa,#f3a518);color:#640319;animation:ndaRec 1.2s ease-in-out infinite}.nda-say.ld{opacity:.6}" +
-    ".ted-audio{display:flex;flex-direction:column;gap:8px;margin:8px 0;padding:10px 12px;border-radius:14px;background:#16181d;border:1px solid #2a2e36;color:#e8eaed}.ted-audio audio{width:100%;height:36px}.ted-audio .ted-audio-dl{align-self:flex-start;color:#c9d1d9;background:#0d0e11;box-shadow:0 0 0 1px #2a2e36}" +
+    ".ted-audio{display:flex;flex-direction:column;gap:8px;margin:8px 0;padding:10px 12px;border-radius:16px;background:#ffffff;border:1px solid #e5e7eb;color:#0f172a;box-shadow:0 1px 2px rgba(15,23,42,.04)}.ted-audio audio{width:100%;height:36px}.ted-audio .ted-audio-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.ted-audio .ted-audio-replay,.ted-audio .ted-audio-dl{align-self:flex-start;display:inline-flex;align-items:center;justify-content:center;min-height:32px;padding:0 12px;border-radius:999px;border:1px solid #e5e7eb;background:#ffffff;color:#0f172a;font:600 13px/1 -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Inter,Helvetica Neue,Arial,sans-serif;cursor:pointer;text-decoration:none}.ted-audio .ted-audio-replay:hover,.ted-audio .ted-audio-dl:hover{background:#f9fafb;border-color:#d1d5db}" +
+    ".nda-tts{display:flex;flex-direction:column;gap:8px;clear:both;margin:8px 0 2px;padding:10px 12px;border-radius:16px;background:#ffffff;border:1px solid #e5e7eb;color:#0f172a;box-shadow:0 1px 2px rgba(15,23,42,.04)}.nda-tts[hidden]{display:none!important}.nda-tts audio{width:100%;height:32px}.nda-tts .nda-tts-bar{height:4px;border-radius:999px;background:#e5e7eb;overflow:hidden}.nda-tts .nda-tts-bar>i{display:block;height:100%;width:0;background:#0f172a;border-radius:999px}.nda-tts .nda-tts-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.nda-tts button{display:inline-flex;align-items:center;justify-content:center;min-height:32px;padding:0 12px;border-radius:999px;border:1px solid #e5e7eb;background:#ffffff;color:#0f172a;font:600 13px/1 -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Inter,Helvetica Neue,Arial,sans-serif;cursor:pointer}.nda-tts button:hover{background:#f9fafb;border-color:#d1d5db}.nda-tts .nda-tts-time{margin-left:auto;font:600 12px/1 -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#0f172a;opacity:.72}" +
     ".nda-dot{position:fixed;inset:0;z-index:2147483600;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:24px 18px calc(24px + env(safe-area-inset-bottom,0px));background:radial-gradient(120% 80% at 50% 20%,#1b2433,#0b0d12 62%);color:#e8eaed;font:600 15px/1.35 'Roboto Condensed','Roboto Condensed Local',Arial,sans-serif}" +
     ".nda-dot[hidden]{display:none}.nda-dot .brand{letter-spacing:.04em;font-size:13px;color:#9fb0c7;text-transform:uppercase}.nda-dot h2{margin:0;font:700 22px/1.2 Georgia,'PT Serif Local',serif;color:#f4f7fb}" +
     ".nda-dot .orb{width:168px;height:168px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#9ad7ff,#3b82f6 42%,#1d4ed8 70%,#0b1220);box-shadow:0 0 0 10px rgba(59,130,246,.12),0 0 48px rgba(56,189,248,.45);animation:ndaOrb 1.8s ease-in-out infinite}" +
@@ -632,7 +633,7 @@
   function voiceOf(id) { return VOICES.filter(function (v) { return v.id === id; })[0] || VOICES[0]; }
   function previewVoice(id, btn) {
     var v = voiceOf(id); btn.style.opacity = ".5";
-    token().then(function (tk) { return fetch("/api/tts", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + tk }, body: JSON.stringify({ text: "Здравейте, аз съм DeepShark – асистентът на Имоти Надежда. С този глас ще ви чета отговорите.", voice: v.g, style: prefs.style }) }); })
+    token().then(function (tk) { return fetch("/api/tts", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + tk }, body: JSON.stringify({ text: "Здравейте, аз съм DeepShark – асистентът на Имоти Надежда. С този глас ще ви чета отговорите.", voice: v.g, style: prefs.style, provider: "onyx", language: "bg" }) }); })
       .then(function (r) { if (!r.ok) throw new Error("tts"); return r.blob(); })
       .then(function (bl) { if (!player) player = new Audio(); player.src = URL.createObjectURL(bl); return player.play(); })
       .catch(function () { try { var u = new SpeechSynthesisUtterance("Здравейте, аз съм DeepShark."); u.lang = "bg-BG"; speechSynthesis.speak(u); } catch (e) {} })
@@ -1301,12 +1302,15 @@
     document.addEventListener("visibilitychange", function () { if (document.visibilityState === "visible") inboxPoll(false); });
   }
 
-  /* ---- listen to an answer (Gemini TTS, falls back to the phone's own Bulgarian voice) ---- */
-  var player = null, playingBtn = null;
+  /* ---- listen to an answer (local Onyx Piper WAV, falls back to the phone's own Bulgarian voice) ---- */
+  var player = null, playingBtn = null, activeTts = null;
   function stopAll() {
     if (player) { try { player.pause(); } catch (e) {} }
+    if (activeTts && activeTts.audio) { try { activeTts.audio.pause(); } catch (e) {} }
     try { speechSynthesis.cancel(); } catch (e) {}
     if (playingBtn) playingBtn.classList.remove("on", "ld"); playingBtn = null;
+    if (activeTts && typeof activeTts.sync === "function") activeTts.sync();
+    activeTts = null;
   }
   // Signed Ted files only. Do not fetch arbitrary URLs from user/assistant text.
   function tedPdfUrl(a) {
@@ -1364,7 +1368,7 @@
     tedImageBox(message, url, "Ted", true);
     return true;
   }
-  function plain(el) { var c = el.cloneNode(true); [].forEach.call(c.querySelectorAll(".tg-msg-actions,.nda-say,.acts,a.go,.nda-mc,.nda-img,.ted-png,.nda-file"), function (x) { x.remove(); }); [].forEach.call(c.querySelectorAll("tr"), function (tr) { tr.appendChild(document.createTextNode(". ")); }); return c.textContent.replace(/[•✔📁📎🎤]/g, " ").replace(/\s+/g, " ").trim(); }
+  function plain(el) { var c = el.cloneNode(true); [].forEach.call(c.querySelectorAll(".tg-msg-actions,.nda-say,.nda-tts,.ted-audio,.acts,a.go,.nda-mc,.nda-img,.ted-png,.nda-file"), function (x) { x.remove(); }); [].forEach.call(c.querySelectorAll("tr"), function (tr) { tr.appendChild(document.createTextNode(". ")); }); return c.textContent.replace(/[•✔📁📎🎤]/g, " ").replace(/\s+/g, " ").trim(); }
   function speakLocal(text, btn) {
     try {
       var u = new SpeechSynthesisUtterance(text); u.lang = "bg-BG"; u.rate = 1;
@@ -1388,34 +1392,100 @@
     return out.filter(Boolean);
   }
   function ttsUrl(text) {
-    return token().then(function (tk) { return fetch("/api/tts", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + tk }, body: JSON.stringify({ text: text, voice: voiceOf(prefs.voice).g, style: prefs.style }) }); })
+    return token().then(function (tk) { return fetch("/api/tts", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + tk }, body: JSON.stringify({ text: text, voice: voiceOf(prefs.voice).g, style: prefs.style, provider: "onyx", language: "bg" }) }); })
       .then(function (r) { if (!r.ok) throw new Error("tts " + r.status); return r.blob(); }).then(function (bl) { return URL.createObjectURL(bl); });
+  }
+  function fmtTime(sec) {
+    var n = Math.max(0, Math.floor(Number(sec) || 0)), m = Math.floor(n / 60), s = n % 60;
+    return m + ":" + (s < 10 ? "0" : "") + s;
   }
   function speaker(m, fresh) {
     tedPdfActions(m, fresh);
     if (m.querySelector(".nda-say")) return;
     var b = document.createElement("button"); b.type = "button"; b.className = "nda-say"; b.setAttribute("aria-label", "Чуй отговора"); b.title = "Чуй"; b.innerHTML = I.spk;
-    b.onclick = function () {
-      if (playingBtn === b) { stopAll(); return; }
-      stopAll(); unlockAudio(); playingBtn = b; b.classList.add("ld");
-      var parts = b._parts || (b._parts = chunksOf(plain(m))), urls = b._urls || (b._urls = []), pend = {};
-      if (!parts.length) { stopAll(); return; }
-      function get(i) { if (i >= parts.length) return Promise.resolve(null); if (urls[i]) return Promise.resolve(urls[i]); if (!pend[i]) pend[i] = ttsUrl(parts[i]).then(function (u) { urls[i] = u; return u; }); return pend[i]; }
-      function play(i) {
-        if (playingBtn !== b) return;
-        if (i >= parts.length) { stopAll(); return; }
-        get(i).then(function (url) {
-          if (playingBtn !== b) return;
-          player.onended = function () { play(i + 1); };
-          player.onerror = function () { if (playingBtn === b) speakLocal(parts.slice(i).join(" "), b); };
-          player.src = url; b.classList.remove("ld"); b.classList.add("on");
-          var p = player.play(); if (p && p.catch) p.catch(function () { if (playingBtn === b) speakLocal(parts.slice(i).join(" "), b); });
-          get(i + 1).catch(function () {});
-        }).catch(function () { if (playingBtn === b) speakLocal(parts.slice(i).join(" "), b); });
+    var bar = document.createElement("div"); bar.className = "nda-tts"; bar.hidden = true;
+    bar.innerHTML = '<audio preload="auto" playsinline></audio><div class="nda-tts-bar" aria-hidden="true"><i></i></div><div class="nda-tts-row"><button type="button" data-tts="toggle">Пусни</button><button type="button" data-tts="replay">Повтори</button><button type="button" data-tts="stop">Спри</button><span class="nda-tts-time">0:00</span></div>';
+    var audio = bar.querySelector("audio"), fill = bar.querySelector(".nda-tts-bar>i"), toggle = bar.querySelector("[data-tts=toggle]"), replayBtn = bar.querySelector("[data-tts=replay]"), stopBtn = bar.querySelector("[data-tts=stop]"), clock = bar.querySelector(".nda-tts-time");
+    var parts = null, urls = [], pend = {}, idx = 0, loading = false;
+    function sync() {
+      var playing = audio && !audio.paused && !audio.ended;
+      var started = audio && ((audio.currentTime || 0) > 0.05 || idx > 0);
+      if (toggle) toggle.textContent = playing ? "Пауза" : (started ? "Продължи" : "Пусни");
+      if (b) { b.classList.toggle("on", !!playing); b.classList.toggle("ld", !!loading); }
+      var dur = audio && isFinite(audio.duration) ? audio.duration : 0;
+      var cur = audio ? (audio.currentTime || 0) : 0;
+      if (fill) fill.style.width = (dur ? Math.min(100, (cur / dur) * 100) : 0) + "%";
+      if (clock) clock.textContent = fmtTime(cur) + (dur ? " / " + fmtTime(dur) : "");
+    }
+    function get(i) { if (!parts || i >= parts.length) return Promise.resolve(null); if (urls[i]) return Promise.resolve(urls[i]); if (!pend[i]) pend[i] = ttsUrl(parts[i]).then(function (u) { urls[i] = u; return u; }); return pend[i]; }
+    function playAt(i, fromStart) {
+      if (!parts || i >= parts.length) { idx = 0; try { audio.pause(); audio.currentTime = 0; } catch (e) {} playingBtn = null; activeTts = null; sync(); return; }
+      idx = i; loading = true; sync();
+      get(i).then(function (url) {
+        loading = false;
+        if (!url) { sync(); return; }
+        if (audio.getAttribute("src") !== url) audio.src = url;
+        if (fromStart) { try { audio.currentTime = 0; } catch (e) {} }
+        playingBtn = b; activeTts = { audio: audio, sync: sync };
+        var p = audio.play();
+        if (p && p.catch) p.catch(function () { speakLocal(parts.slice(i).join(" "), b); sync(); });
+        get(i + 1).catch(function () {});
+        sync();
+      }).catch(function () { loading = false; speakLocal((parts || []).slice(i).join(" "), b); sync(); });
+    }
+    function startPlay(fromZero) {
+      stopAll(); unlockAudio();
+      bar.hidden = false;
+      parts = parts || chunksOf(plain(m));
+      if (!parts.length) { sync(); return; }
+      if (fromZero) { idx = 0; try { audio.currentTime = 0; } catch (e) {} }
+      playAt(fromZero ? 0 : idx, !!fromZero);
+    }
+    audio.addEventListener("timeupdate", sync);
+    audio.addEventListener("play", sync);
+    audio.addEventListener("pause", sync);
+    audio.addEventListener("ended", function () { if (idx + 1 < (parts || []).length) playAt(idx + 1, true); else { idx = 0; playingBtn = null; activeTts = null; sync(); } });
+    audio.addEventListener("error", function () { if (parts) speakLocal(parts.slice(idx).join(" "), b); sync(); });
+    toggle.onclick = function (e) {
+      e.stopPropagation();
+      if (!audio.paused && !audio.ended) { audio.pause(); playingBtn = null; sync(); return; }
+      if (audio.src && (audio.currentTime > 0.05 || idx > 0) && !audio.ended) {
+        playingBtn = b; activeTts = { audio: audio, sync: sync };
+        var p = audio.play(); if (p && p.catch) p.catch(function () {});
+        sync(); return;
       }
-      play(0);
+      startPlay(false);
+    };
+    replayBtn.onclick = function (e) {
+      e.stopPropagation();
+      bar.hidden = false;
+      parts = parts || chunksOf(plain(m));
+      idx = 0;
+      if (urls[0]) {
+        stopAll(); unlockAudio();
+        audio.src = urls[0];
+        try { audio.currentTime = 0; } catch (err) {}
+        playingBtn = b; activeTts = { audio: audio, sync: sync };
+        var p = audio.play(); if (p && p.catch) p.catch(function () {});
+        sync();
+        return;
+      }
+      startPlay(true);
+    };
+    stopBtn.onclick = function (e) {
+      e.stopPropagation();
+      try { audio.pause(); audio.currentTime = 0; } catch (err) {}
+      idx = 0; playingBtn = null; activeTts = null; b.classList.remove("on", "ld");
+      try { speechSynthesis.cancel(); } catch (err) {}
+      sync();
+    };
+    b.onclick = function () {
+      if (!bar.hidden && audio && !audio.paused && !audio.ended) { audio.pause(); playingBtn = null; sync(); return; }
+      if (!bar.hidden && audio && audio.src && audio.paused && (audio.currentTime > 0.05 || idx > 0)) { toggle.click(); return; }
+      startPlay(!audio.src);
     };
     m.appendChild(b);
+    m.appendChild(bar);
   }
   /* markdown links and bare URLs become real links; PDF links get a download badge */
   /* ---- превод за банка във фонов режим: следи задачата през /api/tools (до 240 s на стъпка), показва „Преведени X от Y“ и накрая
@@ -1461,10 +1531,12 @@
     step();
   }
   function tedAudioUrl(u) {
+    var raw = String(u || "").replace(/&amp;/g, "&").trim();
+    if (/^\/(?:sm|f)\/[\w.-]+\.(wav|mp3|ogg|m4a)(?:[?#].*)?$/i.test(raw)) return raw.split("#")[0];
     try {
-      var x = new URL(String(u || "").replace(/&amp;/g, "&"));
+      var x = new URL(raw);
       if (x.protocol !== "https:" || x.username || x.password) return "";
-      if (!/\.(wav|mp3|ogg)$/i.test(x.pathname)) return "";
+      if (!/\.(wav|mp3|ogg|m4a)$/i.test(x.pathname)) return "";
       return x.href;
     } catch (e) { return ""; }
   }
@@ -1510,6 +1582,7 @@
       if (!url && x.data && /^image\//.test(mime || "image/png")) url = "data:" + (mime || "image/png") + ";base64," + x.data;
       url = srvUrl(url); if (!url || seen[url] || src.indexOf(url) >= 0) return; seen[url] = 1;
       if (/^image\//.test(mime) || isPicUrl(url)) html.push(picHtml(esc(url), esc(name)));
+      else if (/^audio\//.test(mime) || tedAudioUrl(url)) html.push(tedAudioSlot(url) || ('<a class="nda-dl" href="' + esc(url) + '" target="_blank" rel="noopener">' + esc(name) + "</a>"));
       else html.push('<a class="nda-dl" href="' + esc(url) + '" target="_blank" rel="noopener">' + esc(name) + "</a>");
     }
     (Array.isArray(j && j.images) ? j.images : []).forEach(take);
@@ -2745,10 +2818,16 @@
       if (slot.firstChild && slot.removeChild) while (slot.firstChild) slot.removeChild(slot.firstChild);
       else slot.innerHTML = "";
       if (!href) return;
+      if (slot.classList && slot.classList.add) slot.classList.add("ted-audio");
+      else slot.className = ((slot.className || "") + " ted-audio").trim();
       var audio = document.createElement("audio");
       audio.controls = true; audio.preload = "metadata"; audio.setAttribute("src", href);
-      var a = document.createElement("a"); a.className = "nda-dl ted-audio-dl"; a.href = href; a.target = "_blank"; a.rel = "noopener"; a.textContent = "Изтегли аудио";
-      if (slot.appendChild) { slot.appendChild(audio); slot.appendChild(a); }
+      var row = document.createElement("div"); row.className = "ted-audio-row";
+      var replay = document.createElement("button"); replay.type = "button"; replay.className = "ted-audio-replay"; replay.textContent = "Повтори";
+      replay.onclick = function () { try { audio.currentTime = 0; var p = audio.play(); if (p && p.catch) p.catch(function () {}); } catch (err) {} };
+      var a = document.createElement("a"); a.className = "nda-dl ted-audio-dl"; a.href = href; a.target = "_blank"; a.rel = "noopener"; a.setAttribute("download", ""); a.textContent = "Изтегли";
+      if (row.appendChild) { row.appendChild(replay); row.appendChild(a); }
+      if (slot.appendChild) { slot.appendChild(audio); slot.appendChild(row); }
     });
   }
   function hydrateRich(root) {
