@@ -817,24 +817,112 @@ def parse_receipt_fields(ocr_text: str) -> dict[str, str]:
     dt = re.search(r"\b(\d{1,2}[./-]\d{1,2}[./-]\d{2,4})\b", text)
     if dt:
         date = dt.group(1)
-    money = re.search(r"(\d+[.,]\d{2})\s*(?:лв|€|eur|bgn)?", text, re.I)
+    text_no_dates = re.sub(r"\b\d{1,2}[./-]\d{1,2}[./-]\d{2,4}\b", " ", text)
+    money = re.search(
+        r"(?:сума|total|общо|всичко|платено)\s*[:\-]?\s*(\d+(?:[.,]\d{1,2})?)(?:\s*(лв\.?|€|eur|bgn))?",
+        text_no_dates,
+        re.I,
+    )
     if not money:
-        money = re.search(r"(?:сума|total|общо)\s*[:\-]?\s*(\d+(?:[.,]\d{1,2})?)", text, re.I)
+        money = re.search(r"(\d+[.,]\d{2})\s*(лв\.?|€|eur|bgn)", text_no_dates, re.I)
+    if not money:
+        money = re.search(r"\b(\d+[.,]\d{2})\b(?!\.\d)", text_no_dates)
     if money:
         amount = money.group(1)
+        currency = money.group(2) if money.lastindex and money.lastindex >= 2 else None
+        if currency:
+            amount = f"{amount} {currency}"
     if re.search(r"нечетлив|blur|█|░|\?\?\?", text, re.I):
         if number != "нечетливо" and re.search(r"номер.{0,12}(?:нечет|\?)", text, re.I):
             number = "нечетливо"
     return {"number": number, "date": date, "amount": amount}
 
 
-def format_receipt_answer(fields: dict[str, str], ocr_text: str = "") -> str:
+def detect_receipt_blur_notes(raw: bytes) -> list[str]:
+    """Flag receipt bands whose edges are much weaker than the sharpest text band."""
+    from PIL import Image, ImageFilter, ImageStat
+
+    notes: list[str] = []
+    try:
+        with Image.open(io.BytesIO(raw)) as src:
+            gray = src.convert("L")
+    except Exception:  # noqa: BLE001 - unreadable bytes are not a receipt
+        return notes
+    width, height = gray.size
+    if width < 1 or height < 8:
+        return notes
+    band_h = max(1, height // 8)
+    bands: list[dict[str, float | int | bool]] = []
+    for index in range(8):
+        y0 = index * band_h
+        y1 = height if index == 7 else min(height, (index + 1) * band_h)
+        crop = gray.crop((0, y0, width, max(y0 + 1, y1)))
+        lum = ImageStat.Stat(crop)
+        mean_lum = float(lum.mean[0])
+        std_lum = float(lum.stddev[0])
+        edges = crop.filter(ImageFilter.FIND_EDGES)
+        edge_mean = float(ImageStat.Stat(edges).mean[0])
+        bands.append(
+            {
+                "index": index,
+                "mean_lum": mean_lum,
+                "std_lum": std_lum,
+                "edge_mean": edge_mean,
+                "blank": not (mean_lum < 252.0 and std_lum > 4.0),
+            }
+        )
+    content = [band for band in bands if not band["blank"]]
+    if not content:
+        return notes
+    max_edge = max(float(band["edge_mean"]) for band in content)
+    if max_edge <= 8.0:
+        return notes
+    seen: set[str] = set()
+    for band in content:
+        edge_mean = float(band["edge_mean"])
+        std_lum = float(band["std_lum"])
+        if edge_mean / max_edge < 0.35 and std_lum < 38.0:
+            index = int(band["index"])
+            if index <= 2:
+                pos = "горната част"
+            elif index <= 4:
+                pos = "средната част"
+            else:
+                pos = "долната част"
+            if pos in seen:
+                continue
+            seen.add(pos)
+            notes.append(f"Замъглен/нечетлив ред в {pos} на бележката — нечетливо.")
+    return notes
+
+
+def format_receipt_answer(fields: dict[str, str], ocr_text: str = "", blur_notes: list[str] | None = None) -> str:
+    number = fields.get("number") or "нечетливо"
+    date = fields.get("date") or "нечетливо"
+    amount = fields.get("amount") or "нечетливо"
     lines = [
         "Разчетох квитанцията локално:",
-        f"Номер: {fields.get('number') or 'нечетливо'}",
-        f"Дата: {fields.get('date') or 'нечетливо'}",
-        f"Сума: {fields.get('amount') or 'нечетливо'}",
+        f"Номер: {number}",
+        f"Дата: {date}",
+        f"Сума: {amount}",
     ]
+    notes: list[str] = []
+    missing = [
+        label
+        for label, value in (("Номер", number), ("Дата", date), ("Сума", amount))
+        if not value or value == "нечетливо"
+    ]
+    if missing:
+        notes.append(", ".join(missing) + " — нечетливо")
+    for note in blur_notes or []:
+        text = str(note or "").strip()
+        if text and text not in notes:
+            notes.append(text)
+    if notes:
+        illegible = "; ".join(notes)
+    else:
+        illegible = "Няма нечетливи места — всички полета са четливи."
+    lines.append(f"- **Нечетливи места:** {illegible}")
     if ocr_text.strip():
         lines.extend(["", "Прочетен текст:", ocr_text.strip()[:1500]])
     return "\n".join(lines)
