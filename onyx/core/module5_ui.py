@@ -316,7 +316,7 @@ _WEB_ASK_RE = re.compile(
 _VOTE_RE = re.compile(r"гласуван|анкет|\bpoll\b|\bvot(?:e|ing)\b", re.I)
 _COUNTER_RE = re.compile(r"брояч|\bcounter\b", re.I)
 _TIMER_RE = re.compile(r"таймер|\btimer\b", re.I)
-_BETWEEN_RE = re.compile(r"между\s+(.+?)(?:[.?!]|$)", re.I)
+_BETWEEN_RE = re.compile(r"между\s+(.+?)(?:\s+(?:с|със|with)\s+(?:бутон|брояч|процент|нулир|резултат|глас|live|button|counter)|[.?!]|$)", re.I)
 _OPTION_SPLIT_RE = re.compile(r"\s*,\s*|\s+или\s+|\s+и\s+|\s+and\s+|\s*/\s*", re.I)
 
 
