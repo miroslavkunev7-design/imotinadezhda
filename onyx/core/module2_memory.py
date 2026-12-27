@@ -21,6 +21,16 @@ _PROJECT_BLOCK_RE = re.compile(
     r"<project_context\b[^>]*>.*?</project_context>",
     re.DOTALL | re.IGNORECASE,
 )
+_PROJECT_MEMORY_RE = re.compile(
+    r"<project_memory\b([^>]*)>(.*?)</project_memory>",
+    re.DOTALL | re.IGNORECASE,
+)
+_PROJECT_MEMORY_BLOCK_RE = re.compile(
+    r"<project_memory\b[^>]*>.*?</project_memory>",
+    re.DOTALL | re.IGNORECASE,
+)
+_PROJECT_ID_ATTR_RE = re.compile(r"""\bid\s*=\s*["']([^"']+)["']""", re.I)
+_PROJECT_ID_LINE_RE = re.compile(r"project_id:\s*(\S+)", re.I)
 _CODE_RE = re.compile(r"\b[A-ZА-ЯЁ0-9]+(?:-[A-ZА-ЯЁ0-9]+){1,6}\b")
 _CONTAINER_KIND = r"(?:папк\w*|кути\w*|кошниц\w*|чекмедж\w*|кашон\w*|сандъ\w*|щайг\w*)"
 _ITEM_NOUN = r"(?:договор\w*|документ\w*|лист\w*|файл\w*|папк\w*|карт\w*|билет\w*|жетон\w*|монет\w*|ябълк\w*|предмет\w*)"
@@ -65,6 +75,17 @@ _STATE_QUERY_RE = re.compile(
     r"(?:колко|чия|чий|чие|сега|остана|има\s+(?:сега\s+)?в|how\s+many|whose)",
     re.I,
 )
+_INITIAL_STATE_RE = re.compile(
+    r"(?:първо|първата|първият|първото|в\s+началото|първоначалн\w*|изходн\w*|"
+    r"\bfirst\b|originally|initial(?:ly)?|at\s+the\s+(?:start|beginning))",
+    re.I,
+)
+_PROJECT_RECALL_RE = re.compile(
+    r"(?:какво\s+е|кое\s+е|какъв\s+е|каква\s+е|какви\s+са|какво\s+знаеш|"
+    r"какво\s+помниш|какво\s+е\s+записано|кодово\w*\s+име|правил\w*\s+на\s+проекта|"
+    r"в\s+този\s+проект|what\s+is|what's)",
+    re.I,
+)
 _TRANSFER_RE = re.compile(
     r"(?:премест\w*|прехвърл\w*|сложих\w*|пренесох\w*|moved|transferr?ed)",
     re.I,
@@ -85,6 +106,7 @@ _LABELED_ITEM_RE = re.compile(
 _MEMORY_KEEP_RE = re.compile(
     r"(?:<user_preferences>.*?</user_preferences>|"
     r"<project_context\b[^>]*>.*?</project_context>|"
+    r"<project_memory\b[^>]*>.*?</project_memory>|"
     r"Потребителят е запазил следните лични инструкции[\s\S]{0,8000}?(?=\n\n[A-ZА-ЯЁ]|\Z)|"
     r"ДЪЛГОСРОЧНА ПАМЕТ[\s\S]{0,6000}?(?=\n\n[A-ZА-ЯЁ]|\Z)|"
     r"ПО-СТАРИ ЗАПИСИ ОТ ПАМЕТТА[\s\S]{0,6000}?(?=\n\n[A-ZА-ЯЁ]|\Z)|"
@@ -339,26 +361,53 @@ def parse_transfer(text: str) -> dict[str, Any] | None:
     }
 
 
-def track_conversation_state(messages: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
-    state: dict[str, dict[str, Any]] = {}
+def _match_container_row(state: dict[str, dict[str, Any]], token: str) -> dict[str, Any] | None:
+    needle = _fold(token)
+    if not needle:
+        return None
+    return next(
+        (row for key, row in state.items() if key.startswith(needle[:4]) or needle.startswith(key[:4])),
+        None,
+    )
+
+
+def track_conversation_snapshot(messages: list[dict[str, Any]]) -> dict[str, Any]:
+    """Keep first-mention order and original counts beside the live post-transfer counts."""
+    current: dict[str, dict[str, Any]] = {}
+    initial_counts: dict[str, dict[str, Any]] = {}
+    order: list[str] = []
+    first_container: dict[str, Any] | None = None
     for turn in _user_turns(messages):
         for fact in parse_container_facts(turn):
             key = _fold(fact["label"])
-            state[key] = dict(fact)
+            row = dict(fact)
+            if key not in initial_counts:
+                initial_counts[key] = dict(fact)
+                order.append(key)
+                if first_container is None:
+                    first_container = dict(fact)
+            current[key] = row
         transfer = parse_transfer(turn)
         if not transfer:
             continue
-        src = _fold(transfer["src"])
-        dst = _fold(transfer["dst"])
-        src_row = next((row for key, row in state.items() if key.startswith(src[:4]) or src.startswith(key[:4])), None)
-        dst_row = next((row for key, row in state.items() if key.startswith(dst[:4]) or dst.startswith(key[:4])), None)
+        src_row = _match_container_row(current, str(transfer["src"]))
+        dst_row = _match_container_row(current, str(transfer["dst"]))
         if src_row is None or dst_row is None:
             continue
         moved = int(transfer["count"])
         if src_row["count"] >= moved:
             src_row["count"] -= moved
             dst_row["count"] += moved
-    return state
+    return {
+        "current": current,
+        "initial_counts": initial_counts,
+        "first_container": first_container,
+        "order": order,
+    }
+
+
+def track_conversation_state(messages: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
+    return dict(track_conversation_snapshot(messages)["current"])
 
 
 def _mentions_tracked_entity(question: str, state: dict[str, dict[str, Any]], history: str) -> bool:
@@ -391,8 +440,14 @@ def is_conversation_state_turn(messages: list[dict[str, Any]], question: str | N
     if state and (_STATE_QUERY_RE.search(text) or _mentions_tracked_entity(text, state, prior)):
         if re.search(rf"{_CONTAINER_KIND}|{_ITEM_NOUN}|двете|всяка|сега", text, re.I):
             return True
+    if state and _INITIAL_STATE_RE.search(text) and (
+        _mentions_tracked_entity(text, state, prior)
+        or re.search(rf"{_CONTAINER_KIND}|{_ITEM_NOUN}|споменах|папк", text, re.I)
+    ):
+        return True
     if prior and parse_container_facts(prior) and (
         parse_transfer(text) or _STATE_QUERY_RE.search(text) or _CONFIRM_ONLY_RE.search(text)
+        or _INITIAL_STATE_RE.search(text)
     ):
         return True
     return False
@@ -414,10 +469,63 @@ def format_conversation_state(state: dict[str, dict[str, Any]]) -> str:
     return "; ".join(parts) + ("." if parts else "")
 
 
+def _owned_container_title(row: dict[str, Any], *, capitalize: bool = False) -> str:
+    label = str(row.get("label") or "")
+    kind = str(row.get("kind") or "")
+    if capitalize and label:
+        label = label[0].upper() + label[1:]
+    title = f"{label} {kind}".strip() if label else kind
+    owner = str(row.get("owner") or "").strip()
+    return f"{title} (на {owner})" if owner else title
+
+
+def _initial_count_text(row: dict[str, Any]) -> str:
+    singular, plural = _item_forms(str(row.get("item") or "договора"))
+    return bg_count_noun(int(row["count"]), singular, plural)
+
+
+def _named_initial_container(question: str, initial_counts: dict[str, dict[str, Any]]) -> dict[str, Any] | None:
+    folded = _fold(question)
+    for row in initial_counts.values():
+        label = _fold(str(row.get("label") or ""))
+        if label and label[:4] in folded:
+            return row
+        owner = str(row.get("owner") or "").strip()
+        if owner and _fold(owner) in folded:
+            return row
+    return None
+
+
+def answer_initial_conversation_state(question: str, snapshot: dict[str, Any]) -> str | None:
+    initial_counts: dict[str, dict[str, Any]] = snapshot.get("initial_counts") or {}
+    first = snapshot.get("first_container")
+    if not initial_counts and not first:
+        return None
+    asks_first = bool(re.search(r"първ", question or "", re.I))
+    named = _named_initial_container(question, initial_counts)
+    if asks_first and first:
+        title = _owned_container_title(first)
+        kind = str(first.get("kind") or "папка")
+        return (
+            f"Първо споменатата {kind} е {title}, и в началото в нея имаше {_initial_count_text(first)}."
+        )
+    if named:
+        title = _owned_container_title(named)
+        return f"В началото в {title} имаше {_initial_count_text(named)}."
+    if initial_counts:
+        parts = [
+            f"{_owned_container_title(row)}: {_initial_count_text(row)}"
+            for row in initial_counts.values()
+        ]
+        return "В началото: " + "; ".join(parts) + "."
+    return None
+
+
 def answer_conversation_state(messages: list[dict[str, Any]], question: str) -> str | None:
     if not is_conversation_state_turn(messages, question):
         return None
-    state = track_conversation_state(messages)
+    snapshot = track_conversation_snapshot(messages)
+    state = snapshot["current"]
     if _CONFIRM_ONLY_RE.search(question) or (
         _REMEMBER_TURN_RE.search(question) and parse_container_facts(question)
     ):
@@ -429,6 +537,10 @@ def answer_conversation_state(messages: list[dict[str, Any]], question: str) -> 
         return "Запомних за този разговор: " + format_conversation_state(state)
     if parse_transfer(question) and state:
         return "След преместването: " + format_conversation_state(state)
+    if _INITIAL_STATE_RE.search(question) and (snapshot.get("first_container") or snapshot.get("initial_counts")):
+        recalled = answer_initial_conversation_state(question, snapshot)
+        if recalled:
+            return recalled
     if state and _STATE_QUERY_RE.search(question):
         return format_conversation_state(state)
     if state:
@@ -687,12 +799,141 @@ def project_context_block(
     if rules:
         lines.append("Правила на проекта:")
         lines.append(rules[:4000])
+        mem_id = pid or name or "active"
+        lines.append(f'<project_memory id="{mem_id}">')
+        lines.append(rules[:4000])
+        lines.append("</project_memory>")
     lines.append(_PROJECT_CLOSE)
     return "\n".join(lines)
 
 
 def strip_project_context(text: str) -> str:
-    return _PROJECT_BLOCK_RE.sub("", text or "").strip()
+    cleaned = _PROJECT_BLOCK_RE.sub("", text or "")
+    cleaned = _PROJECT_MEMORY_BLOCK_RE.sub("", cleaned)
+    return cleaned.strip()
+
+
+def _project_ids_in(blob: str) -> set[str]:
+    found: set[str] = set()
+    for match in re.finditer(r"<project_context\b([^>]*)>", blob or "", re.I):
+        attr = _PROJECT_ID_ATTR_RE.search(match.group(1) or "")
+        if attr and attr.group(1).strip():
+            found.add(attr.group(1).strip())
+    for match in _PROJECT_ID_LINE_RE.finditer(blob or ""):
+        value = match.group(1).strip().strip("\"'")
+        if value:
+            found.add(value)
+    for match in _PROJECT_MEMORY_RE.finditer(blob or ""):
+        attr = _PROJECT_ID_ATTR_RE.search(match.group(1) or "")
+        if attr and attr.group(1).strip():
+            found.add(attr.group(1).strip())
+    return found
+
+
+def active_project_memory(messages: list[dict[str, Any]]) -> str:
+    """Rules of the single active project. Mixed or leftover foreign scopes yield nothing."""
+    blob = _system_text(messages)
+    ids = _project_ids_in(blob)
+    if len(ids) > 1:
+        return ""
+    blocks = _PROJECT_BLOCK_RE.findall(blob)
+    if len(blocks) > 1:
+        return ""
+    chunks: list[str] = []
+    seen: set[str] = set()
+
+    def add(text: str) -> None:
+        clean = (text or "").strip()
+        key = _fold(clean)
+        if clean and key not in seen:
+            seen.add(key)
+            chunks.append(clean)
+
+    if blocks:
+        block = blocks[0]
+        rules_match = re.search(
+            r"Правила на проекта:\s*(.*?)(?:<project_memory\b|</project_context>|$)",
+            block,
+            re.DOTALL | re.IGNORECASE,
+        )
+        if rules_match:
+            add(rules_match.group(1))
+        for mem in _PROJECT_MEMORY_RE.finditer(block):
+            add(mem.group(2))
+    else:
+        memories = list(_PROJECT_MEMORY_RE.finditer(blob))
+        if len(memories) != 1:
+            return ""
+        add(memories[0].group(2))
+    return "\n".join(chunks).strip()
+
+
+def parse_project_facts(rules: str) -> list[tuple[str, str]]:
+    facts: list[tuple[str, str]] = []
+    for raw in re.split(r"[\n;]+", rules or ""):
+        line = _norm(raw).strip(" -•")
+        if not line:
+            continue
+        match = re.match(r"(.+?)\s+(?:е|са|=|:)\s+(.+)$", line, re.I)
+        if match:
+            facts.append((_norm(match.group(1)), _norm(match.group(2)).strip(" .")))
+        else:
+            facts.append(("", line))
+    return facts
+
+
+def matching_project_fact(question: str, facts: list[tuple[str, str]]) -> tuple[str, str] | None:
+    q = _fold(question)
+    best: tuple[str, str] | None = None
+    best_score = 0
+    skip = {"проекта", "проектът", "проект", "този", "тази", "какво", "кое"}
+    for key, value in facts:
+        if not key:
+            continue
+        tokens = [
+            tok
+            for tok in re.findall(r"[A-Za-zА-Яа-яЁё0-9-]{3,}", key)
+            if _fold(tok) not in skip
+        ]
+        if not tokens:
+            tokens = re.findall(r"[A-Za-zА-Яа-яЁё0-9-]{3,}", key)
+        overlap = [tok for tok in tokens if _fold(tok) in q]
+        score = len(overlap)
+        if _fold(key) in q:
+            score += 3
+        if score > best_score and (score >= 2 or (score >= 1 and _PROJECT_RECALL_RE.search(question or ""))):
+            best = (key, value)
+            best_score = score
+    return best
+
+
+def is_project_rule_recall(question: str, messages: list[dict[str, Any]]) -> bool:
+    if not question or _EXPLICIT_CRM_RE.search(question):
+        return False
+    rules = active_project_memory(messages)
+    if not rules:
+        return False
+    facts = parse_project_facts(rules)
+    if matching_project_fact(question, facts):
+        return True
+    if _PROJECT_RECALL_RE.search(question) and re.search(r"проект", question, re.I):
+        return True
+    return False
+
+
+def answer_project_rule(messages: list[dict[str, Any]], question: str) -> str | None:
+    if not is_project_rule_recall(question, messages):
+        return None
+    rules = active_project_memory(messages)
+    facts = parse_project_facts(rules)
+    hit = matching_project_fact(question, facts)
+    if hit:
+        key, value = hit
+        titled = key[0].upper() + key[1:] if key else key
+        return f"{titled} е {value}."
+    if re.search(r"правил", question or "", re.I):
+        return rules
+    return None
 
 
 def apply_project_scope(
@@ -723,11 +964,19 @@ def apply_project_scope(
 def project_scope_leaks(messages: list[dict[str, Any]], project_id: str | None) -> bool:
     blob = _system_text(messages)
     blocks = _PROJECT_BLOCK_RE.findall(blob)
+    memories = list(_PROJECT_MEMORY_RE.finditer(blob))
     if not project_id:
-        return bool(blocks)
+        return bool(blocks or memories)
     wanted = str(project_id)
     for block in blocks:
         if f'id="{wanted}"' not in block and f"project_id: {wanted}" not in block:
+            return True
+    for mem in memories:
+        attr = _PROJECT_ID_ATTR_RE.search(mem.group(1) or "")
+        mem_id = attr.group(1).strip() if attr else ""
+        if mem_id and mem_id != wanted:
+            return True
+        if not mem_id and wanted not in (mem.group(0) or ""):
             return True
     return False
 
@@ -753,6 +1002,8 @@ def skip_crm_tools(messages: list[dict[str, Any]], question: str | None = None) 
         return True
     if is_cross_chat_recall(text):
         return True
+    if is_project_rule_recall(text, messages):
+        return True
     if _PROJECT_BLOCK_RE.search(_system_text(messages)) and re.search(
         r"правил\w*\s+на\s+проекта|в\s+този\s+проект|project", text, re.I
     ):
@@ -767,13 +1018,21 @@ def module2_prompt_directive(messages: list[dict[str, Any]], question: str | Non
     rules = parse_personal_rules(_history_blob(messages))
     parts: list[str] = []
     if is_conversation_state_turn(messages, text):
-        state = track_conversation_state(messages)
+        tracked = track_conversation_snapshot(messages)
+        state = tracked["current"]
         snapshot = format_conversation_state(state) if state else ""
+        initial = format_conversation_state(tracked["initial_counts"]) if tracked.get("initial_counts") else ""
+        first = tracked.get("first_container") or {}
+        first_label = _owned_container_title(first) if first else ""
         parts.append(
             "МОДУЛ 2 — КОНТЕКСТ НА РАЗГОВОРА: Работи с хипотетичното състояние от текущия разговор "
             "(папки, кутии, кошници, бройки). Не викай CRM инструменти и не питай за липсващи подробности, "
-            "ако числата вече са дадени. Сметни преместванията точно."
+            "ако числата вече са дадени. Сметни преместванията точно. "
+            "Пази и началното състояние: ако питат какво е споменато първо или колко е имало в началото, "
+            "отговори с първоначалния ред и първоначалните бройки, не с текущите след преместване."
             + (f" Текущо състояние: {snapshot}" if snapshot else "")
+            + (f" Начално състояние: {initial}" if initial else "")
+            + (f" Първо спомената: {first_label}" if first_label else "")
         )
     if is_personal_rule_recall(text, rules):
         latest = latest_matching_rule(text, rules) or ""
@@ -802,6 +1061,13 @@ def module2_prompt_directive(messages: list[dict[str, Any]], question: str | Non
             "МОДУЛ 2 — ПРЕДИШЕН РАЗГОВОР: Предай буквално какво е казано за маркера/кода. "
             "Не добавяй рамка за имоти („имотът“) към факти, които не са за имот."
         )
+    if is_project_rule_recall(text, messages):
+        project_rules = active_project_memory(messages)
+        parts.append(
+            "МОДУЛ 2 — АКТИВЕН ПРОЕКТ: Отговори директно от правилата и паметта само на активния проект. "
+            "Не смесвай факти от друг проект или от общия чат."
+            + (f" Правила на активния проект: {project_rules}" if project_rules else "")
+        )
     if rules and not parts:
         parts.append(
             "МОДУЛ 2 — Личните правила и инструкции в системния текст са задължителни за формата на отговора, "
@@ -821,6 +1087,10 @@ def direct_module2_answer(messages: list[dict[str, Any]], question: str | None =
     state_answer = answer_conversation_state(messages, text)
     if state_answer:
         return state_answer
+
+    project_answer = answer_project_rule(messages, text)
+    if project_answer:
+        return project_answer
 
     if is_personal_rule_recall(text, rules):
         ruled = answer_personal_rule(text, rules)
@@ -876,6 +1146,7 @@ def repair_module2_answer(messages: list[dict[str, Any]], question: str, answer:
         or is_inline_summary(text)
         or is_one_sentence_override(text)
         or is_cross_chat_recall(text)
+        or is_project_rule_recall(text, messages)
     ):
         return native
     return repair_cross_chat_answer(text, answer, messages)

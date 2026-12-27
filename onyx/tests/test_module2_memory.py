@@ -14,6 +14,7 @@ from core.module2_memory import (
     parse_personal_rules,
     project_scope_leaks,
     skip_crm_tools,
+    track_conversation_snapshot,
     track_conversation_state,
 )
 from core.site_chat import SiteChat, SiteChatRequest, _needs_tools
@@ -27,6 +28,10 @@ T1 = (
 )
 T2 = "Преместихме 3 договора от синята в зелената папка."
 T3 = "Колко договора има сега в двете папки и чия е всяка?"
+T4 = "Коя папка споменах първо и колко договора имаше в началото?"
+Q13 = "Какво е кодовото име на проекта?"
+RULE13_ALPHA = "кодовото име на проекта е ОРЕЛ-99"
+RULE13_BETA = "кодовото име на проекта е СОКОЛ-11"
 Q10 = "Какво предпочита тестовият клиент М2-КЕДЪР-2712 за оглед?"
 RULE10_OLD = "тестовият клиент М2-КЕДЪР-2712 предпочита оглед само в събота сутрин"
 RULE10_NEW = "тестовият клиент М2-КЕДЪР-2712 предпочита оглед само в неделя следобед"
@@ -157,6 +162,59 @@ def test_native_module2_folder_turns_without_model(settings: Settings) -> None:
     third = _answer(chat, conversation(T1, ("assistant", first), T2, ("assistant", second), T3))
     assert "9 договора" in third and "8 договора" in third
     assert "Мария" in third and "Георги" in third
+    assert chat.llm.calls == 0
+
+
+def test_folder_initial_state_recall_after_transfer() -> None:
+    first = conversation(T1)
+    confirm = direct_module2_answer(first)
+    second = conversation(T1, ("assistant", confirm or ""), T2)
+    moved = direct_module2_answer(second)
+    third = conversation(T1, ("assistant", confirm or ""), T2, ("assistant", moved or ""), T3)
+    current = direct_module2_answer(third)
+    fourth = conversation(
+        T1,
+        ("assistant", confirm or ""),
+        T2,
+        ("assistant", moved or ""),
+        T3,
+        ("assistant", current or ""),
+        T4,
+    )
+    snapshot = track_conversation_snapshot(fourth)
+    assert snapshot["first_container"]["label"] == "синята"
+    assert snapshot["first_container"]["owner"] == "Мария"
+    assert snapshot["initial_counts"]["синята"]["count"] == 12
+    assert snapshot["initial_counts"]["зелената"]["count"] == 5
+    assert snapshot["current"]["синята"]["count"] == 9
+    assert snapshot["current"]["зелената"]["count"] == 8
+    assert skip_crm_tools(fourth) is True
+    assert _needs_tools(fourth, TOOLS) is False
+    recalled = direct_module2_answer(fourth)
+    assert recalled is not None
+    folded = recalled.casefold()
+    assert "синята" in folded
+    assert "мария" in folded
+    assert "12" in recalled
+    assert "първо" in folded
+    assert "начало" in folded
+    assert "9 договора" not in recalled
+    assert "8 договора" not in recalled
+
+
+def test_native_folder_initial_recall_without_model(settings: Settings) -> None:
+    chat = SiteChat(settings, BoomLLM())
+    first = _answer(chat, conversation(T1))
+    second = _answer(chat, conversation(T1, ("assistant", first), T2))
+    third = _answer(chat, conversation(T1, ("assistant", first), T2, ("assistant", second), T3))
+    fourth = _answer(
+        chat,
+        conversation(T1, ("assistant", first), T2, ("assistant", second), T3, ("assistant", third), T4),
+    )
+    assert "синята" in fourth.casefold()
+    assert "Мария" in fourth
+    assert "12" in fourth
+    assert "9 договора" not in fourth
     assert chat.llm.calls == 0
 
 
@@ -296,6 +354,71 @@ def test_site_chat_request_accepts_project_fields_and_prepares_scope(settings: S
     assert "в този проект отговаряй с Бета" in other_blob
     assert "в този проект отговаряй с Алфа" not in other_blob
     assert "proj-alpha" not in other_blob
+
+
+def test_active_project_rule_recall_answers_directly_without_leak() -> None:
+    leftover = conversation(
+        Q13,
+        system=(
+            'Общ чат.\n<project_context id="proj-beta" name="Бета">'
+            f"Правила на проекта:\n{RULE13_BETA}</project_context>"
+        ),
+    )
+    scoped = apply_project_scope(leftover, "proj-alpha", "Алфа", RULE13_ALPHA)
+    blob = "\n".join(str(item.get("content") or "") for item in scoped)
+    assert "ОРЕЛ-99" in blob
+    assert "СОКОЛ-11" not in blob
+    assert "<project_memory" in blob
+    assert project_scope_leaks(scoped, "proj-alpha") is False
+    assert skip_crm_tools(scoped) is True
+    assert _needs_tools(scoped, TOOLS) is False
+    answer = direct_module2_answer(scoped)
+    assert answer is not None
+    assert "ОРЕЛ-99" in answer
+    assert "СОКОЛ-11" not in answer
+    assert "кодовото име" in answer.casefold()
+
+    switched = apply_project_scope(scoped, "proj-beta", "Бета", RULE13_BETA)
+    switched_answer = direct_module2_answer(switched)
+    assert switched_answer is not None
+    assert "СОКОЛ-11" in switched_answer
+    assert "ОРЕЛ-99" not in switched_answer
+    assert project_scope_leaks(switched, "proj-beta") is False
+
+    general = apply_project_scope(scoped, None, None, None)
+    assert direct_module2_answer(general) is None
+    assert "ОРЕЛ-99" not in "\n".join(str(item.get("content") or "") for item in general)
+
+
+def test_native_project_rule_recall_without_model(settings: Settings) -> None:
+    chat = SiteChat(settings, BoomLLM())
+    text = _answer(
+        chat,
+        conversation(Q13, system="Ти си Тед."),
+        project_id="proj-alpha",
+        project_name="Алфа",
+        project_rules=RULE13_ALPHA,
+    )
+    assert "ОРЕЛ-99" in text
+    assert "СОКОЛ-11" not in text
+    assert chat.llm.calls == 0
+
+    other = _answer(
+        chat,
+        conversation(
+            Q13,
+            system=(
+                '<project_context id="proj-alpha" name="Алфа">'
+                f"Правила на проекта:\n{RULE13_ALPHA}</project_context>"
+            ),
+        ),
+        project_id="proj-beta",
+        project_name="Бета",
+        project_rules=RULE13_BETA,
+    )
+    assert "СОКОЛ-11" in other
+    assert "ОРЕЛ-99" not in other
+    assert chat.llm.calls == 0
 
 
 # --------------------------------------------------------------------------- №14 inline object summary table
