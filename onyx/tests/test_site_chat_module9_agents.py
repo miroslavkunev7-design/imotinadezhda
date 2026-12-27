@@ -84,8 +84,10 @@ def test_pdf_banner_is_full_width_blue_on_page_one_only(tmp_path: Path) -> None:
     artifact = {
         "label": language_label("nl"),
         "title": "Договор",
+        "source_lang": "nl",
         "target_lang": "bg",
-        "footer": "Onyx · Документи",
+        "doc_name": "huurcontract",
+        "footer": "Превод – huurcontract",
         "pages": [
             {"blocks": [{"kind": "p", "text": "Първа страница на превода."}], "title": ""},
             {"blocks": [{"kind": "p", "text": "Втора страница на превода."}], "title": ""},
@@ -112,9 +114,50 @@ def test_pdf_banner_is_full_width_blue_on_page_one_only(tmp_path: Path) -> None:
     assert len(pages) == 2
     assert pages[0].count("Превод от нидерландски на български език") == 1
     assert "Превод от" not in pages[1]
+    assert "— Оригинал, стр. 1 —" in pages[0]
+    assert "— Оригинал, стр. 2 —" in pages[1]
+    assert "ДЕКЛАРАЦИЯ НА ПРЕВОДАЧА" not in pages[0]
+    assert "Аз, долуподписаният/ата" not in pages[0]
+    assert "ДЕКЛАРАЦИЯ НА ПРЕВОДАЧА" in pages[-1]
+    assert "Аз, долуподписаният/ата" in pages[-1]
+    assert "от нидерландски на български език" in pages[-1]
+    assert "„huurcontract“" in pages[-1]
+    assert "Превод – huurcontract" in html
+    assert "counter(page)" in html and "counter(pages)" in html
     headed = render_html(artifact, with_letterhead=True)
     assert '"Тина 96" ЕООД' in headed
     assert headed.count('class="source-label"') == 1
+    headed_pdf = tmp_path / "prevod-letterhead.pdf"
+    write_pdf(headed, headed_pdf)
+    headed_pages = _pdf_pages(headed_pdf)
+    assert '"Тина 96" ЕООД' in headed_pages[0]
+    assert all('"Тина 96" ЕООД' not in page for page in headed_pages[1:])
+    plain_pdf = tmp_path / "prevod-plain.pdf"
+    write_pdf(render_html(artifact, with_letterhead=False), plain_pdf)
+    assert all('"Тина 96" ЕООД' not in page for page in _pdf_pages(plain_pdf))
+
+
+def test_unknown_source_declaration_omits_from_language(tmp_path: Path) -> None:
+    artifact = {
+        "label": language_label("unknown"),
+        "title": "Бележка",
+        "source_lang": "unknown",
+        "target_lang": "bg",
+        "doc_name": "note",
+        "footer": "Превод – note",
+        "pages": [{"blocks": [{"kind": "p", "text": "Кратък превод."}], "title": ""}],
+    }
+    html = render_html(artifact, with_letterhead=False)
+    assert "извършеният от мен превод на български език" in html
+    assert "превод от unknown" not in html
+    assert "Оригинал, стр." not in html
+    pdf = tmp_path / "note.pdf"
+    write_pdf(html, pdf)
+    pages = _pdf_pages(pdf)
+    assert len(pages) == 1
+    assert "Превод на български език" in pages[0]
+    assert "ДЕКЛАРАЦИЯ НА ПРЕВОДАЧА" in pages[0]
+    assert "Аз, долуподписаният/ата" in pages[0]
 
 
 def test_bind_native_is_wired_in_create_app(client) -> None:

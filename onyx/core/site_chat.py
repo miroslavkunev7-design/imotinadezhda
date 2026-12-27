@@ -5532,7 +5532,7 @@ class SiteChat:
         if not translated_pages:
             return "Локалният превод не върна текст."
         letterhead = bool(args.get("letterhead"))
-        pdf = await asyncio.to_thread(render_translation_pdf, translated_pages, source_lang, target, letterhead)
+        pdf = await asyncio.to_thread(render_translation_pdf, translated_pages, source_lang, target, letterhead, name)
         url = save_site_file(self.settings, pdf, "pdf", _ascii_name("prevod " + Path(name).stem, "pdf", "prevod"))
         seconds = round(time.monotonic() - started, 1)
         from core.tools.pdf_translate import language_label
@@ -7248,7 +7248,9 @@ def _translated_blocks(text: str) -> list[dict[str, Any]]:
     return blocks
 
 
-def render_translation_pdf(pages: list[str], source_lang: str, target: str = "bg", letterhead: bool = False) -> bytes:
+def render_translation_pdf(
+    pages: list[str], source_lang: str, target: str = "bg", letterhead: bool = False, doc_name: str = ""
+) -> bytes:
     """Corporate PDF with only the translated pages; the blue translation banner only on page 1; letterhead only when asked."""
     import tempfile
 
@@ -7257,11 +7259,14 @@ def render_translation_pdf(pages: list[str], source_lang: str, target: str = "bg
     sheets = [{"blocks": blocks, "title": ""} for blocks in (_translated_blocks(page) for page in pages) if blocks]
     if not sheets:
         sheets = [{"blocks": [{"kind": "p", "text": ""}], "title": ""}]
+    stem = Path(doc_name).stem if doc_name else "prevod"
     artifact = {
         "label": language_label(source_lang, target),
         "title": "Превод",
+        "source_lang": source_lang,
         "target_lang": target,
-        "footer": "Onyx · Документи",
+        "doc_name": stem if doc_name else "",
+        "footer": f"Превод – {stem}",
         "pages": sheets,
     }
     html_text = render_html(artifact, bool(letterhead))
