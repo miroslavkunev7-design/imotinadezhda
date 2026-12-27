@@ -1,7 +1,9 @@
 """A translated document as a clean corporate PDF, and the letterhead of the agency when it is asked for.
 
-The rules of the owner: „Превод от <език>“ stands only on the first page, right before the translation; only the
-translated pages are in the file; the letterhead of „Тина 96“ comes only with the words „сложи шапка“.
+The rules of the owner: „Превод от <език> на български език“ stands only on the first page, in a full-width blue
+banner, right before the translation; a multi-page original is marked „— Оригинал, стр. N —“; the translator
+declaration stands only at the end of the last page; only the translated pages are in the file; the letterhead of
+„Тина 96“ comes only with the words „сложи шапка“.
 """
 
 from __future__ import annotations
@@ -44,9 +46,10 @@ class PdfTranslateError(RuntimeError):
 
 
 def language_label(code: str, target: str = "bg") -> str:
-    """„Превод от нидерландски“. When the language could not be told, only „Превод“."""
+    """„Превод от нидерландски на български език“. Unknown source: „Превод на български език“."""
     if target == "bg":
-        return f"Превод от {name_bg(code)}" if name_bg(code) else "Превод"
+        named = name_bg(code)
+        return f"Превод от {named} на български език" if named else "Превод на български език"
     if target == "en":
         return f"Translation from {name_en(code)}" if name_en(code) else "Translation"
     return _TRANSLATION.get(target, "Translation")
@@ -148,6 +151,45 @@ def _blocks_html(blocks: list[dict[str, Any]]) -> str:
     return "".join(parts)
 
 
+def _doc_stem(artifact: dict[str, Any]) -> str:
+    raw = str(artifact.get("doc_name") or artifact.get("source_path") or artifact.get("pdf_name") or "").strip()
+    return Path(raw).stem if raw else ""
+
+
+def original_page_marker(number: int) -> str:
+    return f"— Оригинал, стр. {number} —"
+
+
+def translator_declaration(artifact: dict[str, Any], page_count: int) -> tuple[str, str, str]:
+    """The last-page declaration, in the same words as the agency translation PDF."""
+    source = name_bg(str(artifact.get("source_lang") or ""))
+    target = name_bg(str(artifact.get("target_lang") or "bg")) or "български"
+    langs = f"от {source} на {target} език" if source else f"на {target} език"
+    doc_name = _doc_stem(artifact)
+    named = f" („{doc_name}“)" if doc_name else ""
+    pages_word = "страница" if page_count == 1 else "страници"
+    body = (
+        "Аз, долуподписаният/ата ........................................................................................, "
+        f"декларирам, че извършеният от мен превод {langs} на приложения документ{named}, "
+        f"състоящ се от {page_count} {pages_word}, е пълен и верен спрямо оригиналния документ."
+    )
+    sign = "Дата: ............................      Преводач: .............................................      Подпис: ............................"
+    return "ДЕКЛАРАЦИЯ НА ПРЕВОДАЧА", body, sign
+
+
+def _declaration_html(artifact: dict[str, Any], page_count: int) -> str:
+    if str(artifact.get("target_lang") or "bg") != "bg":
+        return ""
+    title, body, sign = translator_declaration(artifact, page_count)
+    return (
+        '<div class="translator-declaration">'
+        f'<p class="decl-title">{html.escape(title)}</p>'
+        f"<p>{html.escape(body)}</p>"
+        f'<p class="decl-sign">{html.escape(sign)}</p>'
+        "</div>"
+    )
+
+
 def _page_html(page: dict[str, Any], artifact: dict[str, Any]) -> str:
     if page.get("blocks") is not None:
         return _blocks_html(page["blocks"])
@@ -158,11 +200,18 @@ def _page_html(page: dict[str, Any], artifact: dict[str, Any]) -> str:
 
 
 def render_html(artifact: dict[str, Any], with_letterhead: bool) -> str:
+    pages = list(artifact.get("pages") or [])
     sheets = []
-    for index, page in enumerate(artifact.get("pages") or []):
+    for index, page in enumerate(pages):
         head = _letterhead_html() if index == 0 and with_letterhead else ""
         label = f'<p class="source-label">{html.escape(artifact["label"])}</p>' if index == 0 else ""
-        sheets.append(f'<section class="sheet">{head}{label}{_page_html(page, artifact)}</section>')
+        marker = (
+            f'<p class="orig-page">{html.escape(original_page_marker(index + 1))}</p>'
+            if len(pages) > 1
+            else ""
+        )
+        declaration = _declaration_html(artifact, len(pages)) if index == len(pages) - 1 else ""
+        sheets.append(f'<section class="sheet">{head}{label}{marker}{_page_html(page, artifact)}{declaration}</section>')
     footer_left = html.escape(str(artifact.get("footer") or "Onyx · Документи")).replace("\\", "").replace("\n", " ")
     language = str(artifact.get("target_lang") or "bg")
     before, between = _PAGE_WORDS.get(language, ("", " / "))
@@ -188,7 +237,12 @@ p {{ margin: 0 0 7px 0; orphans: 2; widows: 2; }}
 ul {{ margin: 0 0 8px 0; padding-left: 18px; }}
 li {{ margin: 0 0 3px 0; }}
 li::marker {{ color: #164C86; }}
-.source-label {{ color: #164C86; font-size: 9pt; font-weight: 700; margin: 0 0 6px 0; }}
+.source-label {{ display: block; width: 100%; box-sizing: border-box; background: #164C86; color: #FFFFFF; text-align: center; font-size: 9.5pt; font-weight: 700; padding: 5px 12px; margin: 0 0 12px 0; border-radius: 2px; }}
+.orig-page {{ color: #64748B; font-size: 7.5pt; margin: 0 0 6px 0; }}
+.translator-declaration {{ break-inside: avoid; margin-top: 18px; }}
+.translator-declaration p {{ font-size: 9.5pt; }}
+.translator-declaration p.decl-title {{ font-weight: 700; font-size: 10.5pt; margin: 0 0 8px 0; }}
+.translator-declaration p.decl-sign {{ font-size: 9.5pt; margin-top: 16px; letter-spacing: 0.01em; }}
 .body {{ font-size: 11pt; line-height: 1.45; }}
 table {{ width: 100%; border-collapse: collapse; margin: 4px 0 10px 0; }}
 th {{ color: #164C86; text-align: left; border-bottom: 1px solid #164C86; padding: 4px 8px 4px 0; }}
@@ -319,7 +373,8 @@ async def translate_document_pdf(
         "target_lang": target,
         "label": language_label(original, target),
         "title": title[:120],
-        "footer": "Onyx · Документи" if target == "bg" else "Onyx",
+        "doc_name": source.stem,
+        "footer": f"Превод – {stem}" if target == "bg" else "Onyx",
         "pages": [
             {
                 "title": next((block.text for block in page if block.kind in {"h1", "h2"}), title)[:80],
@@ -417,6 +472,8 @@ __all__ = [
     "detect_language",
     "language_label",
     "open_document",
+    "original_page_marker",
     "render_html",
+    "translator_declaration",
     "translate_document_pdf",
 ]

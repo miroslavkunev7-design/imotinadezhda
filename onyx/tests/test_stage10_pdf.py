@@ -14,7 +14,7 @@ def _pdf_text(path: Path) -> tuple[str, list[str]]:
 
 def test_detect_dutch_label() -> None:
     assert detect_language("Dit is een contract van de huurder voor het huis.") == "nl"
-    assert language_label("nl") == "Превод от нидерландски"
+    assert language_label("nl") == "Превод от нидерландски на български език"
 
 
 def test_translate_pdf_and_letterhead(client: TestClient, auth_header: dict[str, str], settings) -> None:
