@@ -48,6 +48,17 @@ _FILE_GEN_RE = re.compile(
     r")",
     re.IGNORECASE,
 )
+# „уеб приложение“ / „web app“ is a Module 5 mini-app, not a web-research turn.
+_MODULE5_UI_RE = re.compile(
+    r"(?:"
+    r"уеб\s+приложени|мини\s+приложени|"
+    r"\bweb\s*apps?\b|\bmini\s*apps?\b|"
+    r"приложени\w*\s+за\s+гласуван|гласуване\s+между|"
+    r"интерактивен\s+брояч|таймер\s+приложени|"
+    r"географск\w*\s+карт|редактируем\w*\s+(?:текстов\w*\s+)?блок"
+    r")",
+    re.IGNORECASE,
+)
 _PROJECT_RULE_RE = re.compile(
     r"(?:правил\w*\s+на\s+проекта|кодовото\s+име\s+на\s+проекта|в\s+този\s+проект)",
     re.IGNORECASE,
@@ -122,6 +133,8 @@ def is_module3_research_turn(text: str) -> bool:
     if not question:
         return False
     if is_crm_or_memory_turn(question) or _FILE_GEN_RE.search(question):
+        return False
+    if _MODULE5_UI_RE.search(question):
         return False
     return bool(_RESEARCH_RE.search(question))
 

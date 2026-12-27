@@ -82,6 +82,7 @@ from core.module3_research import (
     repair_module3_answer,
 )
 from core.module4_code import is_module4_code_turn, run_module4_turn
+from core.module5_ui import try_module5_ui
 from core.naming import PUBLIC_MODEL, about_models, own_name
 from core.tools.code_sandbox import SandboxError, run_code_sandbox as local_code_sandbox
 from core.tools.web_search import WebSearchError, web_search as local_web_search
@@ -3836,6 +3837,8 @@ class SiteChat:
                         if native is None:
                             native = await self._native_module4(prepared)
                         if native is None:
+                            native = self._native_module5(prepared)
+                        if native is None:
                             native = self._native_calculator(prepared)
                         if native is None:
                             native = await self._native_chart(body, prepared)
@@ -3927,6 +3930,8 @@ class SiteChat:
                             native = await self._native_module3(prepared)
                         if native is None:
                             native = await self._native_module4(prepared)
+                        if native is None:
+                            native = self._native_module5(prepared)
                         if native is None:
                             native = self._native_calculator(prepared)
                         if native is None:
@@ -4130,6 +4135,8 @@ class SiteChat:
         if not messages or messages[-1].get("role") != "user":
             return None
         question = _question_only(_extract_user_text(messages))
+        if try_module5_ui(question) is not None:
+            return None
         if not is_module3_research_turn(question):
             return None
         if computer_intent(question, messages) is not None:
@@ -4176,6 +4183,24 @@ class SiteChat:
         if not content:
             return None
         message = {"role": "assistant", "content": content, "_grounded": True}
+        return message, {"prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0, "reason": "stop"}
+
+    def _native_module5(self, prepared: _Prepared) -> tuple[dict[str, Any], dict[str, Any]] | None:
+        """Module 5 items 33/34/35: map, web_app and canvas ui_blocks without a model call."""
+        messages = prepared.messages
+        if not messages or messages[-1].get("role") != "user":
+            return None
+        question = _question_only(_extract_user_text(messages))
+        found = try_module5_ui(question)
+        if found is None:
+            return None
+        content, blocks = found
+        message = {
+            "role": "assistant",
+            "content": content,
+            "ui_blocks": list(blocks),
+            "_grounded": True,
+        }
         return message, {"prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0, "reason": "stop"}
 
     async def _run_python_in_sandbox(self, code: str) -> dict[str, Any]:

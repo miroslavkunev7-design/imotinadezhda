@@ -17,6 +17,7 @@ import pytest
 from core.config import Settings
 from core.module4_code import (
     classify_module4_intent,
+    default_exec_script,
     is_module4_code_turn,
     parse_category_pairs,
 )
@@ -30,6 +31,10 @@ Q22 = (
 )
 Q25 = "Анализирай данните: червено 7, синьо 4, червено 6. Дай общо по категории, водещата и преднината."
 Q27 = "Напиши функция на Python, която обръща дума, и я изпълни за „слива“."
+Q21_RANGE = (
+    "Изпълни Python код, който пресмята сумата на числата от 1 до 10, "
+    "и покажи изхода, кода за изход и версията на Python."
+)
 
 CRM = "Покажи активните имоти в Шумен и клиента Иван."
 MEMORY = "Запомни за този разговор: синята папка е на Мария."
@@ -169,6 +174,20 @@ def test_parse_repeated_category_pairs() -> None:
 
 
 # --------------------------------------------------------------------------- №21 №22 №25 №27
+
+
+def test_item_21_range_sum_uses_inclusive_range_not_endpoint_sum(
+    settings: Settings, sandbox: list[str]
+) -> None:
+    script = default_exec_script(Q21_RANGE)
+    assert "sum(range(1, 11))" in script
+    assert "sum([1, 10])" not in script
+    content = _answer(settings, Q21_RANGE)
+    assert sandbox, "run_code_sandbox must be called"
+    assert any("sum(range(1, 11))" in code for code in sandbox)
+    assert re.search(r"(?m)^55$", content)
+    assert not re.search(r"(?m)^11$", content)
+    assert "Код за изход: 0" in content
 
 
 def test_item_21_reports_real_stdout_exit_version_container_and_run_id(
