@@ -11,7 +11,12 @@ const norm = value => String(value || "").normalize("NFKC").replace(/\s+/gu, " "
 const safeId = id => typeof id === "string" && /^[a-zA-Z0-9_-]{1,128}$/.test(id);
 function prefix(ctx) {
   if (!safeId(ctx?.userId) || !safeId(ctx?.tenantId)) throw Error("scope");
-  return "tedlearn:v1:" + digest([ctx.tenantId,ctx.userId]) + ":";
+  const base = "tedlearn:v1:" + digest([ctx.tenantId,ctx.userId]) + ":";
+  if (ctx?.projectId) {
+    if (!safeId(ctx.projectId)) throw Error("scope");
+    return base + "p:" + ctx.projectId + ":";
+  }
+  return base;
 }
 // One key per instruction, so parallel saves cannot overwrite unrelated items.
 // nd_secrets.value uses the same JSON object storage as the CRM mail settings.
@@ -46,7 +51,8 @@ async function list(ctx) {
   const scope = prefix(ctx);
   const rows = await request("nd_secrets?select=key,value&key=like." + encodeURIComponent(scope) +
     "*&order=updated_at.desc&limit=" + (MAX_ITEMS + 1));
-  return rows.map(({key,value}) => {
+  const scoped = ctx?.projectId ? rows : rows.filter(({key}) => !String(key || "").includes(":p:"));
+  return scoped.map(({key,value}) => {
     const item = itemFor(value?.kind,value?.text);
     if (key !== scope + item.id) throw Error("scope");
     return item;
@@ -61,8 +67,8 @@ async function write(ctx, item, remove) {
       norm(rows[0].value?.text) !== norm(item.text)) throw Error("write");
 }
 
-const kindOf = label => /правил/iu.test(label) ? "rule" : "skill";
-const kindPattern = /(?:(?:постоян(?:но|ен|ни|ния|ият|ните)|лично|ново|мой|този|това)\s+)?(?:правил(?:о|а|ото|ата)|умени(?:е|я|ето|ята)|скил(?:л|с|лс)?(?:а|ът|ове|овете)?|skills?|(?:начин(?:а|ът)?|процес(?:а|ът)?|метод(?:а|ът)?)\s+на\s+работа|работ(?:ен|ния|ният)\s+процес)/iu.source;
+const kindOf = label => /правил|инструкци/iu.test(label) ? "rule" : "skill";
+const kindPattern = /(?:(?:постоян(?:но|ен|ни|ния|ият|ните)|лично|лична|личната|ново|нова|мой|моята|този|това|тази)\s+)?(?:правил(?:ото|ата|о|а)|личн(?:ата|ите|а|и)\s+инструкци(?:ята|ите|я|и)|инструкци(?:ята|ите|я|и)|умени(?:ето|ята|е|я)|скил(?:л|с|лс)?(?:овете|ове|ът|а)?|skills?|(?:начин(?:ът|а)?|процес(?:ът|а)?|метод(?:ът|а)?)\s+на\s+работа|работ(?:ният|ния|ен)\s+процес)/iu.source;
 const start = new RegExp(/^(?:(?:това|го|я|ги|така|тези стъпки|този процес|тази процедура|този начин на работа|начина на работа)\s+)?(?:като\s+)?/iu.source + "(" + kindPattern + ")" + /(?=$|[\s:.,!–—-])/.source, "iu");
 const end = new RegExp("\\s+като\\s+(" + kindPattern + ")[.!]*$","iu");
 const alias = new RegExp(/^(?:и|или)\s+(?:като\s+)?/iu.source + kindPattern + /(?=$|[\s:.,!–—-])/.source,"iu");
@@ -73,15 +79,29 @@ function command(value) {
   const show = /^(?:(?:покажи|изброй|дай|кажи|припомни)(?: ми)?|списък(?: с| на)?|какви|кои са)\s+(?:(?:моите|научените|научени|записаните|запомнените|запазените|постоянните|постоянни|личните|си|ти)\s+)*(правила(?:та)?|умения(?:та)?|скил(?:л|с)?(?:ове|овете)?|начини(?:те)? на работа)(?:\s+и\s+(умения(?:та)?|правила(?:та)?|скилове))?(?:\s+(?:(?:си|ми)\s+)?(?:научи(?:л)?|имаш|запомни(?:л)?|запазил|помниш|за мен|от мен|ми|ти)){0,2}[.?!]*$/iu.exec(s);
   if (show) return {op:"list",kind:show[2] ? "" : kindOf(show[1])};
   if (/^(?:какво (?:си научил|си запомнил|научи|помниш) от мен|покажи наученото)[.?!]*$/iu.test(s)) return {op:"list",kind:""};
+  const update = /^(?:промени|обнови|поправи|смени)\s+(?:(?:личното|лично|постоянното|постоянно|моето|това|тази)\s+)?(?:правил(?:ото|о)|личн(?:ата|а)\s+инструкци(?:ята|я)|инструкци(?:ята|я))\s*(?:за\s+)?(.+)$/iu.exec(s);
+  if (update) {
+    const rest = strip(update[1]);
+    const split = /^(.{1,120}?)\s*:\s*(.+)$/u.exec(rest) || /^(.{1,120}?)\s+[–—-]\s+(.+)$/u.exec(rest);
+    if (split) return {op:"update",kind:"rule",query:strip(split[1]),body:strip(split[2])};
+    return {op:"update",kind:"rule",query:rest,body:""};
+  }
   const forget = /^(?:забрави|премахни|махни|изтрий|деинсталирай)\s+(.+)$/iu.exec(s);
   if (forget) {
     const kind = start.exec(forget[1]);
     if (kind) return {op:"forget",kind:kindOf(kind[1]),query:strip(forget[1].slice(kind[0].length)).replace(/^(?:за|с име)\s+/iu,"")};
   }
   s = s.replace(/^искам\s+(?:(?:това|го)\s+)?да\s+(?:го\s+)?/iu,"");
+  const personalLead = /^(?:запомни|запамети|запази|запиши)?\s*(?:нова\s+)?личн(?:а|ата)\s+инструкци(?:я|ята)\s*:?\s*/iu.exec(s);
+  if (personalLead && /личн(?:а|ата)\s+инструкци/iu.test(s)) {
+    const body = strip(s.slice(personalLead[0].length));
+    if (body) return {op:"save",kind:"rule",body};
+  }
   const imperative = /^(запомни(?:ш)?|запамети(?:ш)?|запази(?:ш)?|запиши|запишеш|научи(?:ш)?|инсталирай)(?=$|[\s:,!])/iu.exec(s);
   if (imperative) {
     const body = strip(s.slice(imperative[0].length));
+    const personal = /^(?:нова\s+)?личн(?:а|ата)\s+инструкци(?:я|ята)\s*:?\s*/iu.exec(body);
+    if (personal) return {op:"save",kind:"rule",body:strip(body.slice(personal[0].length))};
     const head = start.exec(body);
     if (head) {
       // A reference with a name needs the prior user task, never the model reply.
@@ -99,7 +119,7 @@ function command(value) {
   }
   if (/^(?:отсега нататък |занапред |оттук нататък )?(?:винаги|никога)\s+/iu.test(s) && !s.endsWith("?") && !/(?:винаги|никога)\s+(?:ли|съм|сме|не съм|не сме)\s/iu.test(s))
     return {op:"save",kind:"rule",body:s};
-  const fixed = /^(?:постоянно правило|ново умение|постоянен начин на работа)\s*:\s*/iu.exec(s);
+  const fixed = /^(?:постоянно правило|ново умение|постоянен начин на работа|(?:нова\s+)?лична инструкция)\s*:\s*/iu.exec(s);
   if (fixed) return {op:"save",kind:kindOf(fixed[0]),body:strip(s.slice(fixed[0].length))};
   return null;
 }
@@ -111,7 +131,8 @@ const stems = [
   /^(?:имейл|мейл|писм|пощ|email|mail)/u, /^(?:фактур|invoice)/u,
   /^(?:изготв|създа|направ|генери)/u, /^(?:таблиц|excel|xlsx)/u,
   /^(?:договор|контракт)/u, /^(?:извлечен|извлече)/u, /^(?:оферт|обяв)/u,
-  /^(?:купува|покупк)/u, /^(?:разписк|квитанц)/u, /^(?:оглед|посещен)/u
+  /^(?:купува|покупк)/u, /^(?:разписк|квитанц)/u, /^(?:оглед|посещен)/u,
+  /^(?:сравн)/u, /^(?:имот)/u, /^(?:обект)/u, /^(?:резюм)/u
 ];
 const noise = /^(?:както|когато|какво|винаги|никога|нови|ново|новия|това|тези|този|тази|който|които|преди|след|също|после|можеш|искам|трябва|моля|само|всички|всяка|всичко|всеки|задача|имам|като|умение|работа|днес|направи|първо|следващия|директно|тогава|запази|сега|ползвай|използвай|върни|прати|покажи|прикачи|добави)$/u;
 function terms(text) {
@@ -123,6 +144,30 @@ function terms(text) {
     result.add(i >= 0 ? "-" + i : token.replace(/(?:ите|ове|ата|ята|ия|ът|та|то|[иае])$/u,"").slice(0,7));
   }
   return result;
+}
+function tokenHit(keys, token) {
+  if (keys.has(token)) return true;
+  for (const k of keys) if (k.length >= 4 && token.length >= 4 && (k.startsWith(token) || token.startsWith(k))) return true;
+  return false;
+}
+function matchItems(items, query) {
+  const q = norm(query).replace(/^[#„“"«]+|["”»!.]+$/gu,"");
+  if (!q) return [];
+  const exact = items.filter(i=>q===i.id || norm(i.title)===q || norm(i.text)===q);
+  if (exact.length) return exact;
+  const qTerms = terms(q);
+  const scored = items.map(item => {
+    const hay = norm(item.title + " " + item.text);
+    if (q.length >= 3 && hay.includes(q)) return {item, n: 100};
+    const keys = terms(item.text + " " + item.title);
+    let n = 0;
+    for (const k of qTerms) if (tokenHit(keys, k) || hay.includes(k)) n += 1;
+    const need = qTerms.size <= 1 ? 1 : Math.min(2, qTerms.size);
+    return {item, n: n >= need ? n : 0};
+  }).filter(x => x.n).sort((a,b) => b.n - a.n);
+  if (!scored.length) return [];
+  const best = scored[0].n;
+  return scored.filter(x => x.n === best).map(x => x.item);
 }
 function choose(items, question) {
   const request = terms(question);
@@ -174,15 +219,27 @@ async function turn(ctx, messages) {
   if (!cmd) return {handled:false,...await context(ctx,last.text)};
   try {
     prefix(ctx);
-    if (cmd.op==="save") {
+    if (cmd.op==="save" || cmd.op==="update") {
       const task = refer(cmd.body) ? await previous(ctx,messages) : cmd.body;
-      const body = cmd.title ? cmd.title + "\n" + task : task;
+      let body = cmd.title ? cmd.title + "\n" + task : task;
+      if (cmd.op==="update") {
+        if (!cmd.query) return reply("clarify","Кажи кое правило да променя и новия текст след двоеточие.");
+        if (!task || task.length<4) return reply("clarify","Напиши новото правило след двоеточие. Старото още е активно.");
+        if (cmd.query && !norm(body).includes(norm(cmd.query))) body = cmd.query + ": " + body;
+      }
       if (!task || refer(task) || task.length<4) return reply("clarify","Опиши стъпките със свои думи след „Запази като умение“ или „Запази като постоянно правило“.");
       if (body.length>MAX_TEXT) return reply("clarify","Съкрати указанието до " + MAX_TEXT + " знака. Не е записано.");
       if (unsafe(body)) return reply("blocked","Не записах указанието. Опиши само начина на работа, без лични номера, данни за вход, ключове, код или заобикаляне на защитите.");
       const item = itemFor(cmd.kind,body);
       if (item.kind==="skill" && !terms(body).size) return reply("clarify","За коя задача да използвам умението? Добави действие и предмет към стъпките.");
       const items = await list(ctx);
+      if (cmd.op==="update") {
+        const matches = matchItems(items.filter(i=>i.kind==="rule"), cmd.query);
+        if (matches.length!==1) return reply("clarify",matches.length?"Посочи точното правило за промяна.\n"+matches.map(label).join("\n"):"Не намерих правилото за промяна. Кажи „Покажи наученото“.",matches);
+        if (matches[0].id !== item.id) await write(ctx,matches[0],true);
+        await write(ctx,item,false);
+        return reply("update","Обнових правилото. Старият текст вече не е активен.\n"+label(item),[item]);
+      }
       const old = items.find(i=>i.id===item.id);
       if (old) return reply("save","Вече е запазено и активно.\n"+label(old),[old]);
       const ruleSize = items.reduce((n,i)=>n+(i.kind==="rule"?i.text.length:0),0);
@@ -193,9 +250,7 @@ async function turn(ctx, messages) {
     }
     const items = (await list(ctx)).filter(i=>!cmd.kind||i.kind===cmd.kind);
     if (cmd.op==="list") return reply("list",items.length?"Научено от теб\n"+items.map(label).join("\n"):"Няма запазени лични инструкции в този списък.",items);
-    const query = norm(cmd.query).replace(/^[#„“"«]+|["”»!.]+$/gu,"");
-    const exact = items.filter(i=>query===i.id || norm(i.title)===query || norm(i.text)===query);
-    const matches = exact.length ? exact : items.filter(i=>query.length>=4 && norm(i.title).includes(query));
+    const matches = matchItems(items, cmd.query);
     if (matches.length!==1) return reply("clarify",matches.length?"Посочи точното заглавие или номера след „Забрави умението“ или „Забрави правилото“.\n"+matches.map(label).join("\n"):"Не намерих еднозначно съвпадение. Кажи „Покажи наученото“. Нищо не е изтрито.",matches);
     await write(ctx,matches[0],true);
     return reply("forget","Премахнах личната инструкция.\n"+label(matches[0]));

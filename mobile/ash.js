@@ -866,7 +866,7 @@
       var att = x[2];
       if (extra.signal) extra.signal.addEventListener("abort", function () { ctrl.abort(); });
       timer = setTimeout(function () { ctrl.abort(); }, 280000); sent = true;
-      return fetch("/api/assistant", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + (x[0] || "") }, body: JSON.stringify({ action: "n8n_chat", message: x[1], directText: heard || last.text, previous: history.slice(0,-1).filter(function(m){return m.role==="user";}).pop(), sessionId: N8N_SID, model: n8nModelId(), mode: extra.mode || undefined, case_id: extra.case_id || undefined, page: document.title, attachments: att.length ? att : undefined, channel: chatChannel() }), signal: ctrl.signal });
+      return fetch("/api/assistant", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + (x[0] || "") }, body: JSON.stringify({ action: "n8n_chat", message: x[1], directText: heard || last.text, previous: history.slice(0,-1).filter(function(m){return m.role==="user";}).pop(), sessionId: N8N_SID, model: n8nModelId(), mode: extra.mode || undefined, case_id: extra.case_id || undefined, project_id: (window.NDDeepSharkProject && window.NDDeepSharkProject.id) || extra.project_id || undefined, project_name: (window.NDDeepSharkProject && window.NDDeepSharkProject.name) || extra.project_name || undefined, page: document.title, attachments: att.length ? att : undefined, channel: chatChannel() }), signal: ctrl.signal });
     }).then(function (r) { if (r && r.done) return r; return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) { var he = new Error((j && j.error) || ("агентът върна HTTP " + r.status)); if (j && j.n8nDown) he.n8nDown = true; else he.maybeRun = r.status >= 500; throw he; } return j; }); })
       .then(function (d) {
         if (d && d.done) return d.done;
@@ -939,7 +939,7 @@
     function headers(tok) { var h = { "Content-Type": "application/json" }; if (tok) h.Authorization = "Bearer " + tok; return h; }
     function post(tok, body) { return fetch("/api/assistant", { method: "POST", headers: headers(tok), body: JSON.stringify(body), signal: extra.signal }); }
     function read(r) { return r.json().catch(function () { return { ok: false, code: "onyx_offline", error: ONYX_NAME + " не отговори (HTTP " + r.status + "). Проверете в CRM дали действието не е вече изпълнено, преди да опитате отново." }; }).then(function (j) { if (j && typeof j === "object") j._http = r.status; return j; }); }
-    function chatBody() { return { messages: history, personalization: desk ? desk.style() : undefined, page: document.title, model: ONYX_ID, effort: isN8n() ? undefined : apiEffort(), level: isN8n() ? undefined : apiEffort(), mode: extra.mode || undefined, case_id: extra.case_id || undefined, channel: chatChannel() }; }
+    function chatBody() { var proj = window.NDDeepSharkProject; return { messages: history, personalization: desk ? desk.style() : undefined, page: document.title, model: ONYX_ID, effort: isN8n() ? undefined : apiEffort(), level: isN8n() ? undefined : apiEffort(), mode: extra.mode || undefined, case_id: extra.case_id || undefined, project_id: proj && proj.id || extra.project_id || undefined, project_name: proj && proj.name || extra.project_name || undefined, channel: chatChannel() }; }
     function cancelJob() {
       if (!jobId) return;
       var id = jobId; jobId = "";
@@ -1011,7 +1011,7 @@
     return token().then(function (tok) {
       var h = { "Content-Type": "application/json" }; if (tok) h.Authorization = "Bearer " + tok;
       extra._headers = h;
-      return fetch("/api/assistant", { method: "POST", headers: h, body: JSON.stringify({ action: "runtime_start", messages: history, personalization: desk ? desk.style() : undefined, page: document.title, model: ONYX_ID, effort: isN8n() ? undefined : apiEffort(), level: isN8n() ? undefined : apiEffort(), mode: extra.mode || undefined, case_id: extra.case_id || undefined, channel: chatChannel() }), signal: extra.signal });
+      return fetch("/api/assistant", { method: "POST", headers: h, body: JSON.stringify({ action: "runtime_start", messages: history, personalization: desk ? desk.style() : undefined, page: document.title, model: ONYX_ID, effort: isN8n() ? undefined : apiEffort(), level: isN8n() ? undefined : apiEffort(), mode: extra.mode || undefined, case_id: extra.case_id || undefined, project_id: (window.NDDeepSharkProject && window.NDDeepSharkProject.id) || extra.project_id || undefined, project_name: (window.NDDeepSharkProject && window.NDDeepSharkProject.name) || extra.project_name || undefined, channel: chatChannel() }), signal: extra.signal });
     }).then(function (r) { return r.json().catch(function () { return { ok: false, fallback: true }; }); })
       .then(function (j) {
         if (!j || j.fallback || !j.taskId) return null;
@@ -3349,7 +3349,7 @@
   function boot() {
     if (booted) return; booted = true;
     var st = document.createElement("style"); st.textContent = css; document.head.appendChild(st);
-    var gptCss = document.createElement("link"); gptCss.rel = "stylesheet"; gptCss.href = "/mobile/ted-chatgpt.css?v=27chatgpt22-485b"; document.head.appendChild(gptCss);
+    var gptCss = document.createElement("link"); gptCss.rel = "stylesheet"; gptCss.href = "/mobile/ted-chatgpt.css?v=27chatgpt23-485b"; document.head.appendChild(gptCss);
     fab = document.createElement("button"); fab.type = "button"; fab.className = "nda-fab"; fab.setAttribute("aria-label", "DeepShark"); fab.title = "DeepShark";
     fab.innerHTML = '<img src="' + BOT + '" alt="">';
     win = document.createElement("section"); win.className = "nda-win nda-gpt"; win.hidden = true; win.tabIndex = -1; win.setAttribute("role", "dialog"); win.setAttribute("aria-label", "DeepShark");
@@ -3423,7 +3423,7 @@
       }
     }
     inboxStart();
-    var gptReady = import("/mobile/ted-chatgpt.mjs?v=27chatgpt22-485b").then(function (gpt) {
+    var gptReady = import("/mobile/ted-chatgpt.mjs?v=27chatgpt23-485b").then(function (gpt) {
       gpt.mountShell({ historyAction: crmThreads() ? function (name) { if (desk) desk.open(name); else api.add("a", "Историята още не е заредена."); } : null,
         win: win, token: token, prefs: prefs, savePrefs: savePrefs, closeChat: closeChat, openDotCall: openDotCall, pickChat: function () { if (foot && foot._pick) foot._pick(); }, openTedTool: openTedTool, draft: function (t) { var ta = foot && foot.querySelector("textarea"); if (ta) { ta.value = t; ta.focus(); } } });
       gpt.attachPlusMenu(win, token, function () { if (foot && foot._pick) foot._pick(); });
@@ -3435,8 +3435,8 @@
       sheet.rel="stylesheet";sheet.href="/mobile/ted-desk.css?v=27chatgpt20";
       const styled=new Promise((resolve,reject)=>{sheet.onload=resolve;sheet.onerror=reject;});
       document.head.append(sheet);
-      Promise.all([gptReady, import("/mobile/ted-desk.mjs?v=27chatgpt22-485b"),styled]).then(function(parts){
-        var gptAgain=document.createElement("link");gptAgain.rel="stylesheet";gptAgain.href="/mobile/ted-chatgpt.css?v=27chatgpt22-485b";document.head.appendChild(gptAgain);
+      Promise.all([gptReady, import("/mobile/ted-desk.mjs?v=27chatgpt23-485b"),styled]).then(function(parts){
+        var gptAgain=document.createElement("link");gptAgain.rel="stylesheet";gptAgain.href="/mobile/ted-chatgpt.css?v=27chatgpt23-485b";document.head.appendChild(gptAgain);
         desk=parts[1].mount({
           initialChatLink,win,foot,list,menu,fab,token,fmt,esc,plain,fileData,tedImages,api,BOT,prefs,VOICES,STYLES,
           inCrmPath,savePrefs,previewVoice,loadModels,curModel,n8nModelName,chatSkill,n8nSkill,N8N_MODELS,n8nModelId,

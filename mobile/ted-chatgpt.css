@@ -4616,3 +4616,233 @@ html body .nda-win .tg-dialog.tg-chat-files .tg-scroll li {
     overflow-x: auto !important;
   }
 }
+
+/* v=27chatgpt23 — DeepShark villa sidebar, liquid-glass pills, larger chat bubbles */
+html body .nda-win.nda-gpt .nda-side,
+html body .nda-win.tg-app .tg-side,
+html body .nda-win.tg-app .nda-side {
+  background:
+    linear-gradient(180deg, rgba(18, 12, 16, 0.10) 0%, rgba(18, 12, 16, 0.04) 34%, rgba(110, 86, 74, 0.42) 62%, rgba(138, 112, 98, 0.88) 82%, #8d7568 100%),
+    url("/mobile/crm/assets/ted-house-v1.webp") 58% 22% / cover no-repeat,
+    #8a7368 !important;
+  border-right: 0 !important;
+  box-shadow: 12px 0 36px rgba(18, 10, 12, 0.28) !important;
+  color: #ffffff !important;
+  width: min(340px, 92vw) !important;
+}
+html body .nda-win.nda-gpt.nda-collapsed .nda-side {
+  width: 52px !important;
+}
+@media (max-width: 768px) {
+  html body .nda-win.nda-gpt .nda-side,
+  html body .nda-win.tg-app .nda-side {
+    width: min(390px, 100vw) !important;
+  }
+}
+html body .nda-win.nda-gpt .nda-side-h {
+  height: auto !important;
+  min-height: 52px;
+  padding: max(14px, env(safe-area-inset-top, 0px)) 16px 4px !important;
+  justify-content: flex-end;
+}
+html body .nda-win.nda-gpt .nda-side .nda-side-close {
+  width: 40px !important;
+  height: 40px !important;
+  border-radius: 50% !important;
+  background: rgba(255, 255, 255, 0.16) !important;
+  border: 1.5px solid rgba(255, 255, 255, 0.42) !important;
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.18) !important;
+  backdrop-filter: blur(14px) saturate(150%) !important;
+}
+html body .nda-win.nda-gpt .nda-side-scroll {
+  padding: 8px 18px 18px !important;
+}
+html body .nda-win.nda-gpt .nda-sec-title {
+  margin: 18px 0 8px;
+  font: 800 27px/1.1 Inter, -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", sans-serif !important;
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+  letter-spacing: -0.03em;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.38);
+}
+html body .nda-win.nda-gpt .nda-sec-bar {
+  display: block;
+  width: 52px;
+  height: 3.5px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.92);
+  margin: 0 0 14px;
+  box-shadow: 0 1px 6px rgba(0, 0, 0, 0.28);
+}
+html body .nda-win.nda-gpt .nda-side .nda-kicker[hidden] {
+  display: block !important;
+  height: 0 !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  overflow: hidden !important;
+  border: 0 !important;
+}
+html body .nda-win.nda-gpt .nda-side .nda-nav,
+html body .nda-win.nda-gpt .nda-side .nda-side-item,
+html body .nda-win.tg-app .nda-side .nda-nav {
+  width: 100% !important;
+  height: auto !important;
+  min-height: 42px;
+  margin: 0 !important;
+  padding: 9px 2px !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+  font: 700 18px/1.25 Inter, -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", sans-serif !important;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.38);
+  gap: 12px;
+}
+html body .nda-win.nda-gpt .nda-side [data-thread-group="recent"] ~ .nda-nav,
+html body .nda-win.nda-gpt .nda-side [data-ted-thread]:not(:has(.nda-side-ico)) {
+  font-weight: 650 !important;
+  font-size: 17px !important;
+}
+html body .nda-win.nda-gpt .nda-side .nda-nav:hover,
+html body .nda-win.nda-gpt .nda-side .nda-nav.on {
+  background: rgba(255, 255, 255, 0.10) !important;
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+  border: 0 !important;
+}
+html body .nda-win.nda-gpt .nda-side-ico {
+  flex: none;
+  width: 28px;
+  font-size: 20px;
+  line-height: 1;
+  filter: drop-shadow(0 1px 4px rgba(0, 0, 0, 0.35));
+}
+html body .nda-win.nda-gpt .nda-see-all-panel {
+  display: grid;
+  gap: 2px;
+  margin: 4px 0 8px 8px;
+}
+html body .nda-win.nda-gpt .nda-see-all-panel[hidden] { display: none !important; }
+html body .nda-win.nda-gpt .nda-side-f.nda-side-dock {
+  display: flex !important;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px max(18px, env(safe-area-inset-bottom, 0px)) !important;
+  border-top: 0 !important;
+  background: transparent !important;
+}
+html body .nda-win.nda-gpt .nda-side-dock-r {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 10px;
+}
+html body .nda-win.nda-gpt .nda-glass-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 46px;
+  padding: 0 18px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.22) !important;
+  backdrop-filter: blur(18px) saturate(160%);
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
+  border: 1.5px solid rgba(255, 255, 255, 0.58) !important;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+  font: 700 17px/1 Inter, -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", sans-serif !important;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.28);
+  cursor: pointer;
+}
+html body .nda-win.nda-gpt .nda-glass-split {
+  padding: 0 8px;
+  gap: 0;
+}
+html body .nda-win.nda-gpt .nda-glass-split button {
+  min-width: 42px;
+  min-height: 42px;
+  border: 0;
+  background: transparent;
+  color: #ffffff !important;
+  font-size: 18px;
+  cursor: pointer;
+}
+html body .nda-win.nda-gpt .nda-glass-div {
+  width: 1.5px;
+  height: 22px;
+  background: rgba(255, 255, 255, 0.72);
+  margin: 0 2px;
+}
+html body .nda-win.nda-gpt .nda-project-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 8px 14px 0;
+  padding: 8px 12px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.22);
+  backdrop-filter: blur(18px) saturate(160%);
+  border: 1.5px solid rgba(255, 255, 255, 0.58);
+  color: #ffffff;
+  font: 700 15px/1.2 Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.38);
+}
+html body .nda-win.nda-gpt .nda-project-bar button {
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.18);
+  color: #ffffff;
+  cursor: pointer;
+}
+html body .nda-win .nda-proj-row {
+  display: flex;
+  gap: 8px;
+  align-items: stretch;
+}
+html body .nda-win .nda-proj-row > button:first-child { flex: 1; }
+
+html body .nda-win.nda-gpt.nda-gpt .nda-list .nda-m.u,
+html body .nda-win.nda-gpt .nda-m.u,
+html body .nda-win.tg-app .nda-list .nda-m.u {
+  max-width: min(94%, 760px) !important;
+  padding: 16px 20px !important;
+  border-radius: 22px !important;
+  font: 600 18.5px/1.5 Inter, -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", sans-serif !important;
+}
+html body .nda-win.nda-gpt.nda-gpt .nda-list .nda-m.a,
+html body .nda-win.nda-gpt .nda-m.a,
+html body .nda-win.tg-app .nda-list .nda-m.a,
+html body .nda-win .nda-m.a.wait {
+  max-width: min(96%, 820px) !important;
+  padding: 16px 20px !important;
+  border-radius: 22px !important;
+  font: 550 18.5px/1.5 Inter, -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", sans-serif !important;
+  font-size: 18.5px !important;
+  line-height: 1.5 !important;
+}
+html body .nda-win .nda-m.a > :is(p, li, .ted-ol, .ted-ul),
+html body .nda-win .nda-m.u > :is(p, li) {
+  font-size: 18.5px !important;
+  line-height: 1.5 !important;
+}
+@media (max-width: 430px) {
+  html body .nda-win.nda-gpt.nda-gpt .nda-list .nda-m.u,
+  html body .nda-win.nda-gpt .nda-m.u {
+    max-width: 94% !important;
+    font-size: 18.5px !important;
+  }
+  html body .nda-win.nda-gpt.nda-gpt .nda-list .nda-m.a,
+  html body .nda-win.nda-gpt .nda-m.a {
+    max-width: 96% !important;
+    font-size: 18.5px !important;
+  }
+}

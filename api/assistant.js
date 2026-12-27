@@ -3,6 +3,8 @@ const SBENV = require("./_supabase-env.js");
 const TENANT = require("./_tenant-auth.js");
 const HIST = require("./_chat-history.js");
 const LEARN = require("./_ted-learning.js");
+const PROJECTS = require("./_ted-projects.js");
+const HIST_CHRONO = HIST.chrono;
 const RUNTIME = require("./_runtime-proxy.js");
 // /api/assistant — "Тед Асистент": the AI assistant of Имоти Надежда (Onyx 7.3 or an n8n agent + function calling).
 // Staff only (Bearer CRM token): full CRM tools through /api/tools. Non-staff requests return 401.
@@ -514,6 +516,17 @@ module.exports = async (req, res) => {
     b.action = "";
   }
   const personal = { tenantId, userId:user.id, token, caseId:b.case_id };
+  if (tenant.staff && b.project_id) {
+    const projectId = String(b.project_id).slice(0, 128);
+    try {
+      const project = await PROJECTS.get(personal, projectId);
+      if (!project) return send(res, 403, { ok: false, error: "Проектът не е намерен или не е ваш." });
+      personal.projectId = project.id;
+      personal.projectName = project.title;
+    } catch (_) {
+      return send(res, 503, { ok: false, error: "Проектите са временно недостъпни." });
+    }
+  }
   let prefs = {matched:[]};
   const prefsMeta = () => ({ matched: prefs.matched, learningUnavailable: prefs.unavailable || undefined });
   const withPrefs = value => prefs.prompt ? prefs.prompt + "\nТекуща заявка на потребителя\n" + String(value || "") : value;
@@ -528,7 +541,34 @@ module.exports = async (req, res) => {
     const r = await LEARN.turn(personal,raw);
     if (r.handled) return privateAnswer(r, transcript);
     prefs = r;
+    if (personal.projectId) {
+      prefs.prompt = (prefs.prompt || "") + "\nАктивен проект: „" + personal.projectName + "“. Ползвай само правилата и паметта на този проект. Не смесвай с общия чат или друг проект.\n";
+    }
     return null;
+  }
+  if (/^projects_/.test(b.action || "")) {
+    if (!tenant.staff) return send(res,403,{ok:false,error:"Нужен е активен служебен профил."});
+    try {
+      if (b.action === "projects_list") return send(res,200,{ok:true,items:await PROJECTS.list(personal)});
+      if (b.action === "projects_create") {
+        const item = await PROJECTS.create(personal, String(b.title || b.name || "").slice(0, 78));
+        return send(res,200,{ok:true,item});
+      }
+      if (b.action === "projects_delete") {
+        const item = await PROJECTS.remove(personal, String(b.project_id || b.id || ""));
+        if (!item) return send(res,404,{ok:false,error:"Проектът не е намерен."});
+        return send(res,200,{ok:true,item});
+      }
+      if (b.action === "projects_open") {
+        const item = await PROJECTS.get(personal, String(b.project_id || b.id || ""));
+        if (!item) return send(res,404,{ok:false,error:"Проектът не е намерен."});
+        return send(res,200,{ok:true,item});
+      }
+      return send(res,400,{ok:false,error:"Неразпозната команда за проект."});
+    } catch (e) {
+      const msg = e && e.message === "limit" ? "Няма място за още проекти." : "Проектите са временно недостъпни.";
+      return send(res, e && e.message === "limit" ? 400 : 503, {ok:false,error:msg});
+    }
   }
   if (/^(?:daily|learn)_/.test(b.action || "")) {
     if (!tenant.staff) return send(res,403,{ok:false,error:"Нужен е активен служебен профил."});
@@ -553,7 +593,7 @@ module.exports = async (req, res) => {
     return send(res, 403, {ok:false,error:"Личните настройки са за друг профил."});
   /* ходът винаги минава по JSON пътя: отделният worker (TED_RUNTIME) работи с други модели, а в чата са само Onyx 7.3 и n8n */
   if (b.action === "runtime_start") return send(res,200,{ok:true,fallback:true});
-  const rawChat = Array.isArray(b.messages) ? b.messages.slice(-16) : [];
+  const rawChat = HIST_CHRONO(Array.isArray(b.messages) ? b.messages : []).slice(-16);
   const current = rawChat.at(-1);
   let firstDocs = null;
   if ((!b.action || b.action==="chat") && !N8N.isN8n(b.model) && Array.isArray(b.messages) &&
@@ -1275,7 +1315,7 @@ module.exports = async (req, res) => {
   }
   const key = process.env.GEMINI_API_KEY || process.env.GOOGLE_GENERATIVE_AI_API_KEY; /* само за гласовите съобщения извън Onyx */
   const ctx = { staff: !!user, token, actions: [], jobs: [], origin: "https://" + (req.headers["x-forwarded-host"] || req.headers.host || "imotinadezhda.bg") };
-  const msgs = firstDocs ? rawChat : (Array.isArray(b.messages) ? b.messages : []).slice(-16);
+  const msgs = firstDocs ? rawChat : HIST_CHRONO(Array.isArray(b.messages) ? b.messages : []).slice(-16);
   /* voice message: Onyx 7.3 transcribes locally; n8n still uses Gemini first */
   let transcript = null;
   const lastMsg = msgs[msgs.length - 1];
@@ -1318,7 +1358,7 @@ module.exports = async (req, res) => {
   /* експертната роля: избраната в чата или разпозната от въпроса (всички роли са вградени в „Чат с Тед“) */
   const mode = ctx.staff ? (String(b.mode || "").slice(0, 32) || MODES.detect(lastUser ? lastUser.text : "")) : "";
   const mem = ctx.staff ? await MEM.load(ctx.token, user.id, caseId, lastUser ? lastUser.text : "", tenantId, { local: true }) : { enabled: false, facts: [], recent: [], related: [] };
-  const convo = caseId && mem.kase && mem.recent.length ? MEM.historyMsgs(mem).concat(clean.slice(-1)) : clean;
+  const convo = HIST_CHRONO(caseId && mem.kase && mem.recent.length ? MEM.historyMsgs(mem).concat(clean.slice(-1)) : clean);
   /* „Да“ след подготвен имейл → изпраща се веднага (без AI – бързо, без лимит, точно показаното) */
   const AFFIRM = /^\s*(да|да,?\s*(изпрати|прати|изпращай|го изпрати|го прати)(\s+го)?|изпрати(\s+го)?|прати(\s+го)?|ок|окей|потвърждавам|давай|yes)\s*[.!]*\s*$/i;
   const prevA = convo.filter((m) => m.role === "assistant").slice(-1)[0];
