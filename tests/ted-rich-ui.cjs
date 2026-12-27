@@ -98,7 +98,7 @@ const fence = fmt("```graphic-card\n" + JSON.stringify({
 }) + "\n```");
 assert.match(fence, /ted-gc-kpi/);
 assert.match(fence, /37,50%/);
-assert.match(fence, /#22c55e/);
+assert.match(fence, /#16a34a/);
 
 const fence2 = fmt("```json:graphic-card\n" + JSON.stringify({
   variant: "status_table",
@@ -172,8 +172,9 @@ assert.match(composed, /4 документа без уточнен брой ст
 assert.doesNotMatch(composed, /<script>/);
 assert.match(composed, /&lt;script&gt;/);
 assert.match(composed, /data-gc-theme-toggle/);
-assert.match(composed, /--gc-accent:#22c55e/);
-assert.match(src, /--gc-bg:var\(--gc-bg\)|--gc-bg:#0d0e11/);
+assert.match(composed, /--gc-accent:#10a37f/);
+assert.match(src, /--gc-bg:#ffffff/);
+assert.match(src, /--gc-accent:#10a37f/);
 assert.match(src, /gcHex/);
 
 const themed = renderUiBlocks([
