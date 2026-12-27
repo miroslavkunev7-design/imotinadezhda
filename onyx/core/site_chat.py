@@ -83,6 +83,34 @@ from core.module3_research import (
 )
 from core.module4_code import is_module4_code_turn, run_module4_turn
 from core.module5_ui import try_module5_ui
+try:
+    from core.module6_media import (
+        analyze_video_for_site,
+        classify_module6_intent,
+        edit_image_for_site,
+        format_receipt_answer,
+        is_image_edit_request,
+        is_receipt_question,
+        is_screen_ui_question,
+        is_shape_question,
+        is_video_bytes,
+        parse_receipt_fields,
+        suffix_of,
+        vision_prompt_for_question,
+    )
+except ImportError:  # keep Modules 1–5 importable if Module 6 is missing
+    analyze_video_for_site = None  # type: ignore[assignment]
+    classify_module6_intent = None  # type: ignore[assignment]
+    edit_image_for_site = None  # type: ignore[assignment]
+    format_receipt_answer = None  # type: ignore[assignment]
+    is_image_edit_request = None  # type: ignore[assignment]
+    is_receipt_question = None  # type: ignore[assignment]
+    is_screen_ui_question = None  # type: ignore[assignment]
+    is_shape_question = None  # type: ignore[assignment]
+    is_video_bytes = None  # type: ignore[assignment]
+    parse_receipt_fields = None  # type: ignore[assignment]
+    suffix_of = None  # type: ignore[assignment]
+    vision_prompt_for_question = None  # type: ignore[assignment]
 from core.naming import PUBLIC_MODEL, about_models, own_name
 from core.tools.code_sandbox import SandboxError, run_code_sandbox as local_code_sandbox
 from core.tools.web_search import WebSearchError, web_search as local_web_search
@@ -2736,8 +2764,83 @@ def _calc_labelled_numbers(question: str) -> dict[str, float]:
     return found
 
 
+def _vat_calculator_block(question: str) -> dict[str, Any]:
+    """Interactive VAT calculator: amount, rate and quantity, ChatGPT light KPI card."""
+    q = question or ""
+    rate_match = re.search(r"(\d+(?:[.,]\d+)?)\s*%", q)
+    vat_percent = float(rate_match.group(1).replace(",", ".")) if rate_match else 20.0
+    stripped = re.sub(r"(\d+(?:[.,]\d+)?)\s*%", " ", q)
+    numbers = re.findall(r"\d+(?:[.,]\d+)?", stripped)
+    amount = float(numbers[-1].replace(",", ".")) if numbers else 100.0
+    qty = 1
+    vat = round(amount * vat_percent / 100 * qty, 2)
+    total = round(amount * (1 + vat_percent / 100) * qty, 2)
+    inputs: list[dict[str, Any]] = [
+        {"id": "amount", "label": "Сума без ДДС", "value": amount},
+        {"id": "vat_percent", "label": "ДДС (%)", "value": vat_percent},
+        {"id": "qty", "label": "Брой", "value": qty, "counter": True},
+    ]
+    outputs = [
+        {"id": "vat", "label": "ДДС", "expr": "amount * vat_percent / 100 * qty", "decimals": 2},
+        {"id": "total", "label": "Общо с ДДС", "expr": "amount * (1 + vat_percent / 100) * qty", "decimals": 2},
+    ]
+    theme = gpt_light_default_theme()
+    card = _normalize_graphic_card(
+        {
+            "type": "graphic_card",
+            "variant": "composable",
+            "title": "Калкулатор за ДДС",
+            "theme": theme,
+            "sections": [
+                {
+                    "type": "header",
+                    "eyebrow": "Интерактивен калкулатор",
+                    "title": "ДДС",
+                    "subtitle": "Стойностите се преизчисляват с 2 знака след запетаята",
+                    "badge": "LIVE",
+                },
+                {
+                    "type": "kpi_hero",
+                    "label": "Общо с ДДС",
+                    "value": f"{total:.2f}",
+                    "color": "green",
+                    "rows": [
+                        {"label": "Сума без ДДС", "value": f"{amount:.2f}", "color": "blue"},
+                        {"label": "ДДС (%)", "value": f"{vat_percent:.2f}", "color": "amber"},
+                        {"label": "ДДС", "value": f"{vat:.2f}", "color": "amber"},
+                    ],
+                },
+                {
+                    "type": "config_inputs",
+                    "fields": [
+                        {"key": item["id"], "label": item["label"], "value": item["value"], "type": "number"}
+                        for item in inputs
+                    ],
+                    "stats": [
+                        {"label": "Общо с ДДС", "value": f"{total:.2f}", "color": "green"},
+                    ],
+                    "note": f"{amount:.2f} + {vat_percent:g}% = {total:.2f}",
+                },
+            ],
+        }
+    )
+    card["theme"] = gpt_light_default_theme()
+    calc = {
+        "type": "calc",
+        "title": "Калкулатор за ДДС",
+        "theme": card["theme"],
+        "inputs": inputs,
+        "outputs": outputs,
+        "decimals": 2,
+    }
+    return {"calc": calc, "card": card, "total": total}
+
+
 def build_calculator_block(question: str) -> dict[str, Any]:
     """Interactive calc ui_block in the shape the live CRM renderer already draws."""
+    q = question or ""
+    if re.search(r"\bддс\b|\bvat\b", q, re.I) and not re.search(r"имот|нотариус|комисион", q, re.I):
+        return _vat_calculator_block(q)
     values = _calc_labelled_numbers(question)
     price = float(values.get("price") or 120000)
     commission_percent = values.get("commission_percent")
@@ -3056,7 +3159,10 @@ _OCR_LANGS_LATIN = "eng+nld+deu"
 
 
 def wants_text_reading(question: str) -> bool:
-    return bool(_READ_TEXT_RE.search(question or ""))
+    text = question or ""
+    if is_image_edit_request is not None and is_image_edit_request(text, True):
+        return False
+    return bool(_READ_TEXT_RE.search(text))
 
 
 def plain_reading_request(question: str) -> bool:
@@ -3236,6 +3342,10 @@ def wants_image_description(user_text: str, has_images: bool) -> bool:
         return False
     question = _question_only(user_text)
     if not question or question.startswith("(без текст)") or "Анализирай прикачените файлове" in question:
+        return True
+    if is_image_edit_request is not None and is_image_edit_request(question, True):
+        return False
+    if is_shape_question is not None and (is_shape_question(question) or is_receipt_question(question) or is_screen_ui_question(question)):
         return True
     return bool(_DESCRIBE_RE.search(question))
 
@@ -3498,12 +3608,18 @@ def site_media_dir(settings: Any) -> Path:
 # No outside speech or translation service is used.
 
 _SITE_MEDIA_AUDIO = {"wav": "audio/wav", "mp3": "audio/mpeg"}
-_AUDIO_SUFFIXES = ("wav", "mp3", "m4a", "ogg", "oga", "opus", "webm", "aac", "flac", "mp4", "3gp", "amr")
+_AUDIO_SUFFIXES = ("wav", "mp3", "m4a", "ogg", "oga", "opus", "webm", "aac", "flac", "3gp", "amr")
+_VIDEO_SUFFIXES = ("mp4", "mov", "mkv", "avi", "webm")
 _ATTACH_AUDIO_PATH = re.compile(
     r'"path"\s*:\s*"(ted-chat/\d{4}-\d{2}/[A-Za-z0-9._-]{1,120}\.(' + "|".join(_AUDIO_SUFFIXES) + r'))"', re.I
 )
 _DATA_AUDIO = re.compile(r"^data:(?:audio|video)/[a-z0-9.+-]+(?:;[a-z0-9=-]+)*;base64,([A-Za-z0-9+/=\s]+)$", re.I)
-_AUDIO_MIME = re.compile(r"^(?:audio/|video/webm|application/ogg)", re.I)
+_AUDIO_MIME = re.compile(r"^(?:audio/|application/ogg)", re.I)
+_VIDEO_MIME = re.compile(r"^video/", re.I)
+_ATTACH_VIDEO_PATH = re.compile(
+    r'"path"\s*:\s*"(ted-chat/\d{4}-\d{2}/[A-Za-z0-9._-]{1,120}\.(' + "|".join(_VIDEO_SUFFIXES) + r'))"', re.I
+)
+_MAX_VIDEO_BYTES = 40_000_000
 _MAX_AUDIO_BYTES = 25_000_000
 
 _TRANSCRIBE_RE = re.compile(
@@ -3571,8 +3687,12 @@ def inline_audio(messages: list[dict[str, Any]]) -> list[tuple[str, bytes]]:
             if not isinstance(f, dict):
                 continue
             mime, name = str(f.get("mime") or ""), str(f.get("name") or "")
-            if _AUDIO_MIME.match(mime) or Path(name).suffix.lower().lstrip(".") in _AUDIO_SUFFIXES:
-                raw = _decode_audio_payload(f.get("data"))
+            suffix = Path(name).suffix.lower().lstrip(".")
+            raw_preview = _decode_audio_payload(f.get("data"))
+            if raw_preview and _attachment_is_video(name, mime, raw_preview):
+                continue
+            if _AUDIO_MIME.match(mime) or suffix in _AUDIO_SUFFIXES:
+                raw = raw_preview or _decode_audio_payload(f.get("data"))
                 if raw:
                     found.append(("audio." + _audio_suffix(name, mime), raw))
     content = item.get("content")
@@ -3588,6 +3708,9 @@ def inline_audio(messages: list[dict[str, Any]]) -> list[tuple[str, bytes]]:
                     url = url.get("url")
                 for candidate in (holder.get("data"), url, holder.get("audio")):
                     raw = _decode_audio_payload(candidate)
+                    mime = str(holder.get("mime") or "")
+                    if raw and _attachment_is_video(None, mime, raw):
+                        break
                     if raw:
                         found.append(("audio." + _audio_suffix(None, ("audio/" + str(holder.get("format"))) if holder.get("format") else holder.get("mime")), raw))
                         break
@@ -3622,7 +3745,103 @@ def attached_chat_audio(user_text: str) -> list[tuple[str, bytes]]:
         for rel, suffix in _ATTACH_AUDIO_PATH.findall(block):
             raw = stored_chat_audio(rel, _SITE_STORAGE_ROOTS)
             if raw and 64 <= len(raw) <= _MAX_AUDIO_BYTES:
+                if _attachment_is_video("file." + suffix.lower(), "", raw):
+                    continue
                 found.append(("audio." + suffix.lower(), raw))
+    return found[:2]
+
+
+def _decode_video_payload(value: Any) -> bytes | None:
+    if not isinstance(value, str) or not value.strip():
+        return None
+    text = value.strip()
+    match = re.match(r"^data:(?:video|audio|application)/[a-z0-9.+-]+(?:;[a-z0-9=-]+)*;base64,([A-Za-z0-9+/=\s]+)$", text, re.I)
+    if match:
+        text = match.group(1)
+    elif text.startswith(("data:", "http://", "https://")):
+        return None
+    try:
+        raw = base64.b64decode(text, validate=False)
+    except Exception:  # noqa: BLE001
+        return None
+    return raw if 64 <= len(raw) <= _MAX_VIDEO_BYTES else None
+
+
+def _attachment_is_video(name: str | None, mime: str | None, raw: bytes | None) -> bool:
+    suffix = Path(str(name or "")).suffix.lower().lstrip(".")
+    mime = str(mime or "").lower().split(";")[0]
+    if suffix in {"mp4", "mov", "mkv", "avi"} or (mime.startswith("video/") and "webm" not in mime and suffix != "webm"):
+        return True
+    if suffix == "webm" or mime in {"video/webm", "audio/webm"}:
+        if raw and is_video_bytes is not None:
+            try:
+                return bool(is_video_bytes(raw, name or "clip.webm", mime, None))
+            except Exception:  # noqa: BLE001
+                return mime.startswith("video/")
+        return mime.startswith("video/")
+    if raw and is_video_bytes is not None:
+        try:
+            return bool(is_video_bytes(raw, name, mime, None))
+        except Exception:  # noqa: BLE001
+            return False
+    return False
+
+
+def stored_chat_video(rel: str, roots: tuple[str, ...] = _SITE_STORAGE_ROOTS) -> bytes | None:
+    if not _ATTACH_VIDEO_PATH.fullmatch(f'"path": "{rel}"') and not _ATTACH_VIDEO_PATH.fullmatch(f'"path":"{rel}"'):
+        return None
+    for root_text in roots:
+        root = Path(root_text)
+        target = root / rel
+        try:
+            resolved = target.resolve()
+            if not str(resolved).startswith(str(root.resolve()) + "/"):
+                return None
+            if resolved.is_file():
+                return resolved.read_bytes()
+        except OSError:
+            continue
+    return None
+
+
+def inline_videos(messages: list[dict[str, Any]]) -> list[tuple[str, bytes]]:
+    found: list[tuple[str, bytes]] = []
+    users = [m for m in messages if isinstance(m, dict) and m.get("role") == "user"]
+    if not users:
+        return found
+    item = users[-1]
+    files = item.get("files")
+    if isinstance(files, list):
+        for f in files:
+            if not isinstance(f, dict):
+                continue
+            mime, name = str(f.get("mime") or ""), str(f.get("name") or "")
+            raw = _decode_video_payload(f.get("data"))
+            if raw and _attachment_is_video(name, mime, raw):
+                suffix = Path(name).suffix.lower().lstrip(".") or "mp4"
+                found.append(("clip." + suffix, raw))
+    content = item.get("content")
+    if isinstance(content, list):
+        for part in content:
+            if not isinstance(part, dict):
+                continue
+            mime = str(part.get("mime") or "")
+            name = str(part.get("name") or part.get("filename") or "")
+            for candidate in (part.get("data"), part.get("video"), (part.get("video_url") or {}).get("url") if isinstance(part.get("video_url"), dict) else part.get("video_url")):
+                raw = _decode_video_payload(candidate if isinstance(candidate, str) else None)
+                if raw and _attachment_is_video(name or "clip.mp4", mime or "video/mp4", raw):
+                    found.append(("clip." + (Path(name).suffix.lower().lstrip(".") or "mp4"), raw))
+                    break
+    return found[:2]
+
+
+def attached_chat_videos(user_text: str) -> list[tuple[str, bytes]]:
+    found: list[tuple[str, bytes]] = []
+    for block in _ATTACH_BLOCK.findall(user_text or ""):
+        for rel, suffix in _ATTACH_VIDEO_PATH.findall(block):
+            raw = stored_chat_video(rel, _SITE_STORAGE_ROOTS)
+            if raw and 64 <= len(raw) <= _MAX_VIDEO_BYTES and _attachment_is_video("file." + suffix.lower(), "", raw):
+                found.append(("clip." + suffix.lower(), raw))
     return found[:2]
 
 
@@ -3829,6 +4048,8 @@ class SiteChat:
                         if native is None:
                             native = self._native_plan_card(prepared)
                         if native is None:
+                            native = await self._native_module6(body, prepared)
+                        if native is None:
                             native = await self._native_voice(body, prepared)
                         if native is None:
                             native = await self._native_computer(body, prepared)
@@ -3922,6 +4143,8 @@ class SiteChat:
                             native = self._native_module2(prepared)
                         if native is None:
                             native = self._native_plan_card(prepared)
+                        if native is None:
+                            native = await self._native_module6(job.body, prepared)
                         if native is None:
                             native = await self._native_voice(job.body, prepared)
                         if native is None:
@@ -4480,12 +4703,20 @@ class SiteChat:
             return None
         built = build_calculator_block(question)
         blocks: list[dict[str, Any]] = [built["card"], built["calc"]]
-        content = (
-            "Ето интерактивния калкулатор за покупка на имот. "
-            "Промени цена, комисиона, данък или нотариус — сумите се преизчисляват с 2 знака след запетаята. "
-            "Броячът има бутони − / + и нулиране."
-        )
-        if chart_request(question):
+        vat_calc = str((built.get("calc") or {}).get("title") or "") == "Калкулатор за ДДС"
+        if vat_calc:
+            content = (
+                "Ето интерактивния калкулатор за ДДС. "
+                "Промени сумата, процента или броя — ДДС и общата сума се преизчисляват с 2 знака след запетаята. "
+                "Броячът има бутони − / + и нулиране."
+            )
+        else:
+            content = (
+                "Ето интерактивния калкулатор за покупка на имот. "
+                "Промени цена, комисиона, данък или нотариус — сумите се преизчисляват с 2 знака след запетаята. "
+                "Броячът има бутони − / + и нулиране."
+            )
+        if chart_request(question) and not vat_calc:
             labels = ["Цена", "Комисиона", "Данък", "Нотариус"]
             price = next(item["value"] for item in built["calc"]["inputs"] if item["id"] == "price")
             commission_percent = next(item["value"] for item in built["calc"]["inputs"] if item["id"] == "commission_percent")
@@ -4617,6 +4848,54 @@ class SiteChat:
         data = await self.llm.complete(rows, model=model, options={"temperature": 0.0, "num_predict": num_predict})
         return _try_parse_json_obj(str((data.get("message") or {}).get("content") or ""))
 
+    async def _native_module6(
+        self, body: SiteChatRequest, prepared: _Prepared
+    ) -> tuple[dict[str, Any], dict[str, Any]] | None:
+        """Module 6 items 37 and 40: edit an attached picture or analyse an attached video, locally."""
+        if edit_image_for_site is None or analyze_video_for_site is None:
+            return None
+        messages = prepared.messages
+        if not messages or messages[-1].get("role") != "user":
+            return None
+        user_text = _extract_user_text(messages)
+        question = _question_only(user_text)
+        videos = inline_videos(body.messages) or attached_chat_videos(user_text)
+        images = inline_images(body.messages) or attached_chat_images(user_text)
+        try:
+            if videos:
+                name, raw = videos[0]
+                suffix = Path(name).suffix.lower().lstrip(".") or "mp4"
+                seen = await asyncio.to_thread(analyze_video_for_site, raw, question, self.settings, suffix)
+                content = str((seen or {}).get("answer") or "").strip()
+                if not content:
+                    return None
+                message = {"role": "assistant", "content": content, "_grounded": True}
+                return message, {"prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0, "reason": "stop"}
+            if images and is_image_edit_request is not None and is_image_edit_request(question, True):
+                edited = await asyncio.to_thread(edit_image_for_site, images[0], question, self.settings)
+                name = str(edited.get("name") or "")
+                url = f"{_SITE_PUBLIC_BASE}/api/v1/site-media/{name}"
+                pairs = edited.get("translations") or []
+                bits = [f"{item.get('from')} → {item.get('to')}" for item in pairs if item.get("to")]
+                reply = "Готово – редактирах снимката локално на нашия сървър."
+                if bits:
+                    reply += " Замених надписите: " + "; ".join(bits) + "."
+                reply += f"\n\n![Редактирана снимка]({url})\n\n[Свали редактираната снимка]({url})"
+                message = {
+                    "role": "assistant",
+                    "content": reply,
+                    "images": [url],
+                    "ui_blocks": [
+                        {"type": "card", "title": "Редактирана снимка", "url": url, "download_url": url},
+                    ],
+                    "_grounded": True,
+                }
+                return message, {"prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0, "reason": "stop"}
+        except Exception as exc:  # noqa: BLE001 - Modules 1–5 and the usual vision path stay available
+            log.warning("module 6 native turn skipped: %s", type(exc).__name__)
+            return None
+        return None
+
     async def _native_media(
         self, body: SiteChatRequest, prepared: _Prepared
     ) -> tuple[dict[str, Any], dict[str, Any]] | None:
@@ -4626,10 +4905,17 @@ class SiteChat:
             return None
         user_text = _extract_user_text(messages)
         images = inline_images(body.messages) or attached_chat_images(user_text)
+        videos = inline_videos(body.messages) or attached_chat_videos(user_text)
+        if videos:
+            return None  # video analysis is handled by _native_module6
         content: str | None = None
         if wants_image_description(user_text, bool(images)):
             question = _question_only(user_text)
-            if wants_text_reading(question):
+            if is_image_edit_request is not None and is_image_edit_request(question, True):
+                return None
+            if is_receipt_question is not None and is_receipt_question(question):
+                content = await self._read_receipt_from_images(images, question)
+            elif wants_text_reading(question) and not (is_screen_ui_question and is_screen_ui_question(question)):
                 # „Прочети текста“: the local OCR reads a document in a second; the vision model only helps when it finds no letters.
                 content = await self._read_text_from_images(images, question)
             else:
@@ -4646,20 +4932,27 @@ class SiteChat:
         message = {"role": "assistant", "content": content, "_grounded": True}
         return message, {"prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0, "reason": "stop"}
 
-    async def _describe_images(self, images: list[bytes], question: str, read_text: bool = False) -> str | None:
+    async def _describe_images(
+        self, images: list[bytes], question: str, read_text: bool = False, ocr_text: str | None = None
+    ) -> str | None:
         model = str(getattr(self.settings, "onyx_vision_model", "") or "onyx:vision")
         ask = question if question and not question.startswith("(без текст)") else "Опиши подробно какво виждаш на снимката."
-        prompt = (
-            "Ти гледаш прикачената снимка. Отговори на български, подробно и точно само по това, което се вижда: "
-            "основни обекти, хора, текст (препиши го дословно), цветове, обстановка, стил. Не измисляй.\n\n"
-            "Въпрос на служителя: " + ask
-        )
+        if vision_prompt_for_question is not None and not read_text:
+            prompt = vision_prompt_for_question(ask)
+        else:
+            prompt = (
+                "Ти гледаш прикачената снимка. Отговори на български, подробно и точно само по това, което се вижда: "
+                "основни обекти, хора, текст (препиши го дословно), цветове, обстановка, стил. Не измисляй.\n\n"
+                "Въпрос на служителя: " + ask
+            )
         if read_text:
             prompt = (
                 "Ти гледаш прикачената снимка на документ или надпис. Препиши ДОСЛОВНО целия текст, който се вижда, "
                 "ред по ред, на езика, на който е написан. Не превеждай, не обобщавай, не добавяй нищо.\n\n"
                 "Въпрос на служителя: " + ask
             )
+        if ocr_text:
+            prompt += "\n\nТЕКСТ ОТ ЛОКАЛЕН OCR (bul+eng):\n" + ocr_text[:4000]
         rows = [{"role": "user", "content": prompt, "images": [_picture_for_model(raw) for raw in images]}]
         limit = float(getattr(self.settings, "onyx_vision_timeout", 300) or 300)
         for attempt in range(2):
@@ -4698,9 +4991,43 @@ class SiteChat:
             )
         if plain_reading_request(question):
             return f"📄 **Прочетен текст от снимката** (локален OCR, {seconds} s):\n\n{read}"
+        if is_receipt_question is not None and is_receipt_question(question):
+            return await self._read_receipt_from_images(images, question, ocr_text=read)
         answer = await self._answer_about_text(read, question)
         head = f"📄 **Прочетен текст от снимката** (локален OCR, {seconds} s):\n\n{read}"
         return f"{head}\n\n---\n\n{answer}" if answer else head
+
+    async def _read_receipt_from_images(self, images: list[bytes], question: str, ocr_text: str | None = None) -> str | None:
+        """№39: Tesseract bul+eng plus the picture, listing Номер / Дата / Сума and marking illegible fields."""
+        read = ocr_text
+        if read is None:
+            texts: list[str] = []
+            for raw in images:
+                text = await asyncio.to_thread(ocr_image_text, raw)
+                if text:
+                    texts.append(text)
+            read = "\n\n".join(texts).strip()
+        fields = parse_receipt_fields(read or "") if parse_receipt_fields is not None else {
+            "number": "нечетливо", "date": "нечетливо", "amount": "нечетливо"
+        }
+        vision = None
+        try:
+            vision = await self._describe_images(images, question, ocr_text=read or "")
+        except Exception:  # noqa: BLE001
+            vision = None
+        structured = format_receipt_answer(fields, read or "") if format_receipt_answer is not None else ""
+        if vision and all(token in vision for token in ("Номер", "Дата", "Сума")):
+            missing = [
+                label
+                for label, key in (("Номер", "number"), ("Дата", "date"), ("Сума", "amount"))
+                if fields.get(key) == "нечетливо" and "нечетливо" not in vision.casefold()
+            ]
+            if missing:
+                return vision.rstrip() + "\n\nНечетливи полета: " + ", ".join(missing) + " — нечетливо."
+            return vision
+        if vision:
+            return (structured + "\n\n" + vision).strip()
+        return structured or None
 
     async def _answer_about_text(self, text: str, question: str) -> str | None:
         """The main model answers the question with the read text in front of it."""
@@ -5011,6 +5338,7 @@ class SiteChat:
         has_media = bool(
             inline_images(body.messages) or attached_chat_images(user_text)
             or inline_audio(body.messages) or attached_chat_audio(user_text)
+            or inline_videos(body.messages) or attached_chat_videos(user_text)
         )
         intent = document_intent(user_text, bool(docs), has_media)
         if intent is None:
