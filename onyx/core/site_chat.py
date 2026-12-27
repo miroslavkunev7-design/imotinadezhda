@@ -5535,7 +5535,9 @@ class SiteChat:
         pdf = await asyncio.to_thread(render_translation_pdf, translated_pages, source_lang, target, letterhead)
         url = save_site_file(self.settings, pdf, "pdf", _ascii_name("prevod " + Path(name).stem, "pdf", "prevod"))
         seconds = round(time.monotonic() - started, 1)
-        label = f"Превод от {_LANG_BG_NAME.get(source_lang, source_lang)}" if source_lang else "Превод"
+        from core.tools.pdf_translate import language_label
+
+        label = language_label(source_lang or "unknown", target)
         summary = await self._short_summary("\n\n".join(translated_pages)[:5000], basic)
         reply = (
             f"🌐 Готово – преведох „{name}“ на {_LANG_BG_NAME.get(target, target)} локално на нашия сървър ({seconds} s). "
@@ -5867,16 +5869,20 @@ class SiteChat:
         if not messages or messages[-1].get("role") != "user":
             return None
         user_text = _extract_user_text(messages)
-        intent = agent_automation_intent(user_text)
-        if intent is None:
+        tool = tool_call_intent(user_text)
+        intent = None if tool else agent_automation_intent(user_text)
+        if tool is None and intent is None:
             return None
-        action, args = intent
         try:
-            content = await asyncio.to_thread(self._m9_dispatch, action, args) if not action.startswith("workflow_run") else None
-            if action == "workflow_run":
-                content = await self._m9_workflow_run(str(args.get("goal") or ""), prepared)
+            if tool is not None:
+                content = await asyncio.to_thread(self._m9_tool_run, tool)
+            else:
+                action, args = intent
+                content = await asyncio.to_thread(self._m9_dispatch, action, args) if not action.startswith("workflow_run") else None
+                if action == "workflow_run":
+                    content = await self._m9_workflow_run(str(args.get("goal") or ""), prepared)
         except Exception as exc:  # noqa: BLE001 - the usual path stays available
-            log.warning("local agent/automation action %s failed: %s", action, exc)
+            log.warning("local agent/automation action failed: %s", exc)
             return None
         if not content:
             return None
@@ -5985,10 +5991,13 @@ class SiteChat:
         text = str(args.get("text") or "")
         quoted = _m9_quote(text)
         said = re.sub(
-            r"^(?:моля(?:\s+те)?[,\s]*)?(?:създай|създайте|направи|направете|добави|настрой|задай|насрочи)\s+(?:ми\s+)?(?:една\s+|нова\s+)*",
+            r"^(?:моля(?:\s+те)?[,\s]*)?(?:създай|създайте|направи|направете|добави|настрой|задай|насрочи|планирай|планирайте)\s+(?:ми\s+)?(?:една\s+|нова\s+)*",
             "", text, flags=re.I,
         )
-        said = re.sub(r"^(?:тестова\s+)?(?:рутина|автоматизация)\s*[:\-–]?\s*", "", said, flags=re.I).strip() or text
+        said = re.sub(
+            r"^(?:тестова\s+)?(?:еднократна\s+|планирана\s+)?(?:рутина|автоматизация|задача)\s*[:\-–]?\s*",
+            "", said, flags=re.I,
+        ).strip() or text
         try:
             created = create_routine(store["automations"], store["engine"], {"text": said}, self._m9_default_agent_id())
         except ValueError as exc:
@@ -6000,9 +6009,21 @@ class SiteChat:
         task = re.sub(r"^.*?\bда\s+", "", said, count=1, flags=re.I) if re.search(r"\bда\s+", said) else said
         if task and task != said:
             store["automations"].update_automation(str(row["id"]), {"prompt_template": task})
-        scheduled = "насрочена в локалния планировчик на Onyx" if store["engine"] is not None else "записана"
+        moment = None
+        engine = store["engine"]
+        if engine is not None:
+            with suppress(Exception):
+                moment = engine.next_run(row)
+        live = engine is not None and getattr(engine, "scheduler", None) is not None and moment is not None
+        scheduled = "насрочена в локалния планировчик на Onyx" if live else "записана"
+        kind = "еднократна задача" if row.get("trigger_type") == "once" else "рутина"
+        nxt = ""
+        if moment is not None:
+            from zoneinfo import ZoneInfo
+
+            nxt = f"\n- Следващо пускане: {moment.astimezone(ZoneInfo('Europe/Sofia')):%d.%m.%Y %H:%M} (Europe/Sofia)"
         return (
-            f"✅ Създадох рутина **{name}**.\n\n- Кога: {when}\n- Какво прави: {task}\n"
+            f"✅ Създадох {kind} **{name}**.\n\n- Кога: {when}\n- Какво прави: {task}{nxt}\n"
             f"- Състояние: активна, {scheduled} (100% локално, без външни услуги)."
         )
 
@@ -6073,6 +6094,29 @@ class SiteChat:
         )
         return str((data.get("message") or {}).get("content") or "").strip()
 
+    def _m9_tool_run(self, args: dict[str, Any]) -> str:
+        """№58: run the local calculator tool and show the verified input and output. Never mental math."""
+        from core.calc import CalcError, run_calculation
+
+        expression = str(args.get("expression") or "").strip()
+        tool_id = str(args.get("tool") or "calculator")
+        if not expression:
+            return "Кажи кой израз да сметна с инструмента, например: „Използвай калкулатора като инструмент и изчисли 25*79“."
+        try:
+            # Same local tool as registry „calculate“: AST arithmetic, not the language model.
+            payload = run_calculation("expression", {"expression": expression, "unit": ""})
+        except CalcError as exc:
+            return f"Калкулаторът отказа израза `{expression}`: {exc}."
+        value = payload.get("total")
+        output = _m9_plain_number(value)
+        return (
+            f"Резултат: **{output}**\n\n"
+            f"**Извикване на инструмент**\n"
+            f"- инструмент: `{tool_id}`\n"
+            f"- вход: `{expression}`\n"
+            f"- изход: `{output}`"
+        )
+
     async def _m9_workflow_run(self, goal: str, prepared: _Prepared) -> str:
         from datetime import datetime, timezone
 
@@ -6082,11 +6126,14 @@ class SiteChat:
         if not goal:
             return "Каква е задачата за автономния план? Кажи например: „Стартирай автономен план: подготви анализ на пазара в Шумен“."
         model = prepared.model
-        plan_text = await self._m9_say(
-            "Ти си Onyx 7.3, локален планировчик. Раздели задачата на 3 до 5 конкретни стъпки. "
-            "Върни само JSON масив от кратки низове на български, без друг текст.",
-            goal, model, 300,
-        )
+        facts = _m9_compute_facts(goal)
+        plan_text = ""
+        with suppress(Exception):
+            plan_text = await self._m9_say(
+                "Ти си Onyx 7.3, локален планировчик. Раздели задачата на 3 до 5 конкретни стъпки. "
+                "Върни само JSON масив от кратки низове на български, без друг текст.",
+                goal, model, 300,
+            )
         plan: list[str] = []
         with suppress(Exception):
             m = re.search(r"\[.*\]", plan_text, re.S)
@@ -6095,7 +6142,16 @@ class SiteChat:
                 plan = [" ".join(str(x).split())[:200] for x in parsed if str(x).strip()][:5]
         if len(plan) < 2:
             plan = [" ".join(line.split()).strip(" -*0123456789.)")[:200] for line in plan_text.splitlines() if line.strip()][:5]
-        plan = [p for p in plan if p] or ["Разбери задачата", "Изпълни задачата", "Обобщи резултата"]
+        if facts:
+            plan = [
+                "Прочети числата и изразите от задачата",
+                "Изчисли всеки израз с локалния калкулатор",
+                "Подреди резултатите в таблица",
+                "Събери общата сума",
+            ]
+        plan = [p for p in plan if p][:5]
+        if len(plan) < 3:
+            plan = (plan + ["Разбери задачата", "Изпълни задачата", "Обобщи резултата"])[:3]
         task = None
         if agent_id:
             # paused: the site runs the steps itself now, so the background task loop does not repeat them.
@@ -6107,29 +6163,37 @@ class SiteChat:
         lines += [f"{i}. {step}" for i, step in enumerate(plan, start=1)]
         lines += ["", "**Изпълнение стъпка по стъпка:**"]
         failed = False
+        table = _m9_facts_table(facts) if facts else ""
         for i, step in enumerate(plan, start=1):
             done = "\n".join(f"Стъпка {j}: {r}" for j, r in enumerate(results, start=1))
-            try:
-                out = await self._m9_say(
-                    "Ти си субагент на Onyx 7.3. Изпълни само посочената стъпка от плана. Отговори на български, "
-                    "кратко (до 4 изречения), конкретно и без измислени факти и числа.",
-                    f"Задача: {goal}\nПлан: " + "; ".join(plan) + (f"\nДотук:\n{done}" if done else "") + f"\nСегашна стъпка {i}: {step}",
-                    model, 350,
-                )
-            except Exception:  # noqa: BLE001
-                out = ""
+            out = _m9_fact_step(i, len(plan), facts, table) if facts else ""
+            if not out:
+                try:
+                    out = await self._m9_say(
+                        "Ти си субагент на Onyx 7.3. Изпълни само посочената стъпка от плана. Отговори на български, "
+                        "кратко (до 4 изречения), конкретно и без измислени факти и числа.",
+                        f"Задача: {goal}\nПлан: " + "; ".join(plan) + (f"\nДотук:\n{done}" if done else "") + f"\nСегашна стъпка {i}: {step}",
+                        model, 350,
+                    )
+                except Exception:  # noqa: BLE001
+                    out = ""
             ok = bool(out)
             failed = failed or not ok
             out = out or "Стъпката не върна отговор."
             results.append(out)
             progress.append({"step": i, "at": datetime.now(timezone.utc).isoformat(), "text": out[:600], "ok": ok})
-            lines.append(f"{'✅' if ok else '⚠️'} **Стъпка {i}/{len(plan)} – {step}:** {out}")
+            lines.append(f"{'✅' if ok else '⚠️'} Стъпка {i} – {step}: {out}")
+        if table:
+            lines += ["", table]
         summary = ""
-        with suppress(Exception):
-            summary = await self._m9_say(
-                "Обобщи резултата на български в 1-2 изречения. Само обобщението.",
-                "\n".join(results), model, 160,
-            )
+        if facts:
+            summary = f"Сметките са проверени с калкулатора. Общата сума е {_m9_plain_number(facts['total'])}."
+        else:
+            with suppress(Exception):
+                summary = await self._m9_say(
+                    "Обобщи резултата на български в 1-2 изречения. Само обобщението.",
+                    "\n".join(results), model, 160,
+                )
         status = "failed" if failed else "done"
         if task is not None:
             store["tasks"].update(
@@ -7185,7 +7249,7 @@ def _translated_blocks(text: str) -> list[dict[str, Any]]:
 
 
 def render_translation_pdf(pages: list[str], source_lang: str, target: str = "bg", letterhead: bool = False) -> bytes:
-    """Corporate PDF with only the translated pages; 'Превод от <език>' only on page 1; letterhead only when asked."""
+    """Corporate PDF with only the translated pages; the blue translation banner only on page 1; letterhead only when asked."""
     import tempfile
 
     from core.tools.pdf_translate import language_label, render_html, write_pdf
@@ -7900,14 +7964,31 @@ def issue_dot_voice_token(settings: Any, identity: Any) -> dict[str, Any]:
 
 _M9_QUOTED = r"[„\"“«'‘]([^„\"“”«»'‘’]{2,80})[\"“”»'’]"
 _M9_AGENT_RE = re.compile(r"\bагент(?:а|ът|и|ите|ите|и)?\b|\bагенти\b|асистент(?:а|ът|и|ите)?\b", re.I)
-_M9_ROUTINE_RE = re.compile(r"рутин|автоматизац|автоматичн\w*\s+(?:задач|проверк)|планиран\w*\s+задач|график\s+на\s+задач", re.I)
-_M9_WORKFLOW_RE = re.compile(
-    r"автономн\w*\s+(?:план|задач)|субагент|под-?агент|многостъпков|стъпка\s+по\s+стъпка|"
-    r"автономн\w*\s+(?:изпълнени|работ)|workflow|работен\s+поток",
+_M9_ROUTINE_RE = re.compile(
+    r"рутин|автоматизац|автоматичн\w*\s+(?:задач|проверк|проверявай)|автоматично\s+провер|"
+    r"планиран\w*\s+задач|планирай\s+(?:еднократн\w*\s+)?задач|еднократн\w*\s+задач|"
+    r"насрочи\s+(?:еднократн\w*\s+|планиран\w*\s+)?задач|график\s+на\s+задач",
     re.I,
 )
+_M9_WORKFLOW_RE = re.compile(
+    r"автоном(?:ен|н[аои]\w*)\s+(?:план|задач)|субагент|под-?агент|многостъпков|стъпка\s+по\s+стъпка|"
+    r"автоном(?:ен|н[аои]\w*)\s+(?:изпълнени|работ)|workflow|работен\s+поток",
+    re.I,
+)
+_M9_TOOL_RE = re.compile(
+    r"(?:използвай|използвайте|извикай|извикайте|пусни|стартирай).{0,48}(?:калкулатор\w*|calculator|инструмент)|"
+    r"(?:калкулатор\w*|calculator).{0,40}(?:инструмент|изчисл|сметн)|"
+    r"изчисл\w*\s+с\s+инструмент|сметн\w*\s+с\s+инструмент|като\s+инструмент",
+    re.I,
+)
+_M9_EXPR_RE = re.compile(
+    r"(?<![\w.])(\d+(?:[ \u00a0]\d{3})*(?:[.,]\d+)?(?:\s*[+\-*/×xх÷:]\s*\d+(?:[ \u00a0]\d{3})*(?:[.,]\d+)?)+)"
+)
 _M9_LIST_RE = re.compile(r"покажи|покажете|списък|кои\s+са|какви\s+(?:са|имам)|изброй|изброи|виж\s+(?:ми\s+)?|дай\s+ми\s+списък|list", re.I)
-_M9_CREATE_RE = re.compile(r"създай|създайте|направи|направете|добави|добавете|нов\s|нова\s|регистрирай|настрой|задай|насрочи|create", re.I)
+_M9_CREATE_RE = re.compile(
+    r"създай|създайте|направи|направете|добави|добавете|нов\s|нова\s|регистрирай|настрой|задай|насрочи|планирай|планирайте|create",
+    re.I,
+)
 _M9_DELETE_RE = re.compile(r"изтрий|изтрийте|махни|премахни|изтриване|delete|remove", re.I)
 _M9_PAUSE_RE = re.compile(r"паузирай|пауза|спри|спрете|спри\s+временно|изключи|pause|stop", re.I)
 _M9_RESUME_RE = re.compile(r"възобнови|продължи|включи|пусни\s+отново|активирай|resume", re.I)
@@ -7919,6 +8000,68 @@ _M9_BLOCK_RE = re.compile(r"/graphic-card|графичн\w*\s+карт|graphic\s
 def _m9_quote(text: str) -> str:
     m = re.search(_M9_QUOTED, text or "")
     return " ".join(m.group(1).split()) if m else ""
+
+
+def tool_call_intent(user_text: str) -> dict[str, Any] | None:
+    """№58: the person asks Onyx to use a local tool, typically the calculator."""
+    q = _question_only(user_text)
+    if not q or not _M9_TOOL_RE.search(q):
+        return None
+    found = _M9_EXPR_RE.search(q)
+    if not found:
+        return None
+    expression = found.group(1).replace("×", "*").replace("÷", "/").replace("х", "*").replace("x", "*")
+    return {"tool": "calculator", "expression": " ".join(expression.split())}
+
+
+def _m9_plain_number(value: Any) -> str:
+    from decimal import Decimal
+
+    number = Decimal(str(value))
+    if number == number.to_integral():
+        return str(int(number))
+    text = format(number.normalize(), "f")
+    return text.rstrip("0").rstrip(".") if "." in text else text
+
+
+def _m9_compute_facts(goal: str) -> dict[str, Any] | None:
+    """Pull arithmetic out of a multi-step goal and compute it with the local calculator."""
+    from core.calc import CalcError, compute
+
+    rows: list[tuple[str, str]] = []
+    total = None
+    for match in _M9_EXPR_RE.finditer(goal or ""):
+        expression = match.group(1).replace("×", "*").replace("÷", "/")
+        try:
+            value = compute(expression)
+        except CalcError:
+            continue
+        rows.append((expression.replace(" ", ""), _m9_plain_number(value)))
+        total = value if total is None else total + value
+    if not rows:
+        return None
+    return {"rows": rows, "total": total}
+
+
+def _m9_facts_table(facts: dict[str, Any]) -> str:
+    lines = ["| Израз | Резултат |", "| --- | ---: |"]
+    for expression, value in facts["rows"]:
+        lines.append(f"| `{expression}` | {value} |")
+    lines.append(f"| **Общо** | **{_m9_plain_number(facts['total'])}** |")
+    return "\n".join(lines)
+
+
+def _m9_fact_step(index: int, total_steps: int, facts: dict[str, Any], table: str) -> str:
+    listed = ", ".join(f"`{expr}` = {value}" for expr, value in facts["rows"])
+    if index == 1:
+        return "Намерих изразите: " + ", ".join(f"`{expr}`" for expr, _ in facts["rows"]) + "."
+    if index == 2:
+        return "Калкулаторът сметна: " + listed + "."
+    if index == 3:
+        return "Таблицата е попълнена с проверените резултати."
+    if index == 4 or index == total_steps:
+        return f"Общата сума е {_m9_plain_number(facts['total'])}."
+    return listed
 
 
 def agent_automation_intent(user_text: str) -> tuple[str, dict[str, Any]] | None:
@@ -7953,7 +8096,7 @@ def agent_automation_intent(user_text: str) -> tuple[str, dict[str, Any]] | None
             return "routine_resume", {"target": _m9_target(q, r"рутин\w*|автоматизаци\w*")}
         if _M9_RUN_RE.search(q) and not _M9_CREATE_RE.search(q):
             return "routine_run", {"target": _m9_target(q, r"рутин\w*|автоматизаци\w*")}
-        if _M9_CREATE_RE.search(q):
+        if _M9_CREATE_RE.search(q) or re.search(r"автоматично\s+провер", q, re.I):
             return "routine_create", {"text": q}
         if _M9_LIST_RE.search(q) or re.fullmatch(r"\W*(?:моите\s+)?(?:рутини|автоматизации)(?:\s+ми)?\W*", low):
             return "routine_list", {}

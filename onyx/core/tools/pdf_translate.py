@@ -1,7 +1,8 @@
 """A translated document as a clean corporate PDF, and the letterhead of the agency when it is asked for.
 
-The rules of the owner: „Превод от <език>“ stands only on the first page, right before the translation; only the
-translated pages are in the file; the letterhead of „Тина 96“ comes only with the words „сложи шапка“.
+The rules of the owner: „Превод от <език> на български език“ stands only on the first page, in a full-width blue
+banner, right before the translation; only the translated pages are in the file; the letterhead of „Тина 96“ comes
+only with the words „сложи шапка“.
 """
 
 from __future__ import annotations
@@ -44,9 +45,10 @@ class PdfTranslateError(RuntimeError):
 
 
 def language_label(code: str, target: str = "bg") -> str:
-    """„Превод от нидерландски“. When the language could not be told, only „Превод“."""
+    """„Превод от нидерландски на български език“. Unknown source: „Превод на български език“."""
     if target == "bg":
-        return f"Превод от {name_bg(code)}" if name_bg(code) else "Превод"
+        named = name_bg(code)
+        return f"Превод от {named} на български език" if named else "Превод на български език"
     if target == "en":
         return f"Translation from {name_en(code)}" if name_en(code) else "Translation"
     return _TRANSLATION.get(target, "Translation")
@@ -188,7 +190,7 @@ p {{ margin: 0 0 7px 0; orphans: 2; widows: 2; }}
 ul {{ margin: 0 0 8px 0; padding-left: 18px; }}
 li {{ margin: 0 0 3px 0; }}
 li::marker {{ color: #164C86; }}
-.source-label {{ color: #164C86; font-size: 9pt; font-weight: 700; margin: 0 0 6px 0; }}
+.source-label {{ display: block; width: 100%; box-sizing: border-box; background: #164C86; color: #FFFFFF; text-align: center; font-size: 9.5pt; font-weight: 700; padding: 5px 12px; margin: 0 0 12px 0; border-radius: 2px; }}
 .body {{ font-size: 11pt; line-height: 1.45; }}
 table {{ width: 100%; border-collapse: collapse; margin: 4px 0 10px 0; }}
 th {{ color: #164C86; text-align: left; border-bottom: 1px solid #164C86; padding: 4px 8px 4px 0; }}

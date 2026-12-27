@@ -2276,7 +2276,16 @@ def create_app(
             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
         )
 
-    app.include_router(build_router(settings, SiteChat(settings, llm)))
+    site_chat = SiteChat(settings, llm)
+    # Module 9: personal agents, one-time tasks and routines use the same Postgres stores and live scheduler as Studio.
+    site_chat.bind_native(
+        agents=agent_store,
+        automations=automation_store,
+        engine=automation_engine,
+        tasks=agent_tasks.store,
+    )
+    app.state.site_chat = site_chat
+    app.include_router(build_router(settings, site_chat))
     app.include_router(files_router(library, files_for, require_auth))
     return app
 

@@ -91,8 +91,8 @@ def test_language_is_recognised_or_honestly_unknown(text: str, code: str) -> Non
 
 
 def test_unknown_language_is_not_named_over_the_translation() -> None:
-    assert language_label("unknown") == "Превод"
-    assert language_label("ru") == "Превод от руски"
+    assert language_label("unknown") == "Превод на български език"
+    assert language_label("ru") == "Превод от руски на български език"
 
 
 def test_languages_are_named_in_bulgarian_english_or_code() -> None:
@@ -323,7 +323,7 @@ def test_scanned_page_is_read_and_translated(work: Any) -> None:
     result = asyncio.run(translate_document_pdf(work, llm, "scan.pdf"))
     asked = " ".join(call[0][-1]["content"] for call in llm.calls)
     assert "tenant pays the rent" in asked and "850" in asked
-    assert result["source_lang"] == "en" and result["label"] == "Превод от английски"
+    assert result["source_lang"] == "en" and result["label"] == "Превод от английски на български език"
     assert "снимка" in result["warning"] or "скан" in result["warning"]
 
 
