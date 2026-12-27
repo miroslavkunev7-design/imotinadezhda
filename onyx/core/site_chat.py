@@ -71,6 +71,16 @@ from core.module2_memory import (
     repair_module2_answer,
     skip_crm_tools,
 )
+from core.module3_research import (
+    build_research_queries,
+    fallback_module3_answer,
+    format_page_links_report,
+    format_research_block,
+    gather_research,
+    is_module3_research_turn,
+    module3_prompt_directive,
+    repair_module3_answer,
+)
 from core.naming import PUBLIC_MODEL, about_models, own_name
 from core.tools.code_sandbox import SandboxError, run_code_sandbox as local_code_sandbox
 from core.tools.web_search import WebSearchError, web_search as local_web_search
@@ -120,10 +130,20 @@ class SiteChatRequest(BaseModel):
     # Optional project scope from the site (api/assistant.js). Empty means general chat.
     project_id: str | None = None
     project_name: str | None = None
-    project_rules: str | None = None
+    project_rules: str | list[str] | None = None
 
     def requested_effort(self) -> str:
         return self.effort or self.level or level_id(self.mode) or ""
+
+    def project_rules_text(self) -> str | None:
+        rules = self.project_rules
+        if rules is None:
+            return None
+        if isinstance(rules, list):
+            lines = [str(item).strip() for item in rules if str(item).strip()]
+            return "\n".join(f"- {line}" for line in lines) or None
+        text = str(rules).strip()
+        return text or None
 
 
 class SiteChatError(RuntimeError):
@@ -357,11 +377,12 @@ def _compact_tools_for_prompt(tools: list[dict[str, Any]], messages: list[dict[s
 
 _WEB_TOOL_NAMES = frozenset({"web_search", "web_fetch", "search_web", "fetch_url", "internet_search"})
 _WEB_RESEARCH_RE = re.compile(
-    r"(?:интернет|в мрежата|онлайн|уеб|\bweb\b|източниц|линков|актуални данни|новини|пазарен анализ|средни цени.*(?:202\d|пазар))",
+    r"(?:интернет|в мрежата|онлайн|уеб|\bweb\b|източниц|линков|връзк|актуални данни|новини|пазарен анализ|средни цени.*(?:202\d|пазар)|"
+    r"потърси|търси|проучи|издири|провери|официалния сайт|документацията|документация|вярно ли е|обобщи|\bсравни\b|\bw3c\b|\bmdn\b)",
     re.IGNORECASE,
 )
 _AGENCY_CRM_RE = re.compile(
-    r"(?:нашите имоти|нашия|клиент|оглед|сделк|календар|договор|брокер|имаме|\bcrm\b|добави|създай|редактирай|изтрий|наемател|комисион|ипотек|документ|имейл|телеграм|фейсбук|памет|запомни)",
+    r"(?:нашите имоти|нашия|клиент|оглед|сделк|календар|договор|брокер|имаме|\bcrm\b|добави|създай|редактирай|изтрий|наемател|комисион|ипотек|документ(?!аци)|имейл|телеграм|фейсбук|памет|запомни)",
     re.IGNORECASE,
 )
 _DATE_CONTEXT_RE = re.compile(
@@ -394,7 +415,11 @@ def _is_web_research_turn(messages: list[dict[str, Any]], tools: list[dict[str, 
             if tname and tname not in web_names:
                 return False
     user_text = _extract_user_text(messages)
-    return bool(user_text and _WEB_RESEARCH_RE.search(user_text) and not _AGENCY_CRM_RE.search(user_text))
+    return bool(
+        user_text
+        and (_WEB_RESEARCH_RE.search(user_text) or is_module3_research_turn(user_text))
+        and not _AGENCY_CRM_RE.search(user_text)
+    )
 
 
 def _compact_env_block(messages: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -469,16 +494,17 @@ def _build_web_queries(user_text: str) -> list[str]:
     if not cleaned:
         cleaned = re.sub(r"\s+", " ", (user_text or "").strip())[:160]
     if not cleaned:
-        return []
+        return build_research_queries(user_text)
     pair = _COMPARE_PAIR_RE.search(cleaned)
+    built = build_research_queries(user_text)
     if pair:
         a, b = pair.group(1), pair.group(2)
         span = pair.group(0)
         q_a = re.sub(r"\s+", " ", cleaned.replace(span, a, 1)).strip()
         q_b = re.sub(r"\s+", " ", cleaned.replace(span, b, 1)).strip()
         if q_a and q_b and q_a != q_b:
-            return [q_a[:160], q_b[:160]]
-    return [cleaned[:160]]
+            return [q_a[:160], q_b[:160], *[q for q in built if q not in {q_a[:160], q_b[:160]}]][:6]
+    return built or [cleaned[:160]]
 
 
 def _has_recent_tool_result(messages: list[dict[str, Any]]) -> bool:
@@ -499,7 +525,11 @@ def _should_run_native_web_search(
     if _is_web_research_turn(messages, tools):
         return True
     user_text = _extract_user_text(messages)
-    return bool(user_text and _WEB_RESEARCH_RE.search(user_text) and not _AGENCY_CRM_RE.search(user_text))
+    return bool(
+        user_text
+        and (_WEB_RESEARCH_RE.search(user_text) or is_module3_research_turn(user_text))
+        and not _AGENCY_CRM_RE.search(user_text)
+    )
 
 
 def _format_native_web_results(blocks: list[tuple[str, list[dict[str, Any]]]]) -> str:
@@ -3745,7 +3775,7 @@ class SiteChat:
             model_messages(body.messages),
             body.project_id,
             body.project_name,
-            body.project_rules,
+            body.project_rules_text(),
         )
         tools = [] if body.tool_choice == "none" else body.tools
         requested = body.requested_effort()
@@ -3800,6 +3830,8 @@ class SiteChat:
                             native = await self._native_voice(body, prepared)
                         if native is None:
                             native = await self._native_computer(body, prepared)
+                        if native is None:
+                            native = await self._native_module3(prepared)
                         if native is None:
                             native = self._native_calculator(prepared)
                         if native is None:
@@ -3888,6 +3920,8 @@ class SiteChat:
                             native = await self._native_voice(job.body, prepared)
                         if native is None:
                             native = await self._native_computer(job.body, prepared)
+                        if native is None:
+                            native = await self._native_module3(prepared)
                         if native is None:
                             native = self._native_calculator(prepared)
                         if native is None:
@@ -4065,6 +4099,9 @@ class SiteChat:
         return own_name(text, subject=about_models([str(row["content"]) for row in messages if row["role"] == "user"]))
 
     async def _native_web_search(self, user_text: str) -> str:
+        bundle = await gather_research(user_text, self.settings)
+        if bundle.sources:
+            return format_research_block(bundle)
         queries = _build_web_queries(user_text)
         if not queries:
             return ""
@@ -4081,6 +4118,41 @@ class SiteChat:
             if isinstance(items, list) and items:
                 blocks.append((q, items))
         return _format_native_web_results(blocks)
+
+    async def _native_module3(self, prepared: _Prepared) -> tuple[dict[str, Any], dict[str, Any]] | None:
+        """Module 3: live local search, HTTP 2xx checks, page reading, grounded answer."""
+        messages = prepared.messages
+        if not messages or messages[-1].get("role") != "user":
+            return None
+        question = _question_only(_extract_user_text(messages))
+        if not is_module3_research_turn(question):
+            return None
+        if computer_intent(question, messages) is not None:
+            return None
+        bundle = await gather_research(question, self.settings)
+        answer = ""
+        try:
+            if self.llm is not None:
+                directive = module3_prompt_directive(question) or ""
+                prompt = [
+                    {
+                        "role": "system",
+                        "content": (
+                            "Ти си Тед Асистент, задвижван от Onyx 7.3. "
+                            "Отговаряй на български само с проверени факти и проверени URL.\n"
+                            + directive
+                        ),
+                    },
+                    {"role": "user", "content": f"{question}\n\n{format_research_block(bundle)}"},
+                ]
+                data = await self.llm.complete(prompt, model=prepared.model, options={"temperature": 0.2, "num_predict": 900})
+                answer = str((data.get("message") or {}).get("content") or "").strip()
+        except Exception as exc:  # noqa: BLE001 - deterministic fallback stays available
+            log.warning("module 3 model synthesis skipped: %s", type(exc).__name__)
+            answer = ""
+        content = repair_module3_answer(question, answer, bundle) or fallback_module3_answer(question, bundle)
+        message = {"role": "assistant", "content": content, "_grounded": True}
+        return message, {"prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0, "reason": "stop"}
 
     async def _run_python_in_sandbox(self, code: str) -> dict[str, Any]:
         return await asyncio.to_thread(run_python_sandbox, self.settings, code, timeout=_PYTHON_EXEC_TIMEOUT)
@@ -4697,6 +4769,8 @@ class SiteChat:
             rt.stop(agent_id=_CMP_AGENT)
             return _CMP_MARK + "\n\nСпрях браузъра на облачния компютър.", None
         opened = False
+        open_count = sum(1 for name, _arg in steps if name == "open")
+        page_reports: list[str] = []
         for name, arg in steps:
             try:
                 if name == "open":
@@ -4712,6 +4786,18 @@ class SiteChat:
                     done.append(f"отворих {safe}")
                     if last.get("blocked"):
                         notes.append(str(last.get("message") or "Сайтът не показа страницата нормално."))
+                    if open_count > 1:
+                        try:
+                            extracted = rt.action("extract_page", {}, agent_id=_CMP_AGENT)
+                        except (ComputerError, SSRFError):
+                            extracted = {}
+                        page_title = str(extracted.get("title") or last.get("title") or "")
+                        page_text = " ".join(str(extracted.get("text") or "").split())[:280]
+                        page_reports.append(f"**{safe}** — {page_title or 'без заглавие'}")
+                        if page_text:
+                            page_reports.append(page_text)
+                        page_reports.append(format_page_links_report(extracted.get("links") or []))
+                        page_reports.append("")
                 elif name in {"click", "type", "search", "scroll", "back"}:
                     if self._cmp_policy("computer_action") == "blocked":
                         notes.append("Работата в сайтове е забранена в правата.")
@@ -4763,10 +4849,14 @@ class SiteChat:
             rt.stop(agent_id=_CMP_AGENT)
             return _CMP_MARK + "\n\n🚫 Страницата се опита да отвори вътрешен адрес и беше спряна.", None
         text = ""
+        links: list[Any] = []
         try:
-            text = str(rt.action("extract_page", {}, agent_id=_CMP_AGENT).get("text") or "")
+            extracted = rt.action("extract_page", {}, agent_id=_CMP_AGENT)
+            text = str(extracted.get("text") or "")
+            links = list(extracted.get("links") or [])
         except (ComputerError, SSRFError):
             text = ""
+            links = []
 
         media_url, size = "", None
         name = shot.get("screenshot") or status.get("latest_screenshot")
@@ -4791,6 +4881,9 @@ class SiteChat:
         lines.append(f"- **Екран:** {size[0]}×{size[1]}" if size else "- **Екран:** 1280×720")
         if summary:
             lines += ["", "**Какво се вижда:** " + summary]
+        if page_reports:
+            lines += ["", *page_reports]
+        lines += ["", format_page_links_report(links)]
         for note in dict.fromkeys(n for n in notes if n):
             lines += ["", "⚠️ " + note]
         if media_url:
@@ -5934,17 +6027,28 @@ def _cmp_clean_url(raw: str) -> str:
     return url
 
 
+def _cmp_find_urls(question: str) -> list[str]:
+    found: list[str] = []
+    for match in _CMP_URL_RE.finditer(question or ""):
+        url = _cmp_clean_url(match.group(0))
+        if url and url not in found:
+            found.append(url)
+    if not found:
+        for match in _CMP_DOMAIN_RE.finditer(question or ""):
+            url = _cmp_clean_url(match.group(0))
+            if url and url not in found:
+                found.append(url)
+    if not found:
+        for match in _CMP_BARE_LOCAL_RE.finditer(question or ""):
+            url = "http://" + match.group(0).rstrip(_CMP_QUOTES)
+            if url not in found:
+                found.append(url)
+    return found
+
+
 def _cmp_find_url(question: str) -> str | None:
-    found = _CMP_URL_RE.search(question)
-    if found:
-        return _cmp_clean_url(found.group(0))
-    found = _CMP_DOMAIN_RE.search(question)
-    if found:
-        return _cmp_clean_url(found.group(0))
-    bare = _CMP_BARE_LOCAL_RE.search(question)
-    if bare:
-        return "http://" + bare.group(0).rstrip(_CMP_QUOTES)
-    return None
+    urls = _cmp_find_urls(question)
+    return urls[0] if urls else None
 
 
 def _cmp_after(question: str, verb: re.Pattern[str]) -> str:
@@ -5989,7 +6093,8 @@ def computer_intent(user_text: str, messages: list[dict[str, Any]] | None = None
     explicit = bool(_CMP_WORD_RE.search(question))
     shot = bool(_CMP_SHOT_RE.search(question))
     screen = bool(_CMP_SCREEN_RE.search(question))
-    url = _cmp_find_url(question)
+    urls = _cmp_find_urls(question)
+    url = urls[0] if urls else None
     recent = _cmp_recent(messages or [])
     wants_open = bool(_CMP_OPEN_RE.search(question))
     click = bool(_CMP_CLICK_RE.search(question))
@@ -6000,12 +6105,21 @@ def computer_intent(user_text: str, messages: list[dict[str, Any]] | None = None
     stop = bool(_CMP_STOP_RE.search(question))
     read = bool(_CMP_READ_RE.search(question))
     on_page = bool(re.search(r"страницата|браузъра|компютъра", question, re.I))
+    webpage = bool(
+        re.search(
+            r"основн\w*\s+връзк|\bлинк\w*|\bвръзк\w*|прегледай|инспектир|уебстраниц|more information",
+            question,
+            re.I,
+        )
+    )
 
     trigger = explicit or screen
     if shot and (explicit or url or on_page or recent or re.search(r"направи|дай|покажи|прати|take|make", question, re.I)):
         trigger = True
     if url and wants_open:
         trigger = True  # "отвори <адрес>" opens that site in the computer
+    if urls and (webpage or read or on_page):
+        trigger = True
     if recent and (click or search or typing or scroll or back or stop or read or shot or screen or url or wants_open):
         trigger = True
     if (click or scroll or back) and on_page:
@@ -6017,8 +6131,9 @@ def computer_intent(user_text: str, messages: list[dict[str, Any]] | None = None
         return {"steps": [("stop", None)]}
 
     steps: list[tuple[str, Any]] = []
-    if url and (wants_open or shot or explicit or recent or screen or not (click or search or typing)):
-        steps.append(("open", url))
+    if urls and (wants_open or shot or explicit or recent or screen or webpage or read or not (click or search or typing)):
+        for item in urls:
+            steps.append(("open", item))
     if back:
         steps.append(("back", None))
     if click:
