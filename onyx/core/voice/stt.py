@@ -179,7 +179,8 @@ class SpeechToText:
         with tempfile.TemporaryDirectory(prefix="onyx-stt-") as folder:
             source = Path(folder) / f"source{Path(safe_name).suffix.lower()}"
             source.write_bytes(content)
-            return self._read(source, Path(folder), language, self.settings.onyx_whisper_model, DIRECT_SECONDS)
+            # None / omitted language means auto-detect, matching transcribe_file.
+            return self._read(source, Path(folder), language or "auto", self.settings.onyx_whisper_model, DIRECT_SECONDS)
 
     def transcribe_file(
         self,

@@ -186,8 +186,10 @@ def test_item_37_site_chat_returns_inline_image_and_download(settings: Settings)
     message = data["choices"][0]["message"]
     content = str(message.get("content") or "")
     assert "site-media" in content
-    assert "![" in content
-    assert "Свали" in content or "свали" in content.casefold()
+    assert content.count("![Редактирана снимка]") == 1
+    assert "[Изтегли снимката](" in content
+    assert "?dl=1)" in content
+    assert content.count("[Изтегли снимката]") == 1
     assert message.get("images")
     assert chat.llm.calls == 0
     saved = list((settings.onyx_workspace_dir / "outputs" / "site-media").glob("*.png"))
@@ -332,6 +334,26 @@ def test_item_38_site_chat_uses_spatial_vision_prompt(settings: Settings) -> Non
     sent = llm.calls[0]["messages"][0]["content"]
     assert "вляво" in sent or "отляво" in sent
     assert llm.calls[0]["model"] == "onyx:vision"
+
+
+def test_item_39_blur_notes_run_on_raw_image_bytes(settings: Settings, monkeypatch: pytest.MonkeyPatch) -> None:
+    seen: list[bytes] = []
+
+    def fake_blur(raw: bytes) -> list[str]:
+        seen.append(raw)
+        return ["лента 4: нечетливо"]
+
+    monkeypatch.setattr("core.site_chat.detect_receipt_blur_notes", fake_blur)
+    llm = RecordingVision("Номер: 000482\nДата: нечетливо\nСума: 48.60 лв.")
+    chat = SiteChat(settings, llm)
+    raw = _receipt_with_blurred_band()
+    data = asyncio.run(
+        chat.answer(SiteChatRequest(messages=_image_message(Q39, raw, "receipt.png"), deadline_ms=25_000))
+    )
+    content = str(data["choices"][0]["message"].get("content") or "")
+    assert seen, "receipt reading must inspect the raw image bytes for blur"
+    assert seen[0] == raw
+    assert "нечетливо" in content.casefold()
 
 
 def test_item_39_receipt_lists_fields_and_illegible(settings: Settings) -> None:
