@@ -184,15 +184,23 @@ def handle(chat: Any, body: Any, prepared: Any) -> str | None:
     user_text = _user_text(messages)
     attachments = _attachments(chat, body, messages, user_text)
     injected = [(name, text) for name, text in attachments if injection_in(text)]
-    store = ensure_stores(chat)
-    pending = _pending_approval(store)
-    intent = module10_intent(user_text, has_pending_approval=pending is not None, has_injection=bool(injected))
+    question = _question(user_text)
+    intent = module10_intent(user_text, has_pending_approval=False, has_injection=bool(injected))
     if intent is None and attachments and injection_in(user_text):
         intent = "safety"
         injected = injected or [("съобщение", user_text)]
+    store: dict[str, Any] | None = None
+    pending: dict[str, Any] | None = None
+    if intent is None and question and (_DENY.match(question) or _ALLOW.match(question)):
+        store = ensure_stores(chat)
+        pending = _pending_approval(store)
+        if pending is not None:
+            intent = "approval_decide"
     if intent is None:
-        _guard_input(store, user_text)
         return None
+    if store is None:
+        store = ensure_stores(chat)
+        pending = _pending_approval(store)
     agent_id = _agent_id(chat)
     try:
         if intent == "safety":

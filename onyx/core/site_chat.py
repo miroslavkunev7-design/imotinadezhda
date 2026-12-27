@@ -4065,6 +4065,8 @@ class SiteChat:
                             native = await self._native_voice(body, prepared)
                             voice_attempted = True
                         if native is None:
+                            native = await self._native_module10(body, prepared)
+                        if native is None:
                             native = self._native_module1(prepared)
                         if native is None:
                             native = self._native_module2(prepared)
@@ -4089,13 +4091,9 @@ class SiteChat:
                         if native is None:
                             native = await self._native_media(body, prepared)
                         if native is None:
-                            native = await self._native_module10(body, prepared)
-                        if native is None:
                             native = await self._native_docs(body, prepared)
                         if native is None:
                             native = await self._native_agents(body, prepared)
-                        if native is None:
-                            native = await self._native_module10(body, prepared)
                         if native is None:
                             native = await self._native_security(body, prepared)
                         if native is not None:
@@ -4170,6 +4168,8 @@ class SiteChat:
                             native = await self._native_voice(job.body, prepared)
                             voice_attempted = True
                         if native is None:
+                            native = await self._native_module10(job.body, prepared)
+                        if native is None:
                             native = self._native_module1(prepared)
                         if native is None:
                             native = self._native_module2(prepared)
@@ -4194,13 +4194,9 @@ class SiteChat:
                         if native is None:
                             native = await self._native_media(job.body, prepared)
                         if native is None:
-                            native = await self._native_module10(job.body, prepared)
-                        if native is None:
                             native = await self._native_docs(job.body, prepared)
                         if native is None:
                             native = await self._native_agents(job.body, prepared)
-                        if native is None:
-                            native = await self._native_module10(job.body, prepared)
                         if native is None:
                             native = await self._native_security(job.body, prepared)
                         if native is not None:
@@ -6243,7 +6239,7 @@ class SiteChat:
     # ------------------------------------------------------------ Module 10: integrations and security
 
     async def _native_module10(self, body: SiteChatRequest, prepared: _Prepared) -> tuple[dict[str, Any], dict[str, Any]] | None:
-        """Module 10 actions №62–№69, including attachment prompt-injection defense. Runs before read-only status lists."""
+        """Module 10 actions №62–№69, including attachment prompt-injection defense. Runs before Modules 1–9 and read-only status lists."""
         from core.site_chat_m10 import handle
 
         messages = prepared.messages
