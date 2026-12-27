@@ -51,8 +51,9 @@ function base() {
 }
 const key = () => { const k = String(process.env.ONYX_API_TOKEN || "").trim(); return /^[\x21-\x7e]+$/.test(k) && k !== "CHANGE_ME" ? k : ""; };
 /* файл, който сървърът е направил (site-media): само от нашия Onyx и само по точно име */
-const media = (name) => /^[\w-]{16,80}\.(pdf|docx?|xlsx?|pptx?|csv|txt|png|jpe?g|webp|gif|mp4|webm|mov)$/i.test(String(name || "")) && base() ? deps.fetch(base() + "/api/v1/site-media/" + name, { redirect: "error", signal: AbortSignal.timeout(50000) }) : Promise.resolve(null);
+const media = (name) => /^[\w-]{16,80}\.(pdf|docx?|xlsx?|pptx?|csv|txt|png|jpe?g|webp|gif|mp4|webm|mov|wav|mp3|ogg|m4a)$/i.test(String(name || "")) && base() ? deps.fetch(base() + "/api/v1/site-media/" + name, { redirect: "error", signal: AbortSignal.timeout(50000) }) : Promise.resolve(null);
 const ready = () => !!(base() && key());
+const isConfigured = ready;
 const list = () => ready() ? [{ id: ID, name: NAME, note: NOTE, provider: PROVIDER, vision: true, pdf: true }] : [];
 
 /* ---- грешки ---- */
@@ -306,6 +307,36 @@ async function voiceToken(o) {
   return { token, url };
 }
 
+/* Локален Piper TTS на Onyx: POST /api/v1/voice/tts, същият Bearer ключ като chat / voiceToken.
+   Връща суровия WAV буфер. Ключът не излиза към браузъра. */
+async function tts(text, opts) {
+  if (!ready()) throw new OnyxError("not_configured");
+  const o = opts && typeof opts === "object" ? opts : {};
+  const spoken = String(text || "").replace(/\s+/g, " ").trim();
+  if (!spoken) throw new OnyxError("bad_request", "Няма текст за озвучаване.");
+  const payload = { text: spoken.slice(0, 1200), language: String(o.language || "bg").slice(0, 12) || "bg" };
+  if (o.voice) payload.voice = String(o.voice).slice(0, 40);
+  let r;
+  try {
+    r = await deps.fetch(base() + "/api/v1/voice/tts", {
+      method: "POST", cache: "no-store", redirect: "error",
+      headers: { Authorization: "Bearer " + key(), "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(Math.max(1000, Math.round(o.timeoutMs || 52000)))
+    });
+  } catch (e) { throw new OnyxError(/abort|timeout/i.test(String(e && (e.name + " " + e.message))) ? "timeout" : "offline"); }
+  if (r.status === 404 || r.status === 405) { const e = new OnyxError("offline", "Локалният глас на Onyx 7.3 още не е пуснат на сървъра."); e.tts = "missing"; throw e; }
+  if (!r.ok) {
+    let err = {};
+    try { err = (await r.json()) || {}; err = err.error || err; } catch (e) { err = {}; }
+    const byStatus = { 401: "auth", 403: "auth", 413: "too_long", 422: "bad_request", 429: "busy", 504: "timeout" };
+    throw new OnyxError(HEAD[err.code] ? err.code : byStatus[r.status] || "offline");
+  }
+  const buf = Buffer.from(await r.arrayBuffer());
+  if (!buf.length) throw new OnyxError("empty", "Onyx 7.3 върна празен звук.");
+  return { buffer: buf, contentType: "audio/wav" };
+}
+
 /* ---- място в прозореца ---- */
 /* сметката на Onyx (за да не върне 413) плюс това, което тя не вижда (мерено с токенизатора на Qwen2.5): всяка цифра е отделен
    токен, кодовете (id, подписани линкове) се делят на по 1–2 знака, а текст с много имена е по 2.1–2.3 знака за токен.
@@ -442,5 +473,5 @@ async function chat(opts) {
   return null;
 }
 
-module.exports = { media, ID, NAME, PROVIDER, LEVELS, effortOf, limits, effortSlow, same, CONTEXT, ANSWER, CHARS_PER_TOKEN, OnyxError, ready, list, failure, complete, fileText, tokens, fit, result, chat, beginChat, chatTurn, applyCompletion, readCompletion, uiBlocksOf, jobStart, jobStatus, jobCancel, jobIdOf, voiceToken, siteChat, audioFiles, isAudio, videoFiles, isVideo, chatFiles, livekitUrl };
+module.exports = { media, ID, NAME, PROVIDER, LEVELS, effortOf, limits, effortSlow, same, CONTEXT, ANSWER, CHARS_PER_TOKEN, OnyxError, ready, isConfigured, list, failure, complete, fileText, tokens, fit, result, chat, beginChat, chatTurn, applyCompletion, readCompletion, uiBlocksOf, jobStart, jobStatus, jobCancel, jobIdOf, voiceToken, tts, siteChat, audioFiles, isAudio, videoFiles, isVideo, chatFiles, livekitUrl };
 module.exports._test = { deps, base };

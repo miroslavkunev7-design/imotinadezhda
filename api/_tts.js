@@ -1,6 +1,8 @@
 const SBENV = require("./_supabase-env.js");
-// /api/tts — reads a text of Тед Асистент aloud (Google Gemini TTS, Bulgarian) and returns audio/wav.
+// /api/tts — чете отговор на DeepShark на глас. За Onyx 7.3 гласът е 100% локален Piper на нашия сървър.
+// Gemini TTS остава само ако Onyx не е настроен и заявката изрично иска provider=gemini (стари агенти).
 const GEM = require("./_gem.js");
+const ONYX = require("./_onyx.js");
 const MODELS = GEM.FALLBACK.tts.slice();
 async function readBody(req) {
   if (req.body !== undefined) return typeof req.body === "string" ? JSON.parse(req.body) : req.body;
@@ -11,6 +13,12 @@ function wav(pcm, rate) {
   h.write("RIFF", 0); h.writeUInt32LE(36 + pcm.length, 4); h.write("WAVE", 8); h.write("fmt ", 12); h.writeUInt32LE(16, 16); h.writeUInt16LE(1, 20); h.writeUInt16LE(1, 22);
   h.writeUInt32LE(rate, 24); h.writeUInt32LE(rate * 2, 28); h.writeUInt16LE(2, 32); h.writeUInt16LE(16, 34); h.write("data", 36); h.writeUInt32LE(pcm.length, 40);
   return Buffer.concat([h, pcm]);
+}
+function wantsLocalOnyx(b) {
+  const provider = String(b && b.provider || "").trim().toLowerCase();
+  if (ONYX.isConfigured()) return true;
+  if (provider === "onyx" || provider === "deepshark") return true;
+  return provider !== "gemini";
 }
 module.exports = async (req, res) => {
   const fail = (s, e) => { res.statusCode = s; res.setHeader("Content-Type", "application/json; charset=utf-8"); res.end(JSON.stringify({ ok: false, error: e })); };
@@ -23,7 +31,24 @@ module.exports = async (req, res) => {
   /* една заявка ≈ до 1200 знака (≈ 80 s звук, под лимита от 4.5 MB на отговор); по-дългите отговори браузърът ги праща на части */
   const text = String(b.text || "").replace(/\s+/g, " ").trim().slice(0, 1200);
   if (!text) return fail(400, "Няма текст");
-  /* глас и стил от настройките на чата (Gemini TTS гласове) */
+  if (wantsLocalOnyx(b)) {
+    if (!ONYX.isConfigured()) return fail(503, "Onyx 7.3 още не е настроен на сървъра.");
+    try {
+      const out = await ONYX.tts(text, { voice: b.voice, language: b.language || "bg" });
+      const buf = out && out.buffer;
+      if (!buf || !buf.length) return fail(502, "Локалният глас върна празен звук.");
+      res.statusCode = 200;
+      res.setHeader("Content-Type", "audio/wav");
+      res.setHeader("Cache-Control", "no-store");
+      res.setHeader("Content-Length", buf.length);
+      res.setHeader("X-TTS-Provider", "onyx-local-piper");
+      return res.end(buf);
+    } catch (e) {
+      const failed = ONYX.failure(e, { n8n: false });
+      return fail(failed.status, failed.body.error);
+    }
+  }
+  /* глас и стил от настройките на чата (Gemini TTS гласове) — само за изричен legacy provider=gemini без Onyx */
   const VOICES = ["Charon", "Achernar", "Despina", "Puck", "Kore", "Aoede", "Leda", "Zephyr", "Enceladus", "Callirrhoe"];
   const voice = VOICES.includes(String(b.voice || "")) ? String(b.voice) : "Charon";
   /* стилът е системна инструкция, а не част от текста: така моделът не го прочита на глас („Прочети на български…“).
