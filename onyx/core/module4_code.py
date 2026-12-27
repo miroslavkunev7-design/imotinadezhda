@@ -383,8 +383,14 @@ def default_exec_script(question: str) -> str:
     if extracted:
         return extracted
     numbers = _ints_in(question)
-    if re.search(r"сума|сбор|събери", question or "", re.I) and numbers:
-        return f"print(sum({numbers!r}))\n"
+    range_m = re.search(r"(?:от|from)\s+(-?\d+)\s+(?:до|to)\s+(-?\d+)", question or "", re.I)
+    if re.search(r"сума|сбор|събери|\bsum\b", question or "", re.I):
+        if range_m:
+            a, b = int(range_m.group(1)), int(range_m.group(2))
+            lo, hi = (a, b) if a <= b else (b, a)
+            return f"print(sum(range({lo}, {hi + 1})))\n"
+        if numbers:
+            return f"print(sum({numbers!r}))\n"
     if re.search(r"квадрат", question or "", re.I) and numbers:
         return "values = " + repr(numbers) + "\nprint([n * n for n in values])\n"
     if numbers and re.search(r"изчисл|сметн|пресмет", question or "", re.I):
