@@ -4313,7 +4313,9 @@ html body .nda-win .nda-m.a .ted-table-wrap {
   -webkit-overflow-scrolling: touch;
   background: #ffffff !important;
 }
-html body .nda-win .nda-m.a :is(.ted-md-table, .ted-ui-table, .ted-gc-table) {
+html body .nda-win .nda-m.a :is(.ted-md-table, .ted-ui-table),
+html body .nda-win .nda-m.a .ted-gc[data-gc-default="1"] .ted-gc-table,
+html body .nda-win .nda-m.a .ted-gc.nda-plan-default .ted-gc-table {
   background: #ffffff !important;
   color: #0f172a !important;
   font-size: 14px !important;
@@ -4387,7 +4389,9 @@ html body .nda-win .nda-m.a .ted-mermaid svg path {
   stroke: #2563eb !important;
 }
 html body .nda-win .nda-m.a .ted-code button,
-html body .nda-win .nda-m.a .ted-ui button:not(.ted-gc-copy),
+html body .nda-win .nda-m.a .ted-ui > :not(.ted-gc) button:not(.ted-gc-copy),
+html body .nda-win .nda-m.a .ted-gc[data-gc-default="1"] button:not(.ted-gc-copy),
+html body .nda-win .nda-m.a .ted-gc.nda-plan-default button:not(.ted-gc-copy),
 html body .nda-win .nda-m.a .ted-canvas button,
 html body .nda-win .nda-m.a [data-calc-step] {
   background: #ffffff !important;
@@ -4397,23 +4401,43 @@ html body .nda-win .nda-m.a [data-calc-step] {
   font-weight: 600 !important;
 }
 html body .nda-win .nda-m.a .ted-code button:hover,
-html body .nda-win .nda-m.a .ted-ui button:not(.ted-gc-copy):hover,
+html body .nda-win .nda-m.a .ted-ui > :not(.ted-gc) button:not(.ted-gc-copy):hover,
+html body .nda-win .nda-m.a .ted-gc[data-gc-default="1"] button:not(.ted-gc-copy):hover,
+html body .nda-win .nda-m.a .ted-gc.nda-plan-default button:not(.ted-gc-copy):hover,
 html body .nda-win .nda-m.a .ted-canvas button:hover,
 html body .nda-win .nda-m.a [data-calc-step]:hover {
   background: #f3f4f6 !important;
   border-color: #10a37f !important;
 }
-html body .nda-win .nda-m.a :is(.ted-ui-calc input, .ted-ui-filter, .ted-gc-config input, .ted-gc-fields input, .ted-canvas .ed) {
+html body .nda-win .nda-m.a :is(.ted-ui-calc input, .ted-canvas .ed),
+html body .nda-win .nda-m.a .ted-ui > :not(.ted-gc) .ted-ui-filter,
+html body .nda-win .nda-m.a .ted-gc[data-gc-default="1"] :is(.ted-ui-filter, .ted-gc-config input, .ted-gc-fields input),
+html body .nda-win .nda-m.a .ted-gc.nda-plan-default :is(.ted-ui-filter, .ted-gc-config input, .ted-gc-fields input) {
   background: #ffffff !important;
   color: #0f172a !important;
   border: 1px solid #d1d5db !important;
   border-radius: 10px !important;
   font-family: inherit !important;
 }
-html body .nda-win .nda-m.a :is(.ted-ui-calc input, .ted-ui-filter, .ted-gc-config input, .ted-gc-fields input):focus {
+html body .nda-win .nda-m.a :is(.ted-ui-calc input):focus,
+html body .nda-win .nda-m.a .ted-ui > :not(.ted-gc) .ted-ui-filter:focus,
+html body .nda-win .nda-m.a .ted-gc[data-gc-default="1"] :is(.ted-ui-filter, .ted-gc-config input, .ted-gc-fields input):focus,
+html body .nda-win .nda-m.a .ted-gc.nda-plan-default :is(.ted-ui-filter, .ted-gc-config input, .ted-gc-fields input):focus {
   outline: 2px solid #10a37f !important;
   outline-offset: 1px;
   border-color: #10a37f !important;
+}
+html body .nda-win .nda-m.a .ted-gc:not([data-gc-default="1"]):not(.nda-plan-default) :is(.ted-ui-filter, .ted-gc-config input, .ted-gc-fields input) {
+  background: var(--gc-surface) !important;
+  color: var(--gc-surface-text, var(--gc-text)) !important;
+  border: 1px solid var(--gc-border) !important;
+  border-radius: 10px !important;
+  font-family: inherit !important;
+}
+html body .nda-win .nda-m.a .ted-gc:not([data-gc-default="1"]):not(.nda-plan-default) :is(.ted-ui-filter, .ted-gc-config input, .ted-gc-fields input):focus {
+  outline: 2px solid var(--gc-accent) !important;
+  outline-offset: 1px;
+  border-color: var(--gc-accent) !important;
 }
 html body .nda-win .nda-m.a .ted-ui-calc .out,
 html body .nda-win .nda-m.a .ted-ui-calc .out b,
