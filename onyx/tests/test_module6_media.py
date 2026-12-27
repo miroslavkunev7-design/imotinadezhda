@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 from core.config import Settings
 from core.file_text import read_file_text
@@ -19,12 +19,15 @@ from core.module5_ui import parse_vote_options
 from core.module6_media import (
     analyze_video_for_site,
     classify_module6_intent,
+    detect_receipt_blur_notes,
     edit_image_for_site,
+    format_receipt_answer,
     is_image_edit_request,
     is_receipt_question,
     is_screen_ui_question,
     is_shape_question,
     is_video_bytes,
+    parse_receipt_fields,
     vision_prompt_for_question,
 )
 from core.site_chat import (
@@ -266,6 +269,43 @@ def test_routing_item_39_receipt_prompt() -> None:
     prompt = vision_prompt_for_question(Q39)
     assert "Номер" in prompt and "Дата" in prompt and "Сума" in prompt
     assert "нечетливо" in prompt
+
+
+def test_parse_receipt_amount_ignores_full_date() -> None:
+    fields = parse_receipt_fields("Номер: 000482\nДата: 14.03.2026\nСума: 48.60 лв.")
+    assert fields["amount"] == "48.60 лв."
+    assert fields["amount"] != "14.03"
+    assert fields["date"] == "14.03.2026"
+    assert fields["number"] == "000482"
+
+
+def _receipt_with_blurred_band() -> bytes:
+    image = Image.new("RGB", (720, 640), (255, 255, 255))
+    draw = ImageDraw.Draw(image)
+    font = _font(48)
+    draw.text((30, 20), "НОМЕР 000482 КАСА 1", font=font, fill=(0, 0, 0))
+    draw.text((30, 80), "МАГАЗИН ИМОТИ НАДЕЖДА", font=font, fill=(0, 0, 0))
+    draw.text((30, 540), "СУМА 48.60 лв. ПЛАТЕНО", font=font, fill=(0, 0, 0))
+    band = Image.new("RGB", (720, 120), (255, 255, 255))
+    ImageDraw.Draw(band).text((30, 30), "ДАТА 14.03.2026 ЧАС 12:40", font=font, fill=(20, 20, 20))
+    band = band.filter(ImageFilter.GaussianBlur(radius=14))
+    image.paste(band, (0, 250))
+    buf = io.BytesIO()
+    image.save(buf, "PNG")
+    return buf.getvalue()
+
+
+def test_detect_receipt_blur_notes_marks_blurred_band() -> None:
+    notes = detect_receipt_blur_notes(_receipt_with_blurred_band())
+    assert notes
+    assert any("нечетливо" in note for note in notes)
+    answer = format_receipt_answer(
+        {"number": "000482", "date": "нечетливо", "amount": "48.60 лв."},
+        "Номер: 000482\nСума: 48.60 лв.",
+        blur_notes=notes,
+    )
+    assert "Нечетливи места" in answer
+    assert "нечетливо" in answer
 
 
 def test_routing_item_40_video_intent() -> None:

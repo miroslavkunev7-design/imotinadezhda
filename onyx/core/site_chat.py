@@ -87,6 +87,7 @@ try:
     from core.module6_media import (
         analyze_video_for_site,
         classify_module6_intent,
+        detect_receipt_blur_notes,
         edit_image_for_site,
         format_receipt_answer,
         is_image_edit_request,
@@ -101,6 +102,7 @@ try:
 except ImportError:  # keep Modules 1–5 importable if Module 6 is missing
     analyze_video_for_site = None  # type: ignore[assignment]
     classify_module6_intent = None  # type: ignore[assignment]
+    detect_receipt_blur_notes = None  # type: ignore[assignment]
     edit_image_for_site = None  # type: ignore[assignment]
     format_receipt_answer = None  # type: ignore[assignment]
     is_image_edit_request = None  # type: ignore[assignment]
@@ -4854,13 +4856,30 @@ class SiteChat:
         """Module 6 items 37 and 40: edit an attached picture or analyse an attached video, locally."""
         if edit_image_for_site is None or analyze_video_for_site is None:
             return None
-        messages = prepared.messages
-        if not messages or messages[-1].get("role") != "user":
+        body_messages = list(getattr(body, "messages", None) or [])
+        prepared_messages = list(getattr(prepared, "messages", None) or [])
+        body_user = bool(body_messages) and body_messages[-1].get("role") == "user"
+        prepared_user = bool(prepared_messages) and prepared_messages[-1].get("role") == "user"
+        if not body_user and not prepared_user:
             return None
-        user_text = _extract_user_text(messages)
-        question = _question_only(user_text)
-        videos = inline_videos(body.messages) or attached_chat_videos(user_text)
-        images = inline_images(body.messages) or attached_chat_images(user_text)
+        body_text = _extract_user_text(body_messages)
+        prepared_text = _extract_user_text(prepared_messages)
+        user_text = prepared_text or body_text
+        question = _question_only(user_text) or _question_only(body_text)
+        videos = (
+            inline_videos(body_messages)
+            or inline_videos(prepared_messages)
+            or attached_chat_videos(user_text)
+            or attached_chat_videos(body_text)
+        )
+        images = (
+            inline_images(body_messages)
+            or inline_images(prepared_messages)
+            or attached_chat_images(user_text)
+            or attached_chat_images(body_text)
+        )
+        edit = bool(images and is_image_edit_request is not None and is_image_edit_request(question, True))
+        log.info("module6 check: videos=%d images=%d edit=%s q=%r", len(videos), len(images), edit, question)
         try:
             if videos:
                 name, raw = videos[0]
@@ -5010,23 +5029,55 @@ class SiteChat:
         fields = parse_receipt_fields(read or "") if parse_receipt_fields is not None else {
             "number": "нечетливо", "date": "нечетливо", "amount": "нечетливо"
         }
+        blur_notes: list[str] = []
+        if images and detect_receipt_blur_notes is not None:
+            try:
+                raw = images[0]
+                if isinstance(raw, str):
+                    raw = base64.b64decode(raw)
+                blur_notes = detect_receipt_blur_notes(raw)
+            except Exception:  # noqa: BLE001 - OCR fields still answer the receipt
+                blur_notes = []
+        structured = (
+            format_receipt_answer(fields, read or "", blur_notes=blur_notes)
+            if format_receipt_answer is not None
+            else ""
+        )
+        if structured and "Нечетливи места" not in structured:
+            structured = structured.rstrip() + "\n- **Нечетливи места:** Няма нечетливи места — всички полета са четливи."
+        found_count = sum(
+            1
+            for key in ("number", "date", "amount")
+            if (fields.get(key) or "нечетливо") != "нечетливо"
+        )
+        if structured and (found_count >= 2 or len((read or "").strip()) >= 12):
+            return structured
         vision = None
         try:
             vision = await self._describe_images(images, question, ocr_text=read or "")
         except Exception:  # noqa: BLE001
             vision = None
-        structured = format_receipt_answer(fields, read or "") if format_receipt_answer is not None else ""
         if vision and all(token in vision for token in ("Номер", "Дата", "Сума")):
             missing = [
                 label
                 for label, key in (("Номер", "number"), ("Дата", "date"), ("Сума", "amount"))
                 if fields.get(key) == "нечетливо" and "нечетливо" not in vision.casefold()
             ]
+            answer = vision
             if missing:
-                return vision.rstrip() + "\n\nНечетливи полета: " + ", ".join(missing) + " — нечетливо."
-            return vision
+                answer = vision.rstrip() + "\n\nНечетливи полета: " + ", ".join(missing) + " — нечетливо."
+            if "Нечетливи места" not in answer:
+                extra = "; ".join(blur_notes) if blur_notes else (
+                    ("Нечетливи полета: " + ", ".join(missing) + " — нечетливо.") if missing
+                    else "Няма нечетливи места — всички полета са четливи."
+                )
+                answer = answer.rstrip() + "\n- **Нечетливи места:** " + extra
+            return answer
         if vision:
-            return (structured + "\n\n" + vision).strip()
+            combined = (structured + "\n\n" + vision).strip()
+            if "Нечетливи места" not in combined:
+                combined += "\n- **Нечетливи места:** Няма нечетливи места — всички полета са четливи."
+            return combined
         return structured or None
 
     async def _answer_about_text(self, text: str, question: str) -> str | None:
