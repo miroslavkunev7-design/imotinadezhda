@@ -87,12 +87,13 @@ const STATEMENT = [
     return JSON.stringify({ source_language: "nl", pages });
   };
 
-  await t("B1 превод: празно място горе, „Превод от нидерландски на български език“ на всяка страница, „Страница N от M“, декларация", async () => {
+  await t("B1 превод: празно място горе, „Превод от нидерландски на български език“ на първата страница, „Страница N от M“, декларация", async () => {
     const env = makeCtx(); const buf = await textPages(["Rekeningafschrift 2025\nBedrag 1.234,56 EUR IBAN NL76INGB0100274439", "Pagina twee 99,10", "Pagina drie 7.000,00"]);
     const r = await call(env, "documents.translate", { path: env.put("ted-chat/2026-12/a.pdf", buf), name: "Afschrift 2025.pdf", mime: "application/pdf" });
     assert.strictEqual(r.status, "done"); assert.strictEqual(r.heading, "Превод от нидерландски на български език");
     const out = env.files.get(r.path), ex = await BANK.pdfPages(out);
-    assert.ok(ex.pages.every((p) => p.text.includes("Превод от нидерландски на български език")), "лентата липсва на някоя страница");
+    assert.ok(ex.pages[0].text.includes("Превод от нидерландски на български език"), "лентата липсва на първата страница");
+    ex.pages.slice(1).forEach((p, i) => assert.ok(!p.text.includes("Превод от нидерландски на български език"), "лентата не трябва да е на стр. " + (i + 2)));
     ex.pages.forEach((p, i) => assert.ok(p.text.includes("Страница " + (i + 1) + " от " + ex.total), "долен колонтитул стр. " + (i + 1)));
     const last = ex.pages[ex.total - 1].text; assert.ok(/ДЕКЛАРАЦИЯ НА ПРЕВОДАЧА/.test(last) && /от нидерландски на български език/.test(last) && new RegExp("от " + ex.total + " страниц").test(last), "декларацията");
     assert.ok(ex.pages[0].text.includes("1.234,56") && ex.pages[0].text.includes("NL76INGB0100274439"), "числата/IBAN са запазени");
@@ -173,7 +174,9 @@ const STATEMENT = [
       for (let n = want[0]; n <= want[1]; n++) { const at = all.indexOf("[BG] Pagina " + n + " bedrag"); assert.ok(at > last, "стр. " + n + " липсва или не е по ред във файл " + (idx + 1)); last = at; }
       assert.ok(!all.includes("[BG] Pagina " + (idx === 0 ? 201 : 200) + " bedrag"), "страница от другата част е влязла във файл " + (idx + 1));
       assert.ok(/ДЕКЛАРАЦИЯ НА ПРЕВОДАЧА/.test(ex.pages[ex.total - 1].text), "декларация във файл " + (idx + 1));
-      ex.pages.forEach((p, i) => assert.ok(p.text.includes("Превод от нидерландски на български език") && p.text.includes("Страница " + (i + 1) + " от " + ex.total)));
+      assert.ok(ex.pages[0].text.includes("Превод от нидерландски на български език"), "лентата липсва на първата страница във файл " + (idx + 1));
+      ex.pages.slice(1).forEach((p, i) => assert.ok(!p.text.includes("Превод от нидерландски на български език"), "лентата не трябва да е на стр. " + (i + 2) + " във файл " + (idx + 1)));
+      ex.pages.forEach((p, i) => assert.ok(p.text.includes("Страница " + (i + 1) + " от " + ex.total)));
     }
   });
 
