@@ -52,7 +52,7 @@ class VoiceTurnPipeline:
         self.chat = chat
 
     def run(self, audio: bytes, filename: str = "speech.wav", agent_id: str | None = None) -> dict[str, Any]:
-        transcript = self.stt.transcribe_bytes(filename, audio)
+        transcript = self.stt.transcribe_bytes(filename, audio, "auto")
         text = transcript.get("text") or ""
         if not text:
             raise RuntimeError("няма разпознат текст")

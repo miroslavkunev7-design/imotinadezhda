@@ -20,7 +20,7 @@ from uuid import uuid4
 
 import httpx
 from fastapi import APIRouter, Header, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, Field, ValidationError
 
 from core.cognitive.strengthen import check_code, second_look, worth_second_look
@@ -3856,6 +3856,22 @@ def _target_language(question: str, default: str = "bg") -> str:
     return default
 
 
+def _hear_language_for_site(question: str) -> str:
+    """Force a named STT language only when the person asked for it; otherwise Whisper auto-detects."""
+    text = question or ""
+    if _TRANSLATE_RE.search(text):
+        return "auto"
+    named = _target_language(text, "")
+    if named:
+        return named
+    low = text.lower()
+    if re.search(r"\b(?:in english|english)\b", low):
+        return "en"
+    if re.search(r"\b(?:in bulgarian|bulgarian)\b", low):
+        return "bg"
+    return "auto"
+
+
 def speech_request(user_text: str) -> tuple[str, str] | None:
     """(text to speak, language) when the person asks for a spoken audio file, otherwise None."""
     question = _question_only(user_text)
@@ -4588,7 +4604,7 @@ class SiteChat:
                     content = await self._translate_for_site(*tr, prepared)
         if not content:
             return None
-        return {"role": "assistant", "content": content}, {
+        return {"role": "assistant", "content": content, "_grounded": True}, {
             "prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0, "reason": "stop"
         }
 
@@ -4604,8 +4620,9 @@ class SiteChat:
         language = ""
         try:
             stt = _site_stt(self.settings)
+            hear_language = _hear_language_for_site(question)
             for name, raw in audio:
-                result = await asyncio.to_thread(stt.transcribe_bytes, name, raw, None)
+                result = await asyncio.to_thread(stt.transcribe_bytes, name, raw, hear_language)
                 text = str(result.get("text") or "").strip()
                 language = language or str(result.get("language") or "")
                 if text:
@@ -4618,9 +4635,9 @@ class SiteChat:
         if not transcript:
             return "В записа не се чува говор, затова няма текст за разпознаване."
         spoken_lang = _LANG_BG_NAME.get(language, language)
-        head = f"🎙️ **Транскрипция** (локално faster-whisper на нашия сървър, {seconds} s" + (
-            f", език: {spoken_lang}" if spoken_lang else ""
-        ) + "):"
+        head = f"🎙️ **Транскрипция** (локално faster-whisper на нашия сървър, {seconds} s):"
+        if spoken_lang:
+            head += f"\nРазпознат език: {spoken_lang}"
         wants_translation = bool(_TRANSLATE_RE.search(question))
         if wants_translation:
             target = _target_language(question, "bg")
@@ -4899,7 +4916,12 @@ class SiteChat:
                 reply = "Готово – редактирах снимката локално на нашия сървър."
                 if bits:
                     reply += " Замених надписите: " + "; ".join(bits) + "."
-                reply += f"\n\n![Редактирана снимка]({url})\n\n[Свали редактираната снимка]({url})"
+                image_md = f"![Редактирана снимка]({url})"
+                download_md = f"[Изтегли снимката]({url}?dl=1)"
+                if image_md not in reply:
+                    reply += f"\n\n{image_md}"
+                if download_md not in reply:
+                    reply += f"\n\n{download_md}"
                 message = {
                     "role": "assistant",
                     "content": reply,
@@ -5032,10 +5054,14 @@ class SiteChat:
         blur_notes: list[str] = []
         if images and detect_receipt_blur_notes is not None:
             try:
-                raw = images[0]
-                if isinstance(raw, str):
-                    raw = base64.b64decode(raw)
-                blur_notes = detect_receipt_blur_notes(raw)
+                raw_bytes = images[0]
+                if isinstance(raw_bytes, str):
+                    raw_bytes = base64.b64decode(raw_bytes)
+                elif isinstance(raw_bytes, memoryview):
+                    raw_bytes = raw_bytes.tobytes()
+                elif not isinstance(raw_bytes, (bytes, bytearray)):
+                    raw_bytes = bytes(raw_bytes)
+                blur_notes = detect_receipt_blur_notes(bytes(raw_bytes))
             except Exception:  # noqa: BLE001 - OCR fields still answer the receipt
                 blur_notes = []
         structured = (
@@ -7847,7 +7873,7 @@ def build_router(settings: Any, chat: SiteChat) -> APIRouter:
             return exc.response()
 
     @router.get("/api/v1/site-media/{name}")
-    async def site_media(name: str) -> Any:
+    async def site_media(name: str, request: Request) -> Any:
         """A picture drawn for the site chat. The name is random, so only who got the link can open it."""
         from fastapi.responses import FileResponse
 
@@ -7859,7 +7885,8 @@ def build_router(settings: Any, chat: SiteChat) -> APIRouter:
         suffix = name.rsplit(".", 1)[-1].lower()
         media_type = {**_SITE_MEDIA_AUDIO, **_SITE_MEDIA_DOCS}.get(suffix, "image/jpeg" if suffix == "jpg" else "image/png")
         headers = {"Cache-Control": "public, max-age=86400", "X-Content-Type-Options": "nosniff"}
-        if suffix in _SITE_MEDIA_ATTACH:
+        force_download = str(request.query_params.get("dl") or "").strip() in {"1", "true", "yes"}
+        if force_download or suffix in _SITE_MEDIA_ATTACH:
             headers["Content-Disposition"] = f'attachment; filename="{_site_media_download_name(path, suffix)}"'
         elif suffix == "pdf":
             headers["Content-Disposition"] = f'inline; filename="{_site_media_download_name(path, suffix)}"'
@@ -7942,6 +7969,41 @@ def build_router(settings: Any, chat: SiteChat) -> APIRouter:
     @router.get("/api/v1/voice/token")
     async def voice_token_get(request: Request, authorization: str | None = Header(default=None)) -> JSONResponse:
         return await voice_token(request, authorization, None)
+
+    @router.post("/api/v1/voice/tts")
+    async def voice_tts(request: Request, authorization: str | None = Header(default=None)) -> Any:
+        """Speak text with the local Piper voice. Same site-key door as /voice/token. No outside TTS API."""
+        from core.voice.stt import VoiceError
+
+        try:
+            raw = await read(request, authorization, 64_000)
+            try:
+                data = json.loads(raw) if raw.strip() else {}
+            except ValueError as exc:
+                raise SiteChatError(422, "bad_request", "Невалидна заявка.") from exc
+            if not isinstance(data, dict):
+                raise SiteChatError(422, "bad_request", "Невалидна заявка.")
+            text = str(data.get("text") or "").strip()
+            if not text:
+                raise SiteChatError(400, "empty", "Няма текст за изговор.")
+            voice = data.get("voice")
+            language = data.get("language")
+            voice_name = str(voice).strip() if voice else None
+            language_name = str(language).strip() if language else None
+            try:
+                made = await asyncio.to_thread(_site_tts(settings).speak, text, voice_name, language_name)
+            except VoiceError as exc:
+                raise SiteChatError(400, "empty", str(exc)) from exc
+            audio = bytes(made.get("audio") or b"")
+            if audio[:4] != b"RIFF":
+                raise SiteChatError(503, "unavailable", "Гласът на сървъра не върна звук.")
+            return Response(
+                content=audio,
+                media_type="audio/wav",
+                headers={"Cache-Control": "no-store", "X-Onyx-TTS-Engine": "local-piper"},
+            )
+        except SiteChatError as exc:
+            return exc.response()
 
     return router
 
