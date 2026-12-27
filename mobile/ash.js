@@ -188,10 +188,23 @@
     ".ted-ui-calc input:focus,.ted-ui-filter:focus{outline:2px solid #10a37f;outline-offset:1px;border-color:#10a37f}" +
     ".ted-ui-calc .out{display:flex;justify-content:space-between;gap:8px;margin-top:6px;font-weight:600;color:#0f172a;font-variant-numeric:tabular-nums}" +
     "[data-calc-counter]{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:8px 0}[data-calc-counter] label{flex:1 1 100%;min-width:0}[data-calc-step]{flex:none;min-width:36px;height:36px;padding:0 10px;border-radius:10px;border:1px solid #d1d5db;background:#ffffff;color:#0f172a;font:600 16px/1 inherit;cursor:pointer}[data-calc-step]:hover{background:#f3f4f6;border-color:#10a37f}" +
-    ".ted-canvas .ed{min-height:72px;padding:8px;border-radius:10px;background:#ffffff;border:1px solid #d1d5db;white-space:pre-wrap;color:#0f172a}" +
+    ".ted-canvas .ed{min-height:110px;padding:10px 12px;border-radius:10px;background:#f9fafb;border:1px solid #d1d5db;white-space:pre-wrap;color:#0f172a;font-size:15px;line-height:1.5;outline:none}" +
+    ".ted-canvas .ed:focus{outline:2px solid #10a37f;outline-offset:1px;border-color:#10a37f}" +
     ".ted-canvas .row,.ted-map .row{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}" +
-    ".ted-web iframe{width:100%;min-height:180px;border:0;border-radius:10px;background:#fff}" +
+    ".ted-web iframe{width:100%;min-height:290px;border:1px solid #e5e7eb;border-radius:10px;background:#ffffff}" +
     ".ted-map a{color:#2563eb;font-weight:600}.ted-chart svg{display:block;width:100%;height:auto;max-height:220px}" +
+    ".ted-map,.ted-web,.ted-canvas{background:#ffffff;border:1px solid #e5e7eb;border-radius:14px;color:#0f172a;font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif}" +
+    ".ted-web,.ted-canvas{padding:12px}" +
+    ".ted-map{padding:12px}" +
+    ".ted-map-head,.ted-canvas-head{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;margin:0 0 8px}" +
+    ".ted-map-head h4,.ted-canvas-head h4{margin:0;flex:1;min-width:0}" +
+    ".ted-map-dist,.ted-canvas-stats{flex:none;padding:3px 8px;border-radius:999px;background:#f3f4f6;border:1px solid #e5e7eb;color:#374151;font:600 12px/1.3 system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;white-space:nowrap}" +
+    ".ted-map-svg{display:block;width:100%;height:auto;max-height:220px;margin:0 0 8px;border:1px solid #e5e7eb;border-radius:10px;background:#f8fafc}" +
+    ".ted-map-pills{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px}" +
+    ".ted-map-pill{cursor:pointer;border:1px solid #d1d5db;border-radius:999px;padding:5px 10px;background:#ffffff;color:#0f172a;font:600 12.5px/1.3 inherit}" +
+    ".ted-map-pill.on,.ted-map-pill[aria-pressed=true]{background:#eff6ff;border-color:#2563eb;color:#1d4ed8}" +
+    ".ted-map iframe{display:block;width:100%;height:220px;min-height:180px;border:1px solid #e5e7eb;border-radius:10px;background:#f8fafc;margin-top:8px}" +
+    "@media(max-width:430px){.ted-map,.ted-web,.ted-canvas{padding:12px}.ted-map-svg{max-height:190px}.ted-map iframe{height:200px}.ted-web iframe{min-height:290px}}" +
     "@media(max-width:430px){.ted-md-table,.ted-ui-table{font-size:14px}.ted-code pre{font-size:12px}.nda-m.a:has(.ted-ui),.nda-m.a:has(.ted-gc),.nda-m.a:has(.ted-md-table),.nda-m.a:has(.ted-chart),.nda-m.a:has(.ted-ui-calc){max-width:100%}}" +
     /* graphic_card: теми чрез --gc-* на всяка карта, 390px без хоризонтален overflow */
     ".ted-gc{--gc-bg:#ffffff;--gc-surface:#f9fafb;--gc-accent:#10a37f;--gc-accent-2:#2563eb;--gc-text:#0f172a;--gc-bg-text:#0f172a;--gc-surface-text:#0f172a;--gc-muted:#6b7280;--gc-border:#e5e7eb;--gc-on-accent:#ffffff;--gc-btn-fg:#0f172a;--gc-file-fg:#0f172a;--gc-badge-bg:#f3f4f6;--gc-badge-fg:#374151;--gc-done:#16a34a;--gc-todo:#d97706;display:block;width:100%;max-width:100%;box-sizing:border-box;margin:8px 0;padding:16px;border-radius:16px;background:var(--gc-bg);color:var(--gc-bg-text);border:1px solid var(--gc-border);box-shadow:0 2px 10px rgba(15,23,42,.08);white-space:normal;overflow:hidden;font:400 14.5px/1.5 -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Inter','Helvetica Neue',Arial,sans-serif;-webkit-font-smoothing:antialiased}" +
@@ -2191,6 +2204,129 @@
     } catch (e) {}
     return renderCode("graphic-card", src);
   }
+  function canvasWordCount(text) {
+    var t = String(text || "").replace(/\u00a0/g, " ").trim();
+    return t ? t.split(/\s+/).length : 0;
+  }
+  function canvasStatsLabel(text) {
+    var raw = String(text || "").replace(/\u00a0/g, " ");
+    return raw.length + " символа · " + canvasWordCount(raw) + " думи";
+  }
+  function updateCanvasStats(box) {
+    if (!box) return;
+    var ed = box.querySelector(".ed"), badge = box.querySelector("[data-canvas-stats]");
+    if (badge) badge.textContent = canvasStatsLabel(ed ? (ed.innerText || ed.textContent || "") : "");
+  }
+  function mapCoord(src, latKeys, lngKeys) {
+    if (!src || typeof src !== "object") return null;
+    var lat = NaN, lng = NaN, i;
+    for (i = 0; i < latKeys.length; i++) if (src[latKeys[i]] != null && src[latKeys[i]] !== "") { lat = Number(src[latKeys[i]]); break; }
+    for (i = 0; i < lngKeys.length; i++) if (src[lngKeys[i]] != null && src[lngKeys[i]] !== "") { lng = Number(src[lngKeys[i]]); break; }
+    if (!Number.isFinite(lat) || !Number.isFinite(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180) return null;
+    return { lat: lat, lng: lng };
+  }
+  function mapMarkersOf(block) {
+    var out = [], latKeys = ["lat", "latitude"], lngKeys = ["lng", "lon", "longitude"];
+    if (Array.isArray(block.markers)) {
+      block.markers.forEach(function (m, i) {
+        var pt = Array.isArray(m) ? mapCoord({ lat: m[0], lng: m[1] }, latKeys, lngKeys) : mapCoord(m, latKeys, lngKeys);
+        if (!pt) return;
+        pt.label = String((m && (m.label || m.name || m.title || m.city)) || ("Маркер " + (i + 1)));
+        out.push(pt);
+      });
+    }
+    if (!out.length) {
+      var one = mapCoord(block, latKeys, lngKeys);
+      if (one) { one.label = String(block.label || block.address || block.title || "Място"); out.push(one); }
+    }
+    return out;
+  }
+  function mapHaversineKm(a, b) {
+    var R = 6371, dLat = (b.lat - a.lat) * Math.PI / 180, dLng = (b.lng - a.lng) * Math.PI / 180;
+    var s = Math.sin(dLat / 2) * Math.sin(dLat / 2) + Math.cos(a.lat * Math.PI / 180) * Math.cos(b.lat * Math.PI / 180) * Math.sin(dLng / 2) * Math.sin(dLng / 2);
+    return 2 * R * Math.asin(Math.min(1, Math.sqrt(s)));
+  }
+  function mapDistanceKm(block, markers) {
+    var given = Number(block && block.distance_km);
+    if (Number.isFinite(given) && given >= 0) return given;
+    if (!markers || markers.length < 2) return null;
+    var sum = 0, i;
+    for (i = 1; i < markers.length; i++) sum += mapHaversineKm(markers[i - 1], markers[i]);
+    return sum;
+  }
+  function mapDistanceLabel(km) {
+    return "~" + (Math.round(km * 10) / 10).toFixed(1) + " км";
+  }
+  function mapBBox(markers, focus) {
+    var list = focus ? [focus] : markers, minLat = 90, maxLat = -90, minLng = 180, maxLng = -180, i, m;
+    for (i = 0; i < list.length; i++) {
+      m = list[i];
+      if (m.lat < minLat) minLat = m.lat; if (m.lat > maxLat) maxLat = m.lat;
+      if (m.lng < minLng) minLng = m.lng; if (m.lng > maxLng) maxLng = m.lng;
+    }
+    var padLat = Math.max(focus ? 0.03 : 0.04, (maxLat - minLat) * 0.22);
+    var padLng = Math.max(focus ? 0.03 : 0.04, (maxLng - minLng) * 0.22);
+    var west = Math.max(-180, minLng - padLng), south = Math.max(-90, minLat - padLat), east = Math.min(180, maxLng + padLng), north = Math.min(90, maxLat + padLat);
+    return [west, south, east, north].join("%2C");
+  }
+  function mapEmbedUrl(markers, focus) {
+    var pin = focus || markers[0];
+    return "https://www.openstreetmap.org/export/embed.html?bbox=" + mapBBox(markers, focus) + "&layer=mapnik&marker=" + encodeURIComponent(pin.lat) + "%2C" + encodeURIComponent(pin.lng);
+  }
+  function mapOpenUrl(marker) {
+    return "https://www.openstreetmap.org/?mlat=" + encodeURIComponent(marker.lat) + "&mlon=" + encodeURIComponent(marker.lng) + "#map=14/" + encodeURIComponent(marker.lat) + "/" + encodeURIComponent(marker.lng);
+  }
+  function mapPreviewSvg(markers, distanceKm) {
+    var W = 320, H = 176, pad = 26, colors = ["#2563eb", "#10a37f", "#d97706", "#dc2626", "#7c3aed", "#0891b2"];
+    var minLat = 90, maxLat = -90, minLng = 180, maxLng = -180, i, m;
+    for (i = 0; i < markers.length; i++) {
+      m = markers[i];
+      if (m.lat < minLat) minLat = m.lat; if (m.lat > maxLat) maxLat = m.lat;
+      if (m.lng < minLng) minLng = m.lng; if (m.lng > maxLng) maxLng = m.lng;
+    }
+    var dLat = Math.max(0.012, maxLat - minLat), dLng = Math.max(0.012, maxLng - minLng);
+    function xy(pt) {
+      if (markers.length === 1) return { x: W / 2, y: H / 2 };
+      return { x: pad + ((pt.lng - minLng) / dLng) * (W - pad * 2), y: pad + ((maxLat - pt.lat) / dLat) * (H - pad * 2) };
+    }
+    var grid = "", g;
+    for (g = 1; g < 6; g++) grid += '<line x1="' + (g * W / 6) + '" y1="0" x2="' + (g * W / 6) + '" y2="' + H + '" stroke="#e5e7eb" stroke-width="1"/>';
+    for (g = 1; g < 4; g++) grid += '<line x1="0" y1="' + (g * H / 4) + '" x2="' + W + '" y2="' + (g * H / 4) + '" stroke="#e5e7eb" stroke-width="1"/>';
+    var pts = markers.map(xy), line = "", pins = "";
+    if (pts.length >= 2) {
+      line = '<polyline fill="none" stroke="#64748b" stroke-width="1.8" stroke-dasharray="5 4" points="' + pts.map(function (p) { return p.x.toFixed(1) + "," + p.y.toFixed(1); }).join(" ") + '"/>';
+      if (distanceKm != null) {
+        var mx = (pts[0].x + pts[pts.length - 1].x) / 2, my = (pts[0].y + pts[pts.length - 1].y) / 2 - 8;
+        line += '<rect x="' + (mx - 34) + '" y="' + (my - 12) + '" width="68" height="16" rx="8" fill="#ffffff" stroke="#e5e7eb"/>';
+        line += '<text x="' + mx + '" y="' + (my) + '" text-anchor="middle" font-size="10" font-weight="700" fill="#334155" font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif">' + esc(mapDistanceLabel(distanceKm)) + "</text>";
+      }
+    }
+    pts.forEach(function (p, idx) {
+      var col = colors[idx % colors.length], label = markers[idx].label || "";
+      var leftSide = p.x < W * 0.38, rightSide = p.x > W * 0.62;
+      var tx = leftSide ? Math.min(W - 10, p.x + 12) : rightSide ? Math.max(10, p.x - 12) : p.x;
+      var ty = p.y > H - 28 ? p.y - 14 : p.y + 18;
+      var anchor = leftSide ? "start" : rightSide ? "end" : "middle";
+      pins += '<circle cx="' + p.x.toFixed(1) + '" cy="' + p.y.toFixed(1) + '" r="7.5" fill="' + col + '" stroke="#ffffff" stroke-width="2"/>';
+      pins += '<circle cx="' + p.x.toFixed(1) + '" cy="' + p.y.toFixed(1) + '" r="2.4" fill="#ffffff"/>';
+      pins += '<text x="' + tx.toFixed(1) + '" y="' + ty.toFixed(1) + '" text-anchor="' + anchor + '" font-size="11" font-weight="700" fill="#0f172a" stroke="#ffffff" stroke-width="3" paint-order="stroke" font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif">' + esc(label) + "</text>";
+    });
+    return '<svg class="ted-map-svg" viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="Географски преглед">' +
+      '<rect width="' + W + '" height="' + H + '" fill="#f8fafc"/>' + grid + line + pins + "</svg>";
+  }
+  function renderMapBlock(block, title) {
+    var markers = mapMarkersOf(block);
+    if (!markers.length) return '<div class="ted-map" data-ui="map">' + title + "<div>" + esc(block.label || block.address || block.title || "Място") + "</div></div>";
+    var dist = mapDistanceKm(block, markers);
+    var head = '<div class="ted-map-head">' + (title || "<h4>" + esc(block.title || "Карта") + "</h4>") + (dist != null ? '<span class="ted-map-dist">' + esc(mapDistanceLabel(dist)) + "</span>" : "") + "</div>";
+    var pills = '<div class="ted-map-pills">' + markers.map(function (m, i) {
+      return '<button type="button" class="ted-map-pill' + (i === 0 ? " on" : "") + '" data-map-focus="' + i + '" data-lat="' + esc(m.lat) + '" data-lng="' + esc(m.lng) + '" aria-pressed="' + (i === 0 ? "true" : "false") + '">' + esc(m.label) + " " + esc(m.lat.toFixed(4)) + ", " + esc(m.lng.toFixed(4)) + "</button>";
+    }).join("") + "</div>";
+    var href = mapOpenUrl(markers[0]);
+    return '<div class="ted-map" data-ui="map">' + head + mapPreviewSvg(markers, markers.length >= 2 ? dist : null) + pills +
+      '<div class="row"><a class="nda-dl" href="' + href + '" target="_blank" rel="noopener">Отвори картата</a></div>' +
+      '<iframe data-map-frame="1" sandbox="allow-scripts allow-same-origin" referrerpolicy="no-referrer" src="' + mapEmbedUrl(markers, null) + '" title="Карта"></iframe></div>';
+  }
   function renderUiBlocks(uiBlocks) {
     if (!Array.isArray(uiBlocks) || !uiBlocks.length) return "";
     return '<div class="ted-ui">' + uiBlocks.map(function (block, bi) {
@@ -2232,20 +2368,13 @@
       }
       if (type === "canvas") {
         var txt = String(block.text || block.content || block.body || "");
-        return '<div class="ted-canvas" data-ui="canvas">' + title + '<div class="ed" contenteditable="true">' + esc(txt) + '</div><div class="row"><button type="button" data-canvas-copy="1">Копирай</button><button type="button" data-canvas-reset="1">Нулирай</button></div><textarea hidden data-canvas-orig>' + esc(txt) + "</textarea></div>";
+        return '<div class="ted-canvas" data-ui="canvas"><div class="ted-canvas-head">' + (title || "<h4>Текст</h4>") + '<span class="ted-canvas-stats" data-canvas-stats>' + esc(canvasStatsLabel(txt)) + '</span></div><div class="ed" contenteditable="true">' + esc(txt) + '</div><div class="row"><button type="button" data-canvas-copy="1">Копирай</button><button type="button" data-canvas-reset="1">Нулирай</button></div><textarea hidden data-canvas-orig>' + esc(txt) + "</textarea></div>";
       }
       if (type === "web_app") {
         var doc = String(block.html || block.srcdoc || block.content || "");
-        return '<div class="ted-web">' + title + '<iframe sandbox="allow-scripts" referrerpolicy="no-referrer" srcdoc="' + esc(doc) + '"></iframe></div>';
+        return '<div class="ted-web" data-ui="web_app">' + title + '<iframe sandbox="allow-scripts" referrerpolicy="no-referrer" srcdoc="' + esc(doc) + '"></iframe></div>';
       }
-      if (type === "map") {
-        var lat = Number(block.lat != null ? block.lat : block.latitude), lng = Number(block.lng != null ? block.lng : (block.lon != null ? block.lon : block.longitude));
-        var label = block.label || block.address || block.title || "Място";
-        if (!Number.isFinite(lat) || !Number.isFinite(lng)) return '<div class="ted-map">' + title + "<div>" + esc(label) + "</div></div>";
-        var href = "https://www.openstreetmap.org/?mlat=" + encodeURIComponent(lat) + "&mlon=" + encodeURIComponent(lng) + "#map=16/" + encodeURIComponent(lat) + "/" + encodeURIComponent(lng);
-        var embed = "https://www.openstreetmap.org/export/embed.html?bbox=" + (lng - 0.02) + "%2C" + (lat - 0.02) + "%2C" + (lng + 0.02) + "%2C" + (lat + 0.02) + "&layer=mapnik&marker=" + lat + "%2C" + lng;
-        return '<div class="ted-map">' + title + "<div>" + esc(label) + " · " + esc(lat.toFixed(5)) + ", " + esc(lng.toFixed(5)) + '</div><div class="row"><a class="nda-dl" href="' + href + '" target="_blank" rel="noopener">Отвори картата</a></div><iframe sandbox="allow-scripts allow-same-origin" referrerpolicy="no-referrer" src="' + embed + '" title="Карта" style="width:100%;height:180px;border:0;border-radius:10px;margin-top:8px"></iframe></div>';
-      }
+      if (type === "map") return renderMapBlock(block, title);
       return "";
     }).join("") + "</div>";
   }
@@ -2325,10 +2454,26 @@
       }
       var th = e.target.closest && e.target.closest(".ted-md-table th[data-col], .ted-ui-table th[data-col], .ted-gc-sortable th[data-col]");
       if (th) { sortTable(th); return; }
+      var focus = e.target.closest && e.target.closest("[data-map-focus]");
+      if (focus) {
+        var mapBox = focus.closest(".ted-map"), frame = mapBox && mapBox.querySelector("[data-map-frame]"), link = mapBox && mapBox.querySelector("a.nda-dl");
+        var flat = Number(focus.getAttribute("data-lat")), flng = Number(focus.getAttribute("data-lng"));
+        if (mapBox) [].forEach.call(mapBox.querySelectorAll("[data-map-focus]"), function (p) { var on = p === focus; p.classList.toggle("on", on); p.setAttribute("aria-pressed", on ? "true" : "false"); });
+        if (frame && Number.isFinite(flat) && Number.isFinite(flng)) frame.src = mapEmbedUrl([{ lat: flat, lng: flng }], { lat: flat, lng: flng });
+        if (link && Number.isFinite(flat) && Number.isFinite(flng)) link.href = mapOpenUrl({ lat: flat, lng: flng });
+        return;
+      }
       var cpy = e.target.closest && e.target.closest("[data-canvas-copy]");
-      if (cpy) { var ed = cpy.closest(".ted-canvas") && cpy.closest(".ted-canvas").querySelector(".ed"); if (ed && navigator.clipboard) navigator.clipboard.writeText(ed.innerText || "").catch(function () {}); return; }
+      if (cpy) {
+        var ed = cpy.closest(".ted-canvas") && cpy.closest(".ted-canvas").querySelector(".ed");
+        var copyText = ed ? (ed.innerText || "") : "";
+        var copied = function () { cpy.textContent = "Копирано"; setTimeout(function () { cpy.textContent = "Копирай"; }, 1200); };
+        copied();
+        if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(copyText).catch(function () {});
+        return;
+      }
       var rst = e.target.closest && e.target.closest("[data-canvas-reset]");
-      if (rst) { var box = rst.closest(".ted-canvas"), orig = box && box.querySelector("[data-canvas-orig]"), ed2 = box && box.querySelector(".ed"); if (ed2 && orig) ed2.textContent = orig.value; return; }
+      if (rst) { var box = rst.closest(".ted-canvas"), orig = box && box.querySelector("[data-canvas-orig]"), ed2 = box && box.querySelector(".ed"); if (ed2 && orig) { ed2.textContent = orig.value; updateCanvasStats(box); } return; }
       var gcc = e.target.closest && e.target.closest("[data-gc-copy]");
       if (gcc) {
         var card = gcc.closest(".ted-gc") || gcc.closest(".ted-gc-config"), vals = {};
@@ -2382,6 +2527,8 @@
       }
       var calc = e.target.closest && e.target.closest("[data-ui=calc]");
       if (calc) recalcCalc(calc);
+      var canvasEd = e.target.closest && e.target.closest(".ted-canvas .ed");
+      if (canvasEd) updateCanvasStats(canvasEd.closest(".ted-canvas"));
     });
     [].forEach.call(root.querySelectorAll("[data-ui=calc]"), recalcCalc);
   }
@@ -2564,6 +2711,7 @@
     if (!root) return;
     hydrateAudio(root);
     [].forEach.call(root.querySelectorAll("[data-ui=calc]"), recalcCalc);
+    [].forEach.call(root.querySelectorAll(".ted-canvas"), updateCanvasStats);
     [].forEach.call(root.querySelectorAll(".ted-gc"), gcRestore);
   }
 
@@ -3378,6 +3526,15 @@
     if (booted) return; booted = true;
     var st = document.createElement("style"); st.textContent = css; document.head.appendChild(st);
     var gptCss = document.createElement("link"); gptCss.rel = "stylesheet"; gptCss.href = "/mobile/ted-chatgpt.css?v=27chatgpt24-485b"; document.head.appendChild(gptCss);
+    var m5css = document.createElement("style");
+    m5css.textContent = "html body .nda-win .nda-m.a .ted-map,html body .nda-win .nda-m.a .ted-web,html body .nda-win .nda-m.a .ted-canvas{background:#ffffff!important;border:1px solid #e5e7eb!important;border-radius:14px!important;color:#0f172a!important;font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif!important;padding:12px!important}" +
+      "html body .nda-win .nda-m.a .ted-web iframe{width:100%!important;min-height:290px!important;border:1px solid #e5e7eb!important;border-radius:10px!important;background:#ffffff!important}" +
+      "html body .nda-win .nda-m.a .ted-canvas .ed{min-height:110px!important;padding:10px 12px!important;background:#f9fafb!important;border:1px solid #d1d5db!important;border-radius:10px!important;color:#0f172a!important;font-size:15px!important;line-height:1.5!important;outline:none!important}" +
+      "html body .nda-win .nda-m.a .ted-canvas .ed:focus{outline:2px solid #10a37f!important;outline-offset:1px;border-color:#10a37f!important}" +
+      "html body .nda-win .nda-m.a .ted-map iframe{width:100%!important;border:1px solid #e5e7eb!important;border-radius:10px!important;background:#ffffff!important}" +
+      "html body .nda-win .nda-m.a .ted-map-pill{background:#ffffff!important;color:#0f172a!important;border:1px solid #d1d5db!important;border-radius:999px!important}" +
+      "html body .nda-win .nda-m.a .ted-map-pill.on,html body .nda-win .nda-m.a .ted-map-pill[aria-pressed=true]{background:#eff6ff!important;border-color:#2563eb!important;color:#1d4ed8!important}";
+    document.head.appendChild(m5css);
     fab = document.createElement("button"); fab.type = "button"; fab.className = "nda-fab"; fab.setAttribute("aria-label", "DeepShark"); fab.title = "DeepShark";
     fab.innerHTML = '<img src="' + BOT + '" alt="">';
     win = document.createElement("section"); win.className = "nda-win nda-gpt"; win.hidden = true; win.tabIndex = -1; win.setAttribute("role", "dialog"); win.setAttribute("aria-label", "DeepShark");
