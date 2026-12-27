@@ -55,8 +55,12 @@ def _pdf(data: bytes) -> dict[str, Any]:
         texts = [_clean(reader.pages[index].extract_text() or "") for index in range(min(total, MAX_PAGES))]
     except FileTextError:
         raise
-    except Exception as exc:  # noqa: BLE001 - pypdf хвърля много различни грешки за повредени файлове
-        raise FileTextError("PDF файлът е повреден и не може да се прочете.") from exc
+    except Exception:
+        # След локална смяна на текст pypdf понякога не чете новия шрифт. pdfplumber и PyMuPDF остават на сървъра.
+        recovered = _pdf_fallback(data)
+        if recovered is None:
+            raise FileTextError("PDF файлът е повреден и не може да се прочете.")
+        texts, total = recovered
     scanned = [index for index, text in enumerate(texts) if len(text) < SCANNED_BELOW]
     ocr = False
     if scanned and available() and shutil.which("pdftoppm"):
@@ -73,6 +77,34 @@ def _pdf(data: bytes) -> dict[str, Any]:
                     texts[index] = _ocr(picture) or texts[index]
                     ocr = True
     return _result(texts, total, ocr)
+
+
+def _pdf_fallback(data: bytes) -> tuple[list[str], int] | None:
+    """Text from pdfplumber or PyMuPDF when pypdf cannot read a page."""
+    try:
+        import pdfplumber
+
+        with pdfplumber.open(io.BytesIO(data)) as pdf:
+            total = len(pdf.pages)
+            texts = [_clean(pdf.pages[index].extract_text() or "") for index in range(min(total, MAX_PAGES))]
+            if any(texts):
+                return texts, total
+    except Exception:  # noqa: BLE001
+        pass
+    try:
+        import pymupdf
+
+        doc = pymupdf.open(stream=data, filetype="pdf")
+        try:
+            total = doc.page_count
+            texts = [_clean(doc[index].get_text() or "") for index in range(min(total, MAX_PAGES))]
+        finally:
+            doc.close()
+        if any(texts):
+            return texts, total
+    except Exception:  # noqa: BLE001
+        return None
+    return None
 
 
 def _image(data: bytes) -> dict[str, Any]:
