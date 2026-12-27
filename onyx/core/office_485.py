@@ -89,6 +89,65 @@ def deck_request(q):
 def is_purchase(q):
     return bool(re.search(r"\d[\w \t.-]{0,40}?(?:\bпо\b|[×*]|\bx\b|\bх\b)\s*\d+(?:[.,]\d+)?\s*(?:лв|BGN|USD|EUR|евро|€|\$)", q, re.I))
 
+_LABELLED_COST_RE = re.compile(
+    r"([A-Za-zА-Яа-яЁё][A-Za-zА-Яа-яЁё0-9 /-]{0,40}?)\s*[:\-–—]\s*"
+    r"(\d{1,3}(?:[ \u00a0]\d{3})+(?:[.,]\d{1,2})?|\d+(?:[.,]\d{1,2})?)"
+    r"\s*(?:€|евро|EUR|лв\.?|BGN|USD|\$)?",
+    re.I,
+)
+_LABELLED_SKIP_RE = re.compile(r"^(?:общо|всичко|сума|сбор|total|sum|формула)$", re.I)
+
+
+def _labelled_amount(raw):
+    text = str(raw or "").replace("\u00a0", " ").replace(" ", "").replace(",", ".")
+    try:
+        value = float(text)
+    except ValueError:
+        return None
+    if value < 0 or value >= 10**12:
+        return None
+    return int(value) if value.is_integer() else value
+
+
+def labelled_cost_items(q):
+    """Labelled amounts such as 'Цена: 120 000 €' or 'Комисиона - 3 600 лв'."""
+    items = []
+    seen = set()
+    for match in _LABELLED_COST_RE.finditer(q or ""):
+        label = " ".join(match.group(1).split()).strip(" .-:/")
+        if not label or _LABELLED_SKIP_RE.match(label):
+            continue
+        # A long instruction before the last colon is not the cost name.
+        if ":" in label:
+            label = label.rsplit(":", 1)[-1].strip()
+        key = label.casefold()
+        amount = _labelled_amount(match.group(2))
+        if not label or amount is None or key in seen:
+            continue
+        seen.add(key)
+        items.append((label, amount))
+        if len(items) >= 40:
+            break
+    return items
+
+
+def labelled_cost_spec(q):
+    """A 2-column sheet with a real SUM formula, or None when fewer than two labelled amounts."""
+    items = labelled_cost_items(q)
+    if len(items) < 2:
+        return None
+    rows = [[label, amount] for label, amount in items]
+    last = len(rows) + 1
+    rows.append(["Общо", f"=SUM(B2:B{last})"])
+    title = "Разходи"
+    city = re.search(r"\b(?:в|във)\s+([A-ZА-Я][\wА-Яа-я-]{2,30})", q or "")
+    if city:
+        title = f"Разходи – {city.group(1)}"
+    return {
+        "title": title,
+        "sheets": [{"name": "Разходи", "columns": ["Позиция", "Сума"], "rows": rows, "totals": False}],
+    }
+
 async def structured(llm, model, instruction, user, schema, budget):
     msg = [{"role":"system","content":instruction},{"role":"user","content":user}]
     answer = await llm.chat(msg, model=model, response_format=schema,
@@ -166,11 +225,18 @@ def verify_deck(data,n,spec):
                 raise ValueError("Missing content")
 
 async def prepare(llm,model,fmt,q,context):
-    if fmt=="xlsx" and is_purchase(q) and not context:
-        if re.search(r"\b(?:отстъпк|ДДС|данък|надценк|средн|лихв|без формул|без сбор|без общ)",q,re.I):
-            raise ValueError("Additional operation")
-        details=await structured(llm,model,SYSTEM,q,"json",1800)
-        return purchase_spec(q,details),details
+    if fmt=="xlsx" and not context:
+        labelled = labelled_cost_spec(q)
+        # Labelled cost rows (Цена / Комисиона / Нотариус / Данък) are a finished sheet.
+        # They must not fall through to the quantity×price purchase checker, which
+        # rejects данък and would otherwise leave the JSON step to invent the table.
+        if labelled is not None and not is_purchase(q):
+            return labelled, None
+        if is_purchase(q):
+            if re.search(r"\b(?:отстъпк|ДДС|данък|надценк|средн|лихв|без формул|без сбор|без общ)",q,re.I):
+                raise ValueError("Additional operation")
+            details=await structured(llm,model,SYSTEM,q,"json",1800)
+            return purchase_spec(q,details),details
     if fmt=="pptx":
         n=slide_total(q)
         if n is not None:
