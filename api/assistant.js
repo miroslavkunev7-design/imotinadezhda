@@ -527,6 +527,19 @@ module.exports = async (req, res) => {
       return send(res, 503, { ok: false, error: "Проектите са временно недостъпни." });
     }
   }
+  personal.projectRules = [];
+  if (personal.projectId) {
+    try {
+      personal.projectRules = (await LEARN.list(personal)).filter((item) => item.kind === "rule").map((item) => item.text);
+    } catch (_) { personal.projectRules = []; }
+  }
+  const projectMemory = () => {
+    if (!personal.projectId) return "";
+    const body = JSON.stringify({ project_id: personal.projectId, project_name: personal.projectName, rules: personal.projectRules }).replace(/</g, "\\u003c").replace(/>/g, "\\u003e");
+    return "\n\nПравила само за активния проект „" + personal.projectName + "“. Прилагай ги в този проект и никъде другаде.\n<project_memory>" + body + "</project_memory>\n";
+  };
+  const onyxProject = () => personal.projectId ? { project_id: personal.projectId, project_name: personal.projectName, project_rules: personal.projectRules } : {};
+  const systemPrompt = () => PROMPT.SYSTEM + projectMemory();
   let prefs = {matched:[]};
   const prefsMeta = () => ({ matched: prefs.matched, learningUnavailable: prefs.unavailable || undefined });
   const withPrefs = value => prefs.prompt ? prefs.prompt + "\nТекуща заявка на потребителя\n" + String(value || "") : value;
@@ -542,11 +555,13 @@ module.exports = async (req, res) => {
     if (r.handled) return privateAnswer(r, transcript);
     prefs = r;
     if (personal.projectId) {
+      const memory = projectMemory();
+      if (!String(prefs.prompt || "").includes("<project_memory>")) prefs.prompt = (prefs.prompt || "") + memory;
       prefs.prompt = (prefs.prompt || "") + "\nАктивен проект: „" + personal.projectName + "“. Ползвай само правилата и паметта на този проект. Не смесвай с общия чат или друг проект.\n";
     }
     return null;
   }
-  if (/^projects_/.test(b.action || "")) {
+  if (/^(?:projects_|delete_project$)/.test(b.action || "")) {
     if (!tenant.staff) return send(res,403,{ok:false,error:"Нужен е активен служебен профил."});
     try {
       if (b.action === "projects_list") return send(res,200,{ok:true,items:await PROJECTS.list(personal)});
@@ -554,9 +569,10 @@ module.exports = async (req, res) => {
         const item = await PROJECTS.create(personal, String(b.title || b.name || "").slice(0, 78));
         return send(res,200,{ok:true,item});
       }
-      if (b.action === "projects_delete") {
+      if (b.action === "projects_delete" || b.action === "delete_project") {
         const item = await PROJECTS.remove(personal, String(b.project_id || b.id || ""));
         if (!item) return send(res,404,{ok:false,error:"Проектът не е намерен."});
+        try { await LEARN.clear({ tenantId, userId: user.id, token, projectId: item.id }); } catch (_) { /* project is gone; leftover rules stay isolated by project id */ }
         return send(res,200,{ok:true,item});
       }
       if (b.action === "projects_open") {
@@ -698,7 +714,7 @@ module.exports = async (req, res) => {
       if (!next.done) {
         const turn = ONYX.chatTurn(packed.loop, false);
         packed.last = turn.last;
-        packed.jobId = await ONYX.jobStart({ messages: turn.messages, tools: turn.tools, effort: turn.effort, temperature: turn.temperature, timeoutMs: 8000, deadlineMs: packed.loop.budgetMs });
+        packed.jobId = await ONYX.jobStart({ messages: turn.messages, tools: turn.tools, effort: turn.effort, temperature: turn.temperature, timeoutMs: 8000, deadlineMs: packed.loop.budgetMs, project_id: packed.project_id, project_name: packed.project_name, project_rules: packed.project_rules });
         return send(res, 200, { ok: true, status: "running", jobId: packed.jobId, turn: packTurn(packed) });
       }
       const model = { id: ONYX.ID, name: ONYX.NAME, replaced: !!packed.replaced };
@@ -1392,7 +1408,7 @@ module.exports = async (req, res) => {
     const question = PROMPT.question({ text: lastUser && lastUser.text, before: earlier.slice(-2).map((m) => m.text).join("\n"), email: user.email, page: b.page, mode: MODES.prompt(mode), prefs: prefs.prompt, style, mem, files: read.block });
     const asked = { role: "user", text: question, files: ONYX.audioFiles(lastUser && lastUser.files) };
     if (asyncOnyx) {
-      const loop = ONYX.beginChat({ system: PROMPT.SYSTEM, msgs: PROMPT.history(earlier).concat(asked), tools: PROMPT.TOOLS, effort, budgetMs: ONYX.effortSlow(effort) ? 480000 : 180000 });
+      const loop = ONYX.beginChat({ system: systemPrompt(), msgs: PROMPT.history(earlier).concat(asked), tools: PROMPT.TOOLS, effort, budgetMs: ONYX.effortSlow(effort) ? 480000 : 180000, ...onyxProject() });
       const turn = ONYX.chatTurn(loop, false);
       let messages = turn.messages;
       if (firstDocs) {
@@ -1403,7 +1419,7 @@ module.exports = async (req, res) => {
         // Only the first job receives bytes. fit() shares its message objects with loop.conv.
         messages=messages.slice(0,-1).concat({...last,files:firstDocs});
       }
-      const job = { messages, tools: turn.tools, effort: turn.effort, temperature: turn.temperature, timeoutMs: 8000, deadlineMs: loop.budgetMs };
+      const job = { messages, tools: turn.tools, effort: turn.effort, temperature: turn.temperature, timeoutMs: 8000, deadlineMs: loop.budgetMs, ...onyxProject() };
       if (firstDocs) {
         // Mirrors _onyx.completionBody for this revision. Count UTF-8 bytes including tools.
         const payload = { model: ONYX.ID, effort: job.effort, level: job.effort, messages, temperature: job.temperature,
@@ -1416,9 +1432,9 @@ module.exports = async (req, res) => {
       }
       const jobId = await ONYX.jobStart(job);
       loop.conv.forEach((m) => { if (m && m.files) delete m.files; });
-      return send(res, 200, { ok: true, jobId, status: "queued", turn: packTurn({ uid: user.id, jobId, loop, last: turn.last, ctx: packCtx(ctx), lastUserText: lastUser && lastUser.text, previous, mode, caseId, kase: !!(caseId && mem.kase), memEnabled: !!mem.enabled, channel, notes: read.notes, transcript, n8nNote, replaced: !!model.replaced, matched: prefs.matched, learningUnavailable: prefs.unavailable || undefined, effort }) });
+      return send(res, 200, { ok: true, jobId, status: "queued", turn: packTurn({ uid: user.id, jobId, loop, last: turn.last, ctx: packCtx(ctx), lastUserText: lastUser && lastUser.text, previous, mode, caseId, kase: !!(caseId && mem.kase), memEnabled: !!mem.enabled, channel, notes: read.notes, transcript, n8nNote, replaced: !!model.replaced, matched: prefs.matched, learningUnavailable: prefs.unavailable || undefined, effort, ...onyxProject() }) });
     }
-    const chatOpts = { system: PROMPT.SYSTEM, privateTurn: !!style, msgs: PROMPT.history(earlier).concat(asked), tools: PROMPT.TOOLS, run: TURN.guard((c) => runTool(c, ctx), ctx, lastUser && lastUser.text, previous), effort, budgetMs: Math.min(lim.totalMs, T_END - 15000 - Date.now()), uid: user.id, tenantId, taskClass: LLM.classifyTask({ text: lastUser && lastUser.text, files: lastUser && lastUser.files }) };
+    const chatOpts = { system: systemPrompt(), privateTurn: !!style, msgs: PROMPT.history(earlier).concat(asked), tools: PROMPT.TOOLS, run: TURN.guard((c) => runTool(c, ctx), ctx, lastUser && lastUser.text, previous), effort, budgetMs: Math.min(lim.totalMs, T_END - 15000 - Date.now()), uid: user.id, tenantId, taskClass: LLM.classifyTask({ text: lastUser && lastUser.text, files: lastUser && lastUser.files }), ...onyxProject() };
     const text = await LLM.chat(model, chatOpts);
     const uiBlocks = chatOpts.ui_blocks && chatOpts.ui_blocks.length ? chatOpts.ui_blocks : undefined;
     const did = TURN.changed(ctx.actions);

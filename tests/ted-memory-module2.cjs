@@ -93,12 +93,84 @@ test("Правилата на проект А не изтичат в проек�
   const inA = await ted.context(a, "здравей");
   const inB = await ted.context(b, "здравей");
   const general = await ted.context(ctx, "здравей");
-  assert.match(inA.prompt, /проект Алфа/);
-  assert.doesNotMatch(inA.prompt, /проект Бета|общия чат/);
-  assert.match(inB.prompt, /проект Бета/);
-  assert.doesNotMatch(inB.prompt, /проект Алфа|общия чат/);
-  assert.match(general.prompt, /общия чат/);
-  assert.doesNotMatch(general.prompt, /проект Алфа|проект Бета/);
+  assert.match(inA.prompt, /В проект Алфа/);
+  assert.match(inA.prompt, /<project_memory>/);
+  assert.doesNotMatch(inA.prompt, /В проект Бета|В общия чат/);
+  assert.match(inB.prompt, /В проект Бета/);
+  assert.match(inB.prompt, /<project_memory>/);
+  assert.doesNotMatch(inB.prompt, /В проект Алфа|В общия чат/);
+  assert.match(general.prompt, /В общия чат/);
+  assert.doesNotMatch(general.prompt, /В проект Алфа|В проект Бета|<project_memory>/);
+});
+
+function setupProjects() {
+  const state = { store: new Map(), status: 200, service: "test-server" };
+  const learnCode = fs.readFileSync(require.resolve("../api/_ted-learning.js"), "utf8");
+  const projCode = fs.readFileSync(require.resolve("../api/_ted-projects.js"), "utf8");
+  const sb = { serviceRole: () => state.service, anon: () => "test-anon", url: () => "https://local.invalid" };
+  const fetch = async (url, opt) => {
+    const u = new URL(url), params = u.searchParams;
+    const reply = (rows) => ({ ok: state.status === 200, status: state.status, json: async () => rows });
+    assert.equal(u.pathname, "/rest/v1/nd_secrets");
+    if (opt.method === "POST") {
+      const row = JSON.parse(opt.body);
+      state.store.set(row.key, row);
+      return reply([row]);
+    }
+    if (opt.method === "DELETE") {
+      const key = params.get("key").slice(3);
+      const row = state.store.get(key); state.store.delete(key);
+      return reply(row ? [row] : []);
+    }
+    const key = params.get("key") || "";
+    if (key.startsWith("eq.")) {
+      const row = state.store.get(key.slice(3));
+      return reply(row ? [row] : []);
+    }
+    assert.match(key, /^like\./);
+    const prefix = key.slice(5, -1);
+    return reply(Array.from(state.store.values()).filter((r) => r.key.startsWith(prefix)).reverse());
+  };
+  function load(code) {
+    const module = { exports: {} };
+    vm.runInNewContext(code, { module, AbortSignal, fetch, require: (n) => n === "./_supabase-env.js" ? sb : require(n) });
+    return module.exports;
+  }
+  return { state, ted: load(learnCode), projects: load(projCode) };
+}
+
+test("Запомни за този проект записва ОРЕЛ-99 само в проект А и изтриването маха проекта", async () => {
+  const { ted, projects } = setupProjects();
+  const alpha = await projects.create(ctx, "Тест Проект Алфа");
+  const beta = await projects.create(ctx, "Тест Проект Бета");
+  const a = { ...ctx, projectId: alpha.id };
+  const b = { ...ctx, projectId: beta.id };
+  const phrase = "Запомни за този проект правило: кодовото име на проекта е ОРЕЛ-99.";
+  assert.equal(ted.isCommand(phrase), true);
+  assert.equal(ted.isCommand("Запомни за проекта: кодовото име е ОРЕЛ-99."), true);
+  assert.equal(ted.isCommand("Запази за този проект: кодовото име е ОРЕЛ-99."), true);
+  assert.equal(ted.isCommand("правило за този проект: кодовото име е ОРЕЛ-99."), true);
+  const denied = await ask(ted, phrase);
+  assert.equal(denied.action, "clarify");
+  const save = await ask(ted, phrase, a);
+  assert.equal(save.handled, true, JSON.stringify(save));
+  assert.equal(save.action, "save", JSON.stringify(save));
+  assert.match(save.text, /Запазих правилото за проекта/);
+  const inA = await ted.context(a, "Какво е кодовото име?");
+  const inB = await ted.context(b, "Какво е кодовото име?");
+  const general = await ted.context(ctx, "Какво е кодовото име?");
+  assert.match(inA.prompt, /ОРЕЛ-99/);
+  assert.match(inA.prompt, /<project_memory>/);
+  assert.doesNotMatch(inB.prompt, /ОРЕЛ-99/);
+  assert.doesNotMatch(general.prompt, /ОРЕЛ-99/);
+  assert.equal((await ted.list(a)).some((item) => /ОРЕЛ-99/.test(item.text)), true);
+  assert.equal((await ted.list(b)).length, 0);
+  assert.equal((await ted.list(ctx)).length, 0);
+  await ted.clear(a);
+  await projects.remove(ctx, alpha.id);
+  assert.equal(await projects.get(ctx, alpha.id), null);
+  assert.equal((await projects.list(ctx)).some((item) => item.id === beta.id), true);
+  assert.equal((await ted.list(a)).length, 0);
 });
 
 test("Историята пази реда на вмъкване и id при еднакъв timestamp", () => {
