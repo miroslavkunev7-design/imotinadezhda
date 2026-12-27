@@ -312,8 +312,20 @@
     return { mp4: "video/mp4", m4v: "video/mp4", mov: "video/quicktime", webm: t === "video/webm" ? "video/webm" : "" }[ext] || "";
   }
   var DOCX_MIME = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+  var XLSX_MIME = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+  var PPTX_MIME = "application/vnd.openxmlformats-officedocument.presentationml.presentation";
   var DOCX_BATCH = 1800000; // локален бюджет за base64 при DOCX, преди обвивката на заявката
+  var DOC_MIME = /^(text\/(plain|markdown|csv)|application\/csv|application\/vnd\.openxmlformats-officedocument\.wordprocessingml\.document|application\/vnd\.openxmlformats-officedocument\.spreadsheetml\.sheet|application\/vnd\.openxmlformats-officedocument\.presentationml\.presentation)$/;
+  var DOC_EXT_MIME = { txt: "text/plain", md: "text/markdown", csv: "text/csv", docx: DOCX_MIME, xlsx: XLSX_MIME, pptx: PPTX_MIME, pdf: "application/pdf" };
   function isDocx(f) { return /\.docx$/i.test(f.name || "") || f.type === DOCX_MIME; }
+  function chatDocMime(f) {
+    var mime = String(f && f.type || "").split(";")[0].trim().toLowerCase();
+    if (DOC_MIME.test(mime) || mime === "application/pdf") return mime;
+    var ext = ((/\.([a-z0-9]{1,6})$/i.exec(f && f.name || "") || [])[1] || "").toLowerCase();
+    if ((!mime || mime === "application/octet-stream") && DOC_EXT_MIME[ext]) return DOC_EXT_MIME[ext];
+    return "";
+  }
+  function isChatDoc(f) { return !!chatDocMime(f) && chatDocMime(f) !== "application/pdf"; }
   // Предварителна проверка на ZIP структурата. Сървърът проверява съдържанието.
   function docxContainer(data, size) {
     var s = atob(data), end = s.lastIndexOf("PK\x05\x06");
@@ -345,6 +357,7 @@
         }
         var am = audioMimeOf(f); if (am) { raw.mime = am; return ok(raw); }
         var vm = videoMimeOf(f); if (vm) { raw.mime = vm; return ok(raw); }
+        var dm = chatDocMime(f); if (dm && dm !== "application/pdf") { raw.mime = dm; return ok(raw); }
         if (f.type === "application/pdf" || /^video\//.test(f.type) || (any && !/^image\//.test(f.type))) return ok(raw);
         var im = new Image(); im.onload = function () { var k = Math.min(1, (side || 1400) / Math.max(im.width, im.height)), c = document.createElement("canvas"); c.width = im.width * k; c.height = im.height * k; c.getContext("2d").drawImage(im, 0, 0, c.width, c.height); ok({ name: f.name, mime: "image/jpeg", data: c.toDataURL("image/jpeg", .85).split(",")[1] }); };
         im.onerror = function () { ok(any ? raw : null); }; im.src = r.result;
@@ -3041,9 +3054,9 @@
           if (busy || deskBusy || stream || ta.readOnly || ta._tedMenuPending || (rec && rec.state === "recording")) {
             state.textContent = skillLabel(me) + " · Изчакайте текущата операция."; return;
           }
-          if (files.length > 3 || files.some(function(f) {
-            return !/^(?:image\/(?:jpeg|png|webp)|application\/pdf|audio\/[^;]+)(?:;|$)/i.test(f.type || "") &&
-              !(typeof isDocx === "function" && isDocx(f));
+          if (files.length > 8 || files.some(function(f) {
+            return !/^(?:image\/(?:jpeg|png|webp)|application\/pdf|audio\/[^;]+|video\/(?:mp4|webm|quicktime)|text\/(?:plain|markdown|csv)|application\/csv|application\/vnd\.openxmlformats-officedocument\.(?:wordprocessingml\.document|spreadsheetml\.sheet|presentationml\.presentation))(?:;|$)/i.test(f.type || "") &&
+              !(typeof isDocx === "function" && isDocx(f)) && !(typeof isChatDoc === "function" && isChatDoc(f));
           })) { state.textContent = skillLabel(me) + " · Проверете приложенията за Onyx. Черновата е запазена."; return; }
           skill = me = chatSkill; lastTry = null;
           win.querySelector(".nda-skill span").textContent = skillLabel(skill);
@@ -3153,9 +3166,9 @@
           b = w.querySelector(".nda-rt"); if (b) b.onmousedown = function (e) { e.preventDefault(); };
           if (wrote) try { window.dispatchEvent(new CustomEvent("nd-data-changed")); } catch (e) {}
         }
-        var wordBatch = !anyF && me === chatSkill && staffCtx && inCrmPath() && fs.some(isDocx);
+        var wordBatch = !anyF && me === chatSkill && staffCtx && inCrmPath() && fs.length && fs.every(isDocx);
         if (wordBatch && voice) lastTry.files = fs.slice();
-        if (wordBatch && (voice || fs.some(function(f){ return !isDocx(f); })))
+        if (wordBatch && voice)
           return fail("Заявката не е изпратена. Изпратете DOCX отделно от другите файлове, с текстова заявка.");
         if (wordBatch && (fs.length > 3 || fs.some(function(f){ return isDocx(f) && f.size > DOCX_BATCH * .75; })))
           return fail("Заявката не е изпратена. Прикачете до три файла и намалете размера на DOCX.");
@@ -3321,7 +3334,7 @@
       function pickChat(mode) {
         var n8 = isN8n(); /* агентът в n8n: до 6 файла, и Word/Excel/аудио */
         var i = document.createElement("input"); i.type = "file"; i.multiple = true; i.accept = mode === "gallery" ? "image/*" : n8 ? "image/*,application/pdf,audio/*,video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov,.doc,.docx,.xls,.xlsx,.csv,.txt,.odt,.ods,.rtf" : "image/*,application/pdf,audio/*,video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov,.wav,.mp3,.m4a,.ogg,.webm"; i.style.cssText = "position:fixed;left:-999px;opacity:0"; document.body.appendChild(i);
-        if (!n8 && me === chatSkill && staffCtx && inCrmPath() && mode !== "gallery" && mode !== "camera") i.accept += ",.docx," + DOCX_MIME;
+        if (!n8 && me === chatSkill && staffCtx && inCrmPath() && mode !== "gallery" && mode !== "camera") i.accept += ",.docx,.xlsx,.pptx,.txt,.md,.csv,text/plain,text/markdown,text/csv," + DOCX_MIME + "," + XLSX_MIME + "," + PPTX_MIME;
         if(mode==="camera"){i.multiple=false;i.accept="image/*";i.setAttribute("capture","environment");}
         i.onchange = function () { files = files.concat([].slice.call(i.files || [])).slice(0, n8 ? N8N_MAX_FILES : staffCtx ? CHAT_MAX_FILES : 3); i.remove(); showFiles(); }; i.click();
       }
