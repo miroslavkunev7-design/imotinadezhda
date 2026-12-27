@@ -1,7 +1,8 @@
 // Тед – „/translate-for-bank“ и „/analyze-company-finances“ (същите правила като уменията в Claude).
 // Не е отделна Vercel функция (името започва с „_“) – ползва се от api/_ted-skills.js.
-//  • Превод: всеки документ, всеки език → PDF на български: празно място горе за шапка, „Превод от <език> на
-//    български език“ на всяка страница, текстът стига до долу, „Страница N от M“, декларация на преводача.
+//  • Превод: всеки документ, всеки език → PDF на български: празно място горе за шапка, синя лента
+//    „Превод от <език> на български език“ само на първата страница, текстът стига до долу, „Страница N от M“,
+//    декларация на преводача.
 //    Дългите файлове (стотици страници) се превеждат на части: всяко извикване продължава задачата (job), докато
 //    стигне края, и чак тогава прави PDF-а.
 //  • Анализ: извлечения, фактури, данъчни декларации → таблици като изображения (SVG) и кратък отчет.
@@ -215,10 +216,12 @@ async function renderTranslation(job, opts) {
       const e = header.e, sw = e.width, sh = e.height, k = Math.min((W - 2 * ML) / sw, (HEAD - 26) / sh), box = { x: (W - sw * k) / 2, y: H - 14 - sh * k, width: sw * k, height: sh * k };
       if (header.pdf) page.drawPage(e, box); else page.drawImage(e, box);
     }
-    const by = H - HEAD;
-    page.drawRectangle({ x: ML, y: by - 16, width: W - ML - MR, height: 16, color: PDFLib.rgb(0.93, 0.36, 0.11) });
-    const bw = bold.widthOfTextAtSize(band, 8.5); page.drawText(band, { x: (W - bw) / 2, y: by - 11.5, size: 8.5, font: bold, color: PDFLib.rgb(1, 1, 1) });
-    y = by - 30;
+    if (pages.length === 1) {
+      const by = H - HEAD;
+      page.drawRectangle({ x: ML, y: by - 16, width: W - ML - MR, height: 16, color: PDFLib.rgb(0.086, 0.298, 0.525) });
+      const bw = bold.widthOfTextAtSize(band, 8.5); page.drawText(band, { x: (W - bw) / 2, y: by - 11.5, size: 8.5, font: bold, color: PDFLib.rgb(1, 1, 1) });
+      y = by - 30;
+    } else y = header ? H - HEAD - 8 : H - 56;
   };
   const wrap = (txt, font, size, width) => {
     const out = []; let cur = "";
