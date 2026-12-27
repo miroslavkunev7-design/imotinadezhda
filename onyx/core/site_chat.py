@@ -62,6 +62,15 @@ from core.module1_logic import (
     simplify_certainty_ok,
     simplify_certainty_retry_messages,
 )
+from core.module2_memory import (
+    apply_project_scope,
+    direct_module2_answer,
+    is_inline_summary,
+    module2_prompt_directive,
+    preserve_persistent_context,
+    repair_module2_answer,
+    skip_crm_tools,
+)
 from core.naming import PUBLIC_MODEL, about_models, own_name
 from core.tools.code_sandbox import SandboxError, run_code_sandbox as local_code_sandbox
 from core.tools.web_search import WebSearchError, web_search as local_web_search
@@ -108,6 +117,10 @@ class SiteChatRequest(BaseModel):
     # -1 preserves unlimited response length across all 6 Codex levels.
     max_tokens: int = Field(default=-1, ge=-1, le=32768)
     deadline_ms: int = Field(default=240_000, ge=1_000, le=900_000)  # сайтът праща до 478 000 ms за high..ultra (budgetMs 480 s); фоновата задача ползва срока на нивото
+    # Optional project scope from the site (api/assistant.js). Empty means general chat.
+    project_id: str | None = None
+    project_name: str | None = None
+    project_rules: str | None = None
 
     def requested_effort(self) -> str:
         return self.effort or self.level or level_id(self.mode) or ""
@@ -247,6 +260,8 @@ def _needs_tools(messages: list[dict[str, Any]], tools: list[dict[str, Any]], to
         if msg.get("role") == "tool" or msg.get("tool_calls"):
             return True
     user_text = _extract_user_text(messages)
+    if skip_crm_tools(messages, user_text):
+        return False
     if not user_text or len(user_text) > 300:
         return True
     if _URL_OR_CONTACT_RE.search(user_text):
@@ -270,9 +285,12 @@ def _compact_conversational(messages: list[dict[str, Any]]) -> list[dict[str, An
             split = _SYSTEM_SPLIT_RE.search(content)
             if split:
                 head = content[: split.start()].strip()
-                row["content"] = (
-                    f"{head}\n"
-                    "Отговаряй кратко, ясно и учтиво на български. Не измисляй данни за клиенти, имоти, цени или сделки."
+                row["content"] = preserve_persistent_context(
+                    content,
+                    (
+                        f"{head}\n"
+                        "Отговаряй кратко, ясно и учтиво на български. Не измисляй данни за клиенти, имоти, цени или сделки."
+                    ),
                 )
         elif idx == last_user_idx and _USER_MARKER in content and _ENV_MARKER in content:
             env_part, user_part = content.split(_USER_MARKER, 1)
@@ -3723,7 +3741,12 @@ class SiteChat:
         self._jobs.pop(found.id, None)
 
     async def _prepare(self, body: SiteChatRequest) -> _Prepared:
-        messages = model_messages(body.messages)
+        messages = apply_project_scope(
+            model_messages(body.messages),
+            body.project_id,
+            body.project_name,
+            body.project_rules,
+        )
         tools = [] if body.tool_choice == "none" else body.tools
         requested = body.requested_effort()
         level = get_level(requested or self.settings.onyx_site_effort)
@@ -3770,6 +3793,8 @@ class SiteChat:
                         if native is None:
                             native = self._native_module1(prepared)
                         if native is None:
+                            native = self._native_module2(prepared)
+                        if native is None:
                             native = self._native_plan_card(prepared)
                         if native is None:
                             native = await self._native_voice(body, prepared)
@@ -3801,6 +3826,7 @@ class SiteChat:
                                 meta=prepared.meta,
                             )
                         await self._module1_verify_reply(message, prepared, prepared.model)
+                        self._module2_verify_reply(message, prepared)
                         grounded = bool(message.pop("_grounded", False))
                         if (
                             (body.requested_effort() or prepared.level.second_pass == "always")
@@ -3827,6 +3853,7 @@ class SiteChat:
         _attach_ui_blocks(message, prepared.messages)
         await self._ensure_chart_block(message, prepared)
         polish_site_answer(message, prepared.messages)
+        self._restore_module2_markdown_table(message, prepared)
         calls = message.get("tool_calls")
         return {
             "id": f"onyx-{uuid4().hex}",
@@ -3853,6 +3880,8 @@ class SiteChat:
                         native = await self._native_dot_mention(job.body, prepared)
                         if native is None:
                             native = self._native_module1(prepared)
+                        if native is None:
+                            native = self._native_module2(prepared)
                         if native is None:
                             native = self._native_plan_card(prepared)
                         if native is None:
@@ -3885,6 +3914,7 @@ class SiteChat:
                                 meta=prepared.meta,
                             )
                         await self._module1_verify_reply(message, prepared, prepared.model)
+                        self._module2_verify_reply(message, prepared)
                         grounded = bool(message.pop("_grounded", False))
                         if (
                             (job.body.requested_effort() or prepared.level.second_pass == "always")
@@ -3906,6 +3936,7 @@ class SiteChat:
             _attach_ui_blocks(message, prepared.messages)
             await self._ensure_chart_block(message, prepared)
             polish_site_answer(message, prepared.messages)
+            self._restore_module2_markdown_table(message, prepared)
             ui_blocks = list(message.get("ui_blocks") or [])
             calls = message.get("tool_calls")
             job.result = {
@@ -4131,6 +4162,46 @@ class SiteChat:
         else:
             message["content"] = repair_simplify_certainty_answer(question, retried or content)
         message["_grounded"] = True
+
+    def _native_module2(self, prepared: _Prepared) -> tuple[dict[str, Any], dict[str, Any]] | None:
+        """Module 2: conversation state, personal rules, inline items and faithful recall."""
+        messages = prepared.messages
+        if not messages or messages[-1].get("role") != "user":
+            return None
+        question = _question_only(_extract_user_text(messages))
+        answer = direct_module2_answer(messages, question)
+        if not answer:
+            return None
+        message = {"role": "assistant", "content": answer, "_grounded": True}
+        return message, {"prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0, "reason": "stop"}
+
+    def _module2_verify_reply(self, message: dict[str, Any], prepared: _Prepared) -> None:
+        if message.get("tool_calls"):
+            question = _question_only(_extract_user_text(prepared.messages))
+            if skip_crm_tools(prepared.messages, question):
+                repaired = repair_module2_answer(prepared.messages, question, str(message.get("content") or ""))
+                if repaired:
+                    message.pop("tool_calls", None)
+                    message["content"] = repaired
+                    message["_grounded"] = True
+            return
+        question = _question_only(_extract_user_text(prepared.messages))
+        content = str(message.get("content") or "")
+        repaired = repair_module2_answer(prepared.messages, question, content)
+        if repaired and repaired != content:
+            message["content"] = repaired
+            message["_grounded"] = True
+
+    def _restore_module2_markdown_table(self, message: dict[str, Any], prepared: _Prepared) -> None:
+        """Personal summary rules ask for a markdown table; keep it in the text after table-block extraction."""
+        if message.get("tool_calls"):
+            return
+        question = _question_only(_extract_user_text(prepared.messages))
+        if not is_inline_summary(question):
+            return
+        native = direct_module2_answer(prepared.messages, question)
+        if native and "| Параметър | Стойност |" in native:
+            message["content"] = native
 
     def _native_plan_card(self, prepared: _Prepared) -> tuple[dict[str, Any], dict[str, Any]] | None:
         """Natural plan-card request that already lists its stages: build the full interactive card without the model."""
@@ -5675,6 +5746,9 @@ class SiteChat:
         module1_directive = module1_prompt_directive(_extract_user_text(messages))
         if module1_directive:
             prompt_messages = _inject_module1_directive(prompt_messages, module1_directive)
+        module2_directive = module2_prompt_directive(messages, _extract_user_text(messages))
+        if module2_directive:
+            prompt_messages = _inject_module1_directive(prompt_messages, module2_directive)
         if graphic_card_case is None:
             directive = effort_guidance(active_level, code_task=is_code_task(messages))
             prompt_messages = inject_effort_directive(prompt_messages, directive)
