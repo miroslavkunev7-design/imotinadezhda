@@ -81,6 +81,7 @@ from core.module3_research import (
     module3_prompt_directive,
     repair_module3_answer,
 )
+from core.module4_code import is_module4_code_turn, run_module4_turn
 from core.naming import PUBLIC_MODEL, about_models, own_name
 from core.tools.code_sandbox import SandboxError, run_code_sandbox as local_code_sandbox
 from core.tools.web_search import WebSearchError, web_search as local_web_search
@@ -3833,6 +3834,8 @@ class SiteChat:
                         if native is None:
                             native = await self._native_module3(prepared)
                         if native is None:
+                            native = await self._native_module4(prepared)
+                        if native is None:
                             native = self._native_calculator(prepared)
                         if native is None:
                             native = await self._native_chart(body, prepared)
@@ -3922,6 +3925,8 @@ class SiteChat:
                             native = await self._native_computer(job.body, prepared)
                         if native is None:
                             native = await self._native_module3(prepared)
+                        if native is None:
+                            native = await self._native_module4(prepared)
                         if native is None:
                             native = self._native_calculator(prepared)
                         if native is None:
@@ -4151,6 +4156,25 @@ class SiteChat:
             log.warning("module 3 model synthesis skipped: %s", type(exc).__name__)
             answer = ""
         content = repair_module3_answer(question, answer, bundle) or fallback_module3_answer(question, bundle)
+        message = {"role": "assistant", "content": content, "_grounded": True}
+        return message, {"prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0, "reason": "stop"}
+
+    async def _native_module4(self, prepared: _Prepared) -> tuple[dict[str, Any], dict[str, Any]] | None:
+        """Module 4: real sandbox execution for code, CSV, analysis and write+run turns."""
+        messages = prepared.messages
+        if not messages or messages[-1].get("role") != "user":
+            return None
+        question = _extract_user_text(messages).split("\n\nФАЙЛОВЕ КЪМ СЪОБЩЕНИЕТО", 1)[0]
+        if not is_module4_code_turn(question):
+            return None
+        content = await run_module4_turn(
+            question,
+            self.settings,
+            llm=self.llm,
+            model=prepared.model,
+        )
+        if not content:
+            return None
         message = {"role": "assistant", "content": content, "_grounded": True}
         return message, {"prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0, "reason": "stop"}
 
