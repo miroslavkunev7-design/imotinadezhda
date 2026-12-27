@@ -155,7 +155,7 @@ export async function openHabits({token,mode='learn',url='',goal='',task='',desk
     const t=await token();
     if(!t) throw Error('Влез в служебния си профил и опитай отново.');
     const res=await fetch('/api/assistant',{method:'POST',cache:'no-store',redirect:'error',
-      headers:{'Content-Type':'application/json',Authorization:'Bearer '+t},body:JSON.stringify({action,...fields})});
+      headers:{'Content-Type':'application/json',Authorization:'Bearer '+t},body:JSON.stringify({action,project_id:window.NDDeepSharkProject&&window.NDDeepSharkProject.id||undefined,...fields})});
     const result=await res.json().catch(()=>({}));
     if(!res.ok||!result.ok)throw Error(result.error||'Няма потвърждение от DeepShark. Обнови списъка.');
     return result;

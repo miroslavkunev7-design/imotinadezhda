@@ -267,7 +267,7 @@ function ensureLuxuryFonts() {
   const font = document.createElement("link");
   font.rel = "stylesheet";
   font.setAttribute("data-gpt-serif", "1");
-  font.href = "https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;800&display=swap";
+  font.href = "https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800&family=Playfair+Display:wght@700;800&display=swap";
   document.head.append(pre1, pre2, font);
 }
 
@@ -277,25 +277,38 @@ export function mountShell(ctx) {
   win._gptCtx = ctx;
   ensureLuxuryFonts();
   ensureViewportFit();
-  if (win.classList.contains("nda-gpt-ready") && win.querySelector(".nda-side")) { unifyShell(win); wireMessageChrome(win); hideLegacyPills(); mountHubFromShell(win, ctx); return; }
+  if (win.classList.contains("nda-gpt-ready") && win.querySelector(".nda-side")) { unifyShell(win); wireMessageChrome(win); hideLegacyPills(); mountHubFromShell(win, ctx); refreshProjects(win, token); paintProjectBar(win); return; }
   win.classList.add("nda-gpt", "nda-gpt-ready");
   if (prefs && prefs.theme === "dark") { win.classList.add("nda-gpt-dark"); document.documentElement.classList.add("nda-gpt-dark"); }
   if (!win.querySelector(".nda-side")) {
     const side = document.createElement("aside");
     side.className = "nda-side";
-    side.innerHTML = '<div class="nda-side-h"><b class="nda-word">DeepShark</b><button type="button" class="nda-ico" data-act="search" aria-label="Търсене">⌕</button><button type="button" class="nda-ico" data-act="collapse" aria-label="Прибери менюто">' + (isNarrow() ? "✕" : "⇤") + "</button></div>" +
-      '<div class="nda-side-scroll"><button type="button" class="nda-nav" data-act="new"><span>✨ Нов чат</span></button>' +
+    side.innerHTML = '<div class="nda-side-h"><button type="button" class="nda-ico nda-side-close" data-act="collapse" aria-label="Прибери менюто">' + (isNarrow() ? "✕" : "⇤") + "</button></div>" +
+      '<div class="nda-side-scroll">' +
+      '<h2 class="nda-sec-title">Закачено</h2><i class="nda-sec-bar" aria-hidden="true"></i>' +
+      '<div class="nda-kicker" data-thread-group="pinned" hidden>Закачено</div>' +
+      '<div class="nda-proj-list" data-proj-list></div>' +
+      '<button type="button" class="nda-nav nda-side-item" data-act="new-project"><span class="nda-side-ico" aria-hidden="true">📁</span><span>Нов проект...</span></button>' +
+      '<button type="button" class="nda-nav nda-side-item nda-see-all" data-act="see-all"><span class="nda-side-ico" aria-hidden="true">⌄</span><span>Вижте всички</span></button>' +
+      '<div class="nda-see-all-panel" hidden>' +
+      '<button type="button" class="nda-nav" data-act="projects"><span>📁 Проекти</span></button>' +
       '<button type="button" class="nda-nav" data-act="dot"><span>🐾 Dot</span></button>' +
       '<button type="button" class="nda-nav" data-act="agents"><span>🤖 Агенти</span></button>' +
       '<button type="button" class="nda-nav" data-act="site"><span>🌐 Сайт</span></button>' +
       '<button type="button" class="nda-nav" data-act="code"><span>💻 Кодекс</span></button>' +
-      '<button type="button" class="nda-nav" data-act="projects"><span>📁 Проекти</span></button>' +
       '<button type="button" class="nda-nav" data-act="plugins"><span>🔌 Плъгини</span></button>' +
       '<button type="button" class="nda-nav" data-act="computer"><span>🖥️ Компютър</span></button>' +
       '<button type="button" class="nda-nav" data-act="cards"><span>📊 Карти / Планове</span></button>' +
       '<button type="button" class="nda-nav" data-act="learn"><span>🧠 Научено</span></button>' +
-      '<div class="nda-kicker" data-thread-group="pinned">📌 Закачени</div><div class="nda-kicker" data-thread-group="recent">🕒 Скорошни</div></div>' +
-      '<div class="nda-side-f"><button type="button" class="nda-user"><i>MK</i><span>Miroslav Kunev<br><small>Onyx 7.3</small></span></button><button type="button" class="nda-ico" data-act="settings" aria-label="Настройки">⚙</button></div>';
+      "</div>" +
+      '<h2 class="nda-sec-title">Чатове</h2><i class="nda-sec-bar" aria-hidden="true"></i>' +
+      '<div class="nda-kicker" data-thread-group="recent" hidden>Чатове</div></div>' +
+      '<div class="nda-side-f nda-side-dock">' +
+      '<button type="button" class="nda-glass-pill" data-act="new"><span aria-hidden="true">✎</span> Нов</button>' +
+      '<div class="nda-side-dock-r">' +
+      '<div class="nda-glass-pill nda-glass-split"><button type="button" data-act="search" aria-label="Търсене">🔍</button><span class="nda-glass-div" aria-hidden="true"></span><button type="button" data-act="settings" aria-label="Настройки">⚙</button></div>' +
+      '<button type="button" class="nda-glass-pill" data-act="learn">Памет</button>' +
+      "</div></div>";
     win.insertBefore(side, win.firstChild);
     const shade = document.createElement("button");
     shade.type = "button"; shade.className = "nda-shade"; shade.setAttribute("aria-label", "Скрий менюто");
@@ -312,6 +325,7 @@ export function mountShell(ctx) {
       const b = e.target.closest("[data-act]"); if (!b) return;
       const a = b.getAttribute("data-act");
       if ((a === "new" || a === "search") && ctx.historyAction) {
+        if (a === "new") clearActiveProject(win);
         win.classList.remove("nda-drawer");
         ctx.historyAction(a);
         return;
@@ -324,10 +338,19 @@ export function mountShell(ctx) {
       if (a === "agents") showAgentsPage(win, token, ctx);
       if (a === "site") openSiteMode(win, draft);
       if (a === "code") showCodePage(win, draft);
-      if (a === "projects") showProjectsPage(win, draft);
+      if (a === "projects") showProjectsPage(win, draft, token);
       if (a === "computer" && openTedTool) openTedTool("computer");
       if (a === "learn" && openTedTool) openTedTool("learn");
       if (a === "cards" && draft) draft("/graphic-card ");
+      if (a === "see-all") {
+        const panel = side.querySelector(".nda-see-all-panel");
+        if (panel) panel.hidden = !panel.hidden;
+        win._projAll = panel ? !panel.hidden : !win._projAll;
+        refreshProjects(win, token);
+        return;
+      }
+      if (a === "new-project") { createUserProject(win, token); return; }
+      if (a === "new") clearActiveProject(win);
       if (isNarrow() && a !== "collapse") win.classList.remove("nda-drawer");
     });
   }
@@ -356,6 +379,8 @@ export function mountShell(ctx) {
   wireMessageChrome(win);
   hideLegacyPills();
   mountHubFromShell(win, ctx);
+  refreshProjects(win, token);
+  paintProjectBar(win);
 }
 
 function mountHubFromShell(win, ctx) {
@@ -366,7 +391,7 @@ function mountHubFromShell(win, ctx) {
     openTedTool: ctx && ctx.openTedTool,
     hidePage,
     showDot: () => showDotHub(win, token, ctx),
-    showProjects: () => showProjectsPage(win, ctx && ctx.draft),
+    showProjects: () => showProjectsPage(win, ctx && ctx.draft, token),
     showCode: () => showCodePage(win, ctx && ctx.draft),
     showSettings: () => showPage(win, "settings", token, ctx && ctx.prefs, ctx && ctx.savePrefs),
     showSite: () => openSiteMode(win, ctx && ctx.draft)
@@ -637,21 +662,85 @@ function showCodePage(win, draft) {
   });
 }
 
-function showProjectsPage(win, draft) {
+function activeProject() {
+  const p = window.NDDeepSharkProject;
+  return p && p.id ? p : null;
+}
+function setActiveProject(win, project) {
+  window.NDDeepSharkProject = project && project.id ? { id: project.id, name: project.title || project.name || "Проект" } : null;
+  paintProjectBar(win);
+}
+function clearActiveProject(win) {
+  setActiveProject(win, null);
+}
+function paintProjectBar(win) {
+  if (!win) return;
+  const main = win.querySelector(".nda-main") || win;
+  let bar = win.querySelector(".nda-project-bar");
+  const project = activeProject();
+  if (!project) { if (bar) bar.remove(); return; }
+  if (!bar) {
+    bar = document.createElement("div");
+    bar.className = "nda-project-bar";
+    const header = main.querySelector(".nda-h");
+    if (header) header.after(bar); else main.insertBefore(bar, main.firstChild);
+  }
+  bar.innerHTML = '<span>📁 ' + escapeHtml(project.name) + '</span><button type="button" data-project-exit aria-label="Излез от проекта">✕</button>';
+  bar.querySelector("[data-project-exit]").onclick = () => clearActiveProject(win);
+}
+async function refreshProjects(win, token) {
+  const list = win && win.querySelector("[data-proj-list]");
+  if (!list) return;
+  let items = [];
+  try {
+    const j = await api(token, { action: "projects_list" });
+    items = (j && j.ok && Array.isArray(j.items)) ? j.items : [];
+  } catch (e) { items = []; }
+  win._projects = items;
+  const shown = win._projAll ? items : items.slice(0, 4);
+  list.innerHTML = shown.map((p) => '<button type="button" class="nda-nav nda-side-item" data-project-id="' + escapeHtml(p.id) + '"><span class="nda-side-ico" aria-hidden="true">📁</span><span>' + escapeHtml(p.title) + "</span></button>").join("");
+  list.querySelectorAll("[data-project-id]").forEach((b) => {
+    b.onclick = () => openUserProject(win, token, items.find((p) => p.id === b.getAttribute("data-project-id")));
+  });
+}
+async function createUserProject(win, token) {
+  const title = (typeof prompt === "function" ? prompt("Име на новия проект", "Нов проект") : "") || "";
+  if (!title.trim()) return;
+  const j = await api(token, { action: "projects_create", title: title.trim() });
+  if (!j || j.ok === false || !j.item) { alert((j && j.error) || "Проектът не се създаде."); return; }
+  await refreshProjects(win, token);
+  openUserProject(win, token, j.item);
+}
+function openUserProject(win, token, project) {
+  if (!project) return;
+  setActiveProject(win, project);
+  hidePage(win);
+  const list = win.querySelector(".nda-list");
+  if (list) list.innerHTML = "";
+  paintHome(win);
+  if (isNarrow()) win.classList.remove("nda-drawer");
+}
+async function deleteUserProject(win, token, id) {
+  const j = await api(token, { action: "projects_delete", project_id: id });
+  if (!j || j.ok === false) { alert((j && j.error) || "Проектът не се изтри."); return; }
+  if (activeProject() && activeProject().id === id) clearActiveProject(win);
+  await refreshProjects(win, token);
+}
+
+function showProjectsPage(win, draft, token) {
   const page = pageRoot(win);
   page.classList.remove("nda-dot-page");
-  const items = [
-    ["📁 Имоти Надежда", "Сайт, обяви и CRM на imotinadezhda.bg", "Отвори проекта Имоти Надежда и обобщи сайта и CRM."],
-    ["📁 Огледи и карти", "Интерактивни план-карти за оглед", "/graphic-card Направи план за оглед"],
-    ["📁 Кодекс", "Сайтове, код и UltraCode задачи", "Отвори режим Кодекс: Basic · Pro · Ultra · UltraCode"]
-  ];
   page.classList.add("nda-sub-ivory");
-  page.innerHTML = '<div class="nda-proj-page"><header class="nda-sub-top">' + backBtnHtml() + '</header><h2>📁 Проекти</h2><div class="nda-proj-grid">' +
-    items.map((p, i) => '<button type="button" data-proj="' + i + '"><span>' + p[0] + "</span><small>" + p[1] + "</small></button>").join("") +
-    "</div></div>";
+  page.innerHTML = '<div class="nda-proj-page"><header class="nda-sub-top">' + backBtnHtml() + '</header><h2>📁 Проекти</h2><p>Всеки проект пази отделна памет и правила.</p><button type="button" class="nda-nav" data-new-proj><span>📁 Нов проект...</span></button><div class="nda-proj-grid" data-proj-page-list><p>Зареждане…</p></div></div>';
   page.querySelector("[data-back]").onclick = () => { hidePage(win); };
-  page.querySelectorAll("[data-proj]").forEach((b) => {
-    b.onclick = () => fillDraft(win, draft, items[+b.getAttribute("data-proj")][2]);
+  page.querySelector("[data-new-proj]").onclick = () => createUserProject(win, token).then(() => showProjectsPage(win, draft, token));
+  api(token, { action: "projects_list" }).then((j) => {
+    const box = page.querySelector("[data-proj-page-list]");
+    const items = (j && j.ok && Array.isArray(j.items)) ? j.items : [];
+    if (!items.length) { box.innerHTML = "<p>Няма създадени проекти.</p>"; return; }
+    box.innerHTML = items.map((p) => '<div class="nda-proj-row"><button type="button" data-open="' + escapeHtml(p.id) + '"><span>📁 ' + escapeHtml(p.title) + '</span><small>Изолирана памет</small></button><button type="button" data-del="' + escapeHtml(p.id) + '" aria-label="Изтрий проекта">Изтрий</button></div>').join("");
+    box.querySelectorAll("[data-open]").forEach((b) => { b.onclick = () => openUserProject(win, token, items.find((p) => p.id === b.getAttribute("data-open"))); });
+    box.querySelectorAll("[data-del]").forEach((b) => { b.onclick = () => deleteUserProject(win, token, b.getAttribute("data-del")).then(() => showProjectsPage(win, draft, token)); });
   });
 }
 

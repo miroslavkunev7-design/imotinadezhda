@@ -19,6 +19,20 @@ const enc = encodeURIComponent;
 const STOP = /^(и|в|на|за|от|с|със|да|не|се|по|до|при|към|е|са|че|ли|ще|го|му|ѝ|ги|им|ми|ти|ни|ви|как|какво|кой|коя|кое|кои|това|тази|този|тези|един|една|едно|или|но|а|ако|ама|само|още|вече|тук|там|the|and|for|with)$/i;
 function keywords(text, n) { const seen = {}; return String(text || "").toLocaleLowerCase("bg").replace(/[^\p{L}\p{N}\s-]/gu, " ").split(/\s+/).filter((w) => w.length > 3 && !STOP.test(w) && !seen[w] && (seen[w] = 1)).sort((a, b) => b.length - a.length).slice(0, n || 4); }
 const missing = (e) => e && (e.status === 404 || /relation .* does not exist|Could not find the table/i.test(e.message || ""));
+function chrono(msgs) {
+  return (Array.isArray(msgs) ? msgs : []).map((m, i) => ({ m, i })).sort((a, b) => {
+    const ta = Date.parse(a.m && a.m.created_at || "") || 0;
+    const tb = Date.parse(b.m && b.m.created_at || "") || 0;
+    if (ta && tb && ta !== tb) return ta - tb;
+    const ia = a.m && a.m.id, ib = b.m && b.m.id;
+    if (ia != null && ib != null && String(ia) !== String(ib) && ta && tb && ta === tb) {
+      const na = Number(ia), nb = Number(ib);
+      if (Number.isFinite(na) && Number.isFinite(nb) && na !== nb) return na - nb;
+      return String(ia).localeCompare(String(ib));
+    }
+    return a.i - b.i;
+  }).map((x) => x.m);
+}
 
 /* Отказ или неуспех на асистента („не мога…“, „дайте ID…“) не е знание: ако влезе в паметта, моделът го преписва при следващия
    подобен въпрос. Такива отговори не се пазят и не се подават като „стари записи“. */
@@ -32,7 +46,7 @@ async function load(token, userId, caseId, question, tenantId, opts) {
     if (caseId) {
       const c = await q(token, "nd_ted_cases?select=*&id=eq." + enc(caseId)); out.kase = c && c[0] ? c[0] : null;
       if (out.kase) {
-        out.recent = ((await q(token, "nd_ted_memory?select=id,role,content,created_at&kind=eq.message&case_id=eq." + enc(caseId) + "&order=created_at.desc&limit=" + RECENT)) || []).reverse();
+        out.recent = chrono(((await q(token, "nd_ted_memory?select=id,role,content,created_at&kind=eq.message&case_id=eq." + enc(caseId) + "&order=created_at.desc,id.desc&limit=" + RECENT)) || []).reverse());
         out.caseFacts = (await q(token, "nd_ted_memory?select=content&kind=eq.fact&case_id=eq." + enc(caseId) + "&order=created_at.desc&limit=40")) || [];
       }
     }
@@ -41,7 +55,7 @@ async function load(token, userId, caseId, question, tenantId, opts) {
       const scope = caseId ? "case_id=eq." + enc(caseId) : "case_id=is.null";
       const or = "or=(" + kw.map((w) => "content.ilike.*" + enc(w.replace(/[%_*,()]/g, "")) + "*").join(",") + ")";
       const skip = new Set(out.recent.map((m) => m.id));
-      out.related = ((await q(token, "nd_ted_memory?select=id,role,content,created_at,kind&kind=in.(message,summary)&" + scope + "&" + or + "&order=created_at.desc&limit=" + (RELATED + RECENT))) || []).filter((m) => !skip.has(m.id) && !failedAnswer(m.role, m.content)).slice(0, RELATED).reverse();
+      out.related = chrono(((await q(token, "nd_ted_memory?select=id,role,content,created_at,kind&kind=in.(message,summary)&" + scope + "&" + or + "&order=created_at.desc,id.desc&limit=" + (RELATED + RECENT))) || []).filter((m) => !skip.has(m.id) && !failedAnswer(m.role, m.content)).slice(0, RELATED).reverse());
     }
   } catch (e) { if (missing(e)) out.enabled = false; else console.error("ted memory load", e.message); }
   if (ENGINE && tenantId) {
@@ -71,7 +85,7 @@ function contextText(m, user) {
     lines.push("АКТИВЕН КАЗУС: „" + m.kase.title + "“ (id " + m.kase.id + (m.kase.client ? ", клиент: " + m.kase.client : "") + (m.kase.status ? ", статус: " + m.kase.status : "") + "). Всичко по този казус се помни завинаги; надграждай върху вече известното и не започвай отначало." +
       (m.kase.summary ? "\nРЕЗЮМЕ НА КАЗУСА ДОСЕГА:\n" + m.kase.summary : "") + (m.caseFacts && m.caseFacts.length ? "\nФАКТИ ПО КАЗУСА:\n" + m.caseFacts.map((f) => "• " + f.content).join("\n") : ""));
   }
-  if (m.related.length) lines.push("ПО-СТАРИ ЗАПИСИ ОТ ПАМЕТТА, свързани с въпроса:\n" + m.related.map((x) => "[" + String(x.created_at).slice(0, 10) + " " + (x.kind === "summary" ? "резюме" : x.role === "user" ? "служител" : "Тед") + "] " + String(x.content).slice(0, 600)).join("\n"));
+  if (m.related.length) lines.push("ДОСЛОВНИ РЕПЛИКИ ОТ ПРЕДИШНИ ЧАТОВЕ (потребител/асистент, не са записи от CRM за имоти):\n" + m.related.map((x) => "[" + (x.kind === "summary" ? "резюме" : x.role === "user" ? "потребител" : "асистент") + "] " + String(x.content).slice(0, 600)).join("\n"));
   lines.push("Инструменти за паметта: memory.remember (запомни факт – когато служителят каже „запомни“, „имай предвид“, или научиш трайно важен факт: предпочитания, правила на агенцията, важни данни за клиент/сделка), memory.search (потърси в паметта), cases.list / cases.create / cases.update (казуси).");
   return "\n\n" + lines.join("\n\n");
 }
@@ -111,11 +125,11 @@ async function maybeSummarize(token, caseId, LLM) {
     const total = Number(String(r.headers.get("content-range") || "").split("/")[1] || 0);
     if (!total || total % SUMMARY_EVERY !== 0) return null;
     const c = (await q(token, "nd_ted_cases?select=id,title,summary&id=eq." + enc(caseId)))[0]; if (!c) return null;
-    const msgs = ((await q(token, "nd_ted_memory?select=role,content&kind=eq.message&case_id=eq." + enc(caseId) + "&order=created_at.desc&limit=" + SUMMARY_EVERY)) || []).reverse();
+    const msgs = chrono(((await q(token, "nd_ted_memory?select=id,role,content,created_at&kind=eq.message&case_id=eq." + enc(caseId) + "&order=created_at.desc,id.desc&limit=" + SUMMARY_EVERY)) || []).reverse());
     const model = LLM.catalog().filter((m) => m.provider === "gemini").sort((a, b) => (/lite/.test(a.id) ? -1 : 1))[0] || LLM.catalog()[0]; if (!model) return null;
     const text = await LLM.chat(model, { system: "Ти водиш паметта на казус в агенция за имоти. Обнови резюмето: факти, хора, имоти, суми, срокове, решения, отворени въпроси и следващи стъпки. Кратко, по точки, на български, без въведение. До 2500 знака.", msgs: [{ role: "user", text: "ДОСЕГАШНО РЕЗЮМЕ:\n" + (c.summary || "(няма)") + "\n\nНОВИ СЪОБЩЕНИЯ:\n" + msgs.map((m) => (m.role === "user" ? "Служител: " : "Тед: ") + String(m.content).slice(0, 1500)).join("\n") }], tools: [], run: async () => ({}), maxSteps: 1 });
     if (text) { await q(token, "nd_ted_cases?id=eq." + enc(caseId), { method: "PATCH", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ summary: String(text).slice(0, 4000) }) }); await q(token, "nd_ted_memory", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ case_id: caseId, kind: "summary", role: "assistant", content: String(text).slice(0, 4000) }) }); }
     return text;
   } catch (e) { return null; }
 }
-module.exports = { failedAnswer, load, contextText, historyMsgs, save, maybeSummarize, keywords };
+module.exports = { failedAnswer, load, contextText, historyMsgs, save, maybeSummarize, keywords, chrono };

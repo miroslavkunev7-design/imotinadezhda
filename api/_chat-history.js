@@ -25,6 +25,21 @@ function textOf(content) {
   return String(content);
 }
 
+function chrono(msgs) {
+  return (Array.isArray(msgs) ? msgs : []).map((m, i) => ({ m, i })).sort((a, b) => {
+    const ta = Date.parse(a.m && (a.m.created_at || a.m.at) || "") || 0;
+    const tb = Date.parse(b.m && (b.m.created_at || b.m.at) || "") || 0;
+    if (ta && tb && ta !== tb) return ta - tb;
+    const ia = a.m && a.m.id, ib = b.m && b.m.id;
+    if (ta && tb && ta === tb && ia != null && ib != null && String(ia) !== String(ib)) {
+      const na = Number(ia), nb = Number(ib);
+      if (Number.isFinite(na) && Number.isFinite(nb) && na !== nb) return na - nb;
+      return String(ia).localeCompare(String(ib));
+    }
+    return a.i - b.i;
+  }).map((x) => x.m);
+}
+
 async function findConversation(token, tenantId, userId) {
   const r = await q(token, "conversations?select=id,title,channel,created_at&tenant_id=eq." + encodeURIComponent(tenantId) + "&user_id=eq." + encodeURIComponent(userId) + "&order=created_at.desc&limit=1");
   if (!r.ok) return { unavailable: missing(r.status, r.json), id: null };
@@ -50,14 +65,15 @@ async function load(token, tenantId, userId) {
     const conv = await findConversation(token, tenantId, userId);
     if (conv.unavailable) return { ok: true, unavailable: true, messages: [] };
     if (!conv.id) return { ok: true, unavailable: false, conversationId: null, messages: [] };
-    const r = await q(token, "messages?select=id,role,content,created_at&conversation_id=eq." + encodeURIComponent(conv.id) + "&order=created_at.asc&limit=60");
+    const r = await q(token, "messages?select=id,role,content,created_at&conversation_id=eq." + encodeURIComponent(conv.id) + "&order=created_at.asc,id.asc&limit=60");
     if (!r.ok) return { ok: true, unavailable: missing(r.status, r.json), messages: [] };
-    const messages = (Array.isArray(r.json) ? r.json : []).map((m) => ({
+    const messages = chrono((Array.isArray(r.json) ? r.json : []).map((m) => ({
+      id: m.id,
       role: m.role === "assistant" ? "assistant" : "user",
       text: textOf(m.content),
       ui_blocks: m.content && typeof m.content === "object" && Array.isArray(m.content.ui_blocks) ? m.content.ui_blocks : undefined,
       created_at: m.created_at
-    })).filter((m) => m.text || (m.ui_blocks && m.ui_blocks.length));
+    })).filter((m) => m.text || (m.ui_blocks && m.ui_blocks.length)));
     return { ok: true, unavailable: false, conversationId: conv.id, messages };
   } catch (e) {
     return { ok: true, unavailable: true, messages: [] };
@@ -83,4 +99,4 @@ async function append(token, tenantId, userId, turns, channel) {
   }
 }
 
-module.exports = { load, append, textOf };
+module.exports = { load, append, textOf, chrono };

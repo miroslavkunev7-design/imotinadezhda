@@ -2529,7 +2529,7 @@ function privateThread(root,ctx,thread,temporary) {
       if(session?.user?.id!==user||!session.access_token)throw Error('session');
       const res=await fetch('/api/assistant',{method:'POST',cache:'no-store',redirect:'error',
         headers:{'Content-Type':'application/json',Authorization:'Bearer '+session.access_token},
-        body:JSON.stringify({action:'learn_list'}),signal:AbortSignal.timeout(18000)});
+        body:JSON.stringify({action:'learn_list',project_id:window.NDDeepSharkProject&&window.NDDeepSharkProject.id||undefined}),signal:AbortSignal.timeout(18000)});
       if(!active())return;
       if(!res.ok)throw Error('list');
       const data=await res.json();
@@ -3309,7 +3309,7 @@ function privateThread(root,ctx,thread,temporary) {
     page.hidden=false;
     page.innerHTML='<div class="nda-setnav"><button type="button" class="tg-row" data-back>← Назад към чата</button></div><div data-plug style="flex:1;overflow:auto"></div>';
     el(page,'[data-back]').onclick=()=>{page.hidden=true;};
-    try{const gpt=await import('/mobile/ted-chatgpt.mjs?v=27chatgpt22-485b');gpt.renderPluginsPage(el(page,'[data-plug]'),token,win);}
+    try{const gpt=await import('/mobile/ted-chatgpt.mjs?v=27chatgpt23-485b');gpt.renderPluginsPage(el(page,'[data-plug]'),token,win);}
     catch{toast('Плъгините не се заредиха.');}
   }
   async function settingsPage(){
@@ -3318,7 +3318,7 @@ function privateThread(root,ctx,thread,temporary) {
     if(!page){page=node(win,'div','nda-page');}
     page.hidden=false;
     try{
-      const gpt=await import('/mobile/ted-chatgpt.mjs?v=27chatgpt22-485b');
+      const gpt=await import('/mobile/ted-chatgpt.mjs?v=27chatgpt23-485b');
       gpt.mountShell({win,token,prefs,savePrefs,closeChat:bridge.close,openTedTool,draft});
       const side=el(win,'.nda-side [data-act="settings"]');
       if(side)side.click();
@@ -3338,9 +3338,10 @@ function privateThread(root,ctx,thread,temporary) {
       const label=project?project.title+' · '+t.title:t.title;
       const b=btn(null,null,label,()=>{
         if(canSwitchChat()&&chat().threads.includes(t)&&!t.archived)pickThread('chat',t.id)
-      },'nda-nav');
+      },'nda-nav nda-side-item');
       b.dataset.tedThread='';
       if(t.id===chat().current){b.classList.add('on');b.setAttribute('aria-current','true')}
+      if(t.pinned){const ic=node(b,'span','nda-side-ico','📌');ic.setAttribute('aria-hidden','true')}
       node(b,'span','',label).style.cssText='white-space:nowrap;overflow:hidden;text-overflow:ellipsis';
       anchor.after(b)
     }
@@ -3467,7 +3468,7 @@ function privateThread(root,ctx,thread,temporary) {
   function init(){
     if(win.classList.contains('tg-app'))return;
     win.classList.add('tg-app','tg-full','nda-gpt');
-    if(!document.querySelector('link[href*="ted-chatgpt.css"]')){const gpt=document.createElement('link');gpt.rel='stylesheet';gpt.href='/mobile/ted-chatgpt.css?v=27chatgpt22-485b';document.head.append(gpt);}
+    if(!document.querySelector('link[href*="ted-chatgpt.css"]')){const gpt=document.createElement('link');gpt.rel='stylesheet';gpt.href='/mobile/ted-chatgpt.css?v=27chatgpt23-485b';document.head.append(gpt);}
     side=node(win,'aside','tg-side');side.setAttribute('aria-label','История и проекти');
     shade=btn(win,null,'Скрий менюто',()=>drawer(false),'tg-shade');
     pane=node(win,'div','tg-pane');
@@ -3547,7 +3548,7 @@ function privateThread(root,ctx,thread,temporary) {
       }else if(hash==='#ted-dot')enterDot();else connect().then(()=>switchTo('chat'));
     }
     addEventListener('hashchange',linked);linked(true);size();changed();
-    import('/mobile/ted-chatgpt.mjs?v=27chatgpt22-485b').then(function(gpt){ if(gpt.unifyShell) gpt.unifyShell(win); }).catch(function(){});
+    import('/mobile/ted-chatgpt.mjs?v=27chatgpt23-485b').then(function(gpt){ if(gpt.unifyShell) gpt.unifyShell(win); }).catch(function(){});
   }
   function usePrivateCommand(text,attachments=false){
     const property=ownerCommand(text);

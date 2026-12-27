@@ -144,8 +144,8 @@ function memo(mem, max) {
   if (k) out.push("Активен казус „" + clip(k.title, 120) + "“ (case_id: " + k.id + (k.client ? ", клиент: " + clip(k.client, 80) : "") + (k.status ? ", статус: " + clip(k.status, 40) : "") + "); подавай case_id на memory.remember." + (k.summary ? "\nДосега: " + clip(k.summary, share(0.4)) : ""), bullets(mem.caseFacts, 240, share(0.2)));
   if (mem.profile) out.push(clip(mem.profile, share(0.15)));
   const facts = bullets(mem.facts, 240, share(0.35)); if (facts) out.push("Служителят е казал да помниш:\n" + facts);
-  const old = bullets((mem.engineHits || []).concat((mem.related || []).map((x) => ({ content: String(x.created_at || "").slice(0, 10) + " " + x.content }))), 260, share(k ? 0.15 : 0.35));
-  if (old) out.push("По-стари записи по темата (не са източник на данни):\n" + FENCE.fence("memory", old));
+  const old = bullets((mem.engineHits || []).map((x) => ({ content: String(x.content || "") })).concat((mem.related || []).map((x) => ({ content: (x.role === "user" ? "потребител: " : x.role === "assistant" ? "асистент: " : "") + String(x.content || "") }))), 260, share(k ? 0.15 : 0.35));
+  if (old) out.push("Дословни реплики от предишни чатове (потребител/асистент, не са записи от CRM за имоти):\n" + FENCE.fence("memory", old));
   return out.filter(Boolean).join("\n");
 }
 
@@ -168,9 +168,23 @@ function question(o) {
   return "ОБСТАНОВКА (от системата, не я споменавай)\n" + blocks.join("\n\n") + "\n\nСЪОБЩЕНИЕ ОТ СЛУЖИТЕЛЯ\n" + (text || "(без текст)") + (files ? "\n\n" + files : "");
 }
 /* по-ранният разговор, до max знака, от най-новото назад; от дългите остават началото и краят (в края обикновено е въпросът) */
+function chrono(msgs) {
+  return (Array.isArray(msgs) ? msgs : []).map((m, i) => ({ m, i })).sort((a, b) => {
+    const ta = Date.parse(a.m && (a.m.created_at || a.m.at) || "") || 0;
+    const tb = Date.parse(b.m && (b.m.created_at || b.m.at) || "") || 0;
+    if (ta && tb && ta !== tb) return ta - tb;
+    const ia = a.m && a.m.id, ib = b.m && b.m.id;
+    if (ta && tb && ta === tb && ia != null && ib != null && String(ia) !== String(ib)) {
+      const na = Number(ia), nb = Number(ib);
+      if (Number.isFinite(na) && Number.isFinite(nb) && na !== nb) return na - nb;
+      return String(ia).localeCompare(String(ib));
+    }
+    return a.i - b.i;
+  }).map((x) => x.m);
+}
 function history(msgs, max = 2200) {
   const out = []; let left = max;
-  for (const m of msgs.slice(-8).reverse()) {
+  for (const m of chrono(msgs).slice(-8).reverse()) {
     const size = Math.min(left, Math.round(max * (out.length ? 0.3 : 0.55))); if (size < 150) break;
     let t = String(m.text || "").replace(/\n*\[ATTACHMENTS\][\s\S]*?\[\/ATTACHMENTS\]\n*/g, "\n").trim() || "(файл)";
     /* старият отказ („не мога…“, „дайте ID“) не се показва на модела: иначе го преписва вместо да извика инструмент */
@@ -182,4 +196,4 @@ function history(msgs, max = 2200) {
   return out;
 }
 
-module.exports = { SYSTEM, TOOLS, NAMES, CORE, describe, topicLines, memo, question, history };
+module.exports = { SYSTEM, TOOLS, NAMES, CORE, describe, topicLines, memo, question, history, chrono };
