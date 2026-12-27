@@ -2538,7 +2538,7 @@ _CHART_NOT_RE = re.compile(
 )
 _CHART_WITH_MORE_RE = re.compile(
     r"таблиц|схем|mermaid|документ|файл|\bpdf\b|\bdocx\b|\bxlsx\b|excel|ексел|презентац|експорт|анализ|обясни|сравни|доклад|отчет|"
-    r"план[\s\-]?карт|графичн\w*\s+карт|код\b|python|скрипт",
+    r"план[\s\-]?карт|графичн\w*\s+карт|код\b|python|скрипт|калкулатор|calculator",
     re.I,
 )
 # „Не мога да направя графика“ or „Визуализация … не е възможна“ (either order), and „като текстов модел … само таблица“.
@@ -2599,6 +2599,165 @@ _CHART_KIND_RE = (
     (re.compile(r"линейн|лини|тренд|line", re.I), "line"),
     (re.compile(r"кръгов|пай|pie|donut|дял", re.I), "donut"),
 )
+
+
+_CALC_WORD_RE = re.compile(r"калкулатор|calculator", re.I)
+_CALC_ASK_RE = re.compile(
+    r"направи|създай|дай|искам|интерактив|interactive|брояч|counter|"
+    r"знак\w*\s+след\s+запета|decimal|slider|плъзгач",
+    re.I,
+)
+_CALC_NOT_RE = re.compile(
+    r"^\s*(?:какво\s+(?:е|са|значи|означава)|що\s+е|как\s+работи|what(?:'s|\s+is|\s+are)|define|explain)\b",
+    re.I,
+)
+_CALC_COUNTER_RE = re.compile(r"брояч|counter|\+\s*/\s*-|\+/−", re.I)
+_CALC_PERCENT_RE = re.compile(r"%|процент", re.I)
+
+
+def calculator_request(question: str) -> bool:
+    """True when the person asks to build an interactive calculator, not when they only mention one."""
+    text = (question or "").strip()
+    if not text or text.startswith("/") or _CALC_NOT_RE.search(text):
+        return False
+    return bool(_CALC_WORD_RE.search(text) and _CALC_ASK_RE.search(text))
+
+
+def _calc_amount(raw: str) -> float | None:
+    text = str(raw or "").replace("\u00a0", " ").replace(" ", "").replace(",", ".")
+    try:
+        value = float(text)
+    except ValueError:
+        return None
+    return value if 0 <= value < 10**12 else None
+
+
+def _calc_labelled_numbers(question: str) -> dict[str, float]:
+    found: dict[str, float] = {}
+    for match in re.finditer(
+        r"([A-Za-zА-Яа-яЁё][A-Za-zА-Яа-яЁё0-9 /-]{0,30}?)\s*[:\-–—]?\s*"
+        r"(\d{1,3}(?:[ \u00a0]\d{3})+(?:[.,]\d{1,2})?|\d+(?:[.,]\d{1,2})?)\s*(%|€|евро|EUR|лв\.?)?",
+        question or "",
+        re.I,
+    ):
+        label = " ".join(match.group(1).split()).strip(" .-:/").casefold()
+        amount = _calc_amount(match.group(2))
+        if amount is None:
+            continue
+        unit = match.group(3) or ""
+        if "цен" in label or label in {"price", "price of the property"}:
+            found["price"] = amount
+        elif "комисион" in label:
+            found["commission_percent" if unit == "%" or amount <= 100 else "commission"] = amount
+        elif "данък" in label or "tax" in label:
+            found["tax_percent" if unit == "%" or amount <= 100 else "tax"] = amount
+        elif "нотари" in label:
+            found["notary"] = amount
+        elif "наем" in label or "rent" in label:
+            found["rent"] = amount
+        elif "площ" in label or "кв" in label:
+            found["area"] = amount
+    if "price" not in found:
+        money = re.search(
+            r"(\d{1,3}(?:[ \u00a0]\d{3})+(?:[.,]\d{1,2})?|\d{4,}(?:[.,]\d{1,2})?)\s*(?:€|евро|EUR|лв)",
+            question or "",
+            re.I,
+        )
+        if money:
+            amount = _calc_amount(money.group(1))
+            if amount is not None:
+                found["price"] = amount
+    return found
+
+
+def build_calculator_block(question: str) -> dict[str, Any]:
+    """Interactive calc ui_block in the shape the live CRM renderer already draws."""
+    values = _calc_labelled_numbers(question)
+    price = float(values.get("price") or 120000)
+    commission_percent = values.get("commission_percent")
+    commission = values.get("commission")
+    if commission_percent is None:
+        commission_percent = round((commission / price) * 100, 2) if commission and price else 3.0
+    tax_percent = values.get("tax_percent")
+    tax = values.get("tax")
+    if tax_percent is None:
+        tax_percent = round((tax / price) * 100, 2) if tax and price else 3.0
+    notary = float(values.get("notary") or 1100)
+    want_counter = True  # the live CRM renderer draws − / + / reset only when counter is set
+    inputs: list[dict[str, Any]] = [
+        {"id": "price", "label": "Цена на имота (€)", "value": price},
+        {"id": "commission_percent", "label": "Комисиона (%)", "value": commission_percent},
+        {"id": "tax_percent", "label": "Местен данък (%)", "value": tax_percent},
+        {"id": "notary", "label": "Нотариус и вписване (€)", "value": notary},
+    ]
+    if want_counter:
+        inputs.append({"id": "qty", "label": "Брой", "value": 1, "counter": True})
+    qty = "qty" if want_counter else "1"
+    outputs = [
+        {"id": "commission", "label": "Комисиона", "expr": "price * commission_percent / 100", "decimals": 2},
+        {"id": "tax", "label": "Данък", "expr": "price * tax_percent / 100", "decimals": 2},
+        {
+            "id": "total",
+            "label": "Общо",
+            "expr": f"(price + price * commission_percent / 100 + price * tax_percent / 100 + notary) * {qty}",
+            "decimals": 2,
+        },
+    ]
+    theme = user_requested_graphic_card_theme(question) or gpt_light_default_theme()
+    if theme.get("explicit_dark"):
+        theme = _sanitize_graphic_card_theme({"preset": "gold", "mode": "dark", "bg": "#0a0a0a", "surface": "#16140f"}) or theme
+    total = (price + price * float(commission_percent) / 100 + price * float(tax_percent) / 100 + notary)
+    card = _normalize_graphic_card(
+        {
+            "type": "graphic_card",
+            "variant": "composable",
+            "title": "Калкулатор за покупка на имот",
+            "theme": theme if isinstance(theme, dict) and theme.get("bg") else gpt_light_default_theme(),
+            "sections": [
+                {
+                    "type": "header",
+                    "eyebrow": "Интерактивен калкулатор",
+                    "title": "Покупка на имот",
+                    "subtitle": "Стойностите се преизчисляват с 2 знака след запетаята",
+                    "badge": "LIVE",
+                },
+                {
+                    "type": "kpi_hero",
+                    "label": "Общо разходи",
+                    "value": f"{total:.2f}",
+                    "color": "green",
+                    "rows": [
+                        {"label": "Цена", "value": f"{price:.2f}", "color": "blue"},
+                        {"label": "Комисиона", "value": f"{price * float(commission_percent) / 100:.2f}", "color": "amber"},
+                        {"label": "Данък", "value": f"{price * float(tax_percent) / 100:.2f}", "color": "amber"},
+                        {"label": "Нотариус", "value": f"{notary:.2f}", "color": "red"},
+                    ],
+                },
+                {
+                    "type": "config_inputs",
+                    "fields": [
+                        {"key": item["id"], "label": item["label"], "value": item["value"], "type": "number"}
+                        for item in inputs
+                    ],
+                    "stats": [
+                        {"label": "Общо", "value": f"{total:.2f}", "color": "green"},
+                    ],
+                    "note": "Полетата и броячът са в калкулатора под картата.",
+                },
+            ],
+        }
+    )
+    if not user_requested_graphic_card_theme(question):
+        card["theme"] = gpt_light_default_theme()
+    calc = {
+        "type": "calc",
+        "title": "Калкулатор за покупка на имот",
+        "theme": card["theme"],
+        "inputs": inputs,
+        "outputs": outputs,
+        "decimals": 2,
+    }
+    return {"calc": calc, "card": card, "total": total}
 
 
 def chart_request(question: str) -> bool:
@@ -3599,6 +3758,8 @@ class SiteChat:
                         if native is None:
                             native = await self._native_computer(body, prepared)
                         if native is None:
+                            native = self._native_calculator(prepared)
+                        if native is None:
                             native = await self._native_chart(body, prepared)
                         if native is None:
                             native = await self._native_media(body, prepared)
@@ -3677,6 +3838,8 @@ class SiteChat:
                             native = await self._native_voice(job.body, prepared)
                         if native is None:
                             native = await self._native_computer(job.body, prepared)
+                        if native is None:
+                            native = self._native_calculator(prepared)
                         if native is None:
                             native = await self._native_chart(job.body, prepared)
                         if native is None:
@@ -4051,6 +4214,54 @@ class SiteChat:
         seconds = round(time.monotonic() - started, 1)
         return f"🌐 **Превод на {_LANG_BG_NAME.get(target, target)}** (локален модел на нашия сървър, {seconds} s):\n\n{translated}"
 
+
+    def _native_calculator(
+        self, prepared: _Prepared
+    ) -> tuple[dict[str, Any], dict[str, Any]] | None:
+        """Interactive purchase calculator: no model call, live CRM calc block, under a second."""
+        messages = prepared.messages
+        if not messages or messages[-1].get("role") != "user":
+            return None
+        question = _question_only(_extract_user_text(messages))
+        if not calculator_request(question):
+            return None
+        built = build_calculator_block(question)
+        blocks: list[dict[str, Any]] = [built["card"], built["calc"]]
+        content = (
+            "Ето интерактивния калкулатор за покупка на имот. "
+            "Промени цена, комисиона, данък или нотариус — сумите се преизчисляват с 2 знака след запетаята. "
+            "Броячът има бутони − / + и нулиране."
+        )
+        if chart_request(question):
+            labels = ["Цена", "Комисиона", "Данък", "Нотариус"]
+            price = next(item["value"] for item in built["calc"]["inputs"] if item["id"] == "price")
+            commission_percent = next(item["value"] for item in built["calc"]["inputs"] if item["id"] == "commission_percent")
+            tax_percent = next(item["value"] for item in built["calc"]["inputs"] if item["id"] == "tax_percent")
+            notary = next(item["value"] for item in built["calc"]["inputs"] if item["id"] == "notary")
+            spec = {
+                "title": "Разходи при покупка",
+                "chart": "bar",
+                "unit": "€",
+                "labels": labels,
+                "series": [{
+                    "name": "Сума",
+                    "values": [
+                        float(price),
+                        float(price) * float(commission_percent) / 100,
+                        float(price) * float(tax_percent) / 100,
+                        float(notary),
+                    ],
+                }],
+            }
+            blocks.append({"type": "chart", "spec": spec})
+            content += " Добавих и графика на същите разходи."
+        message = {
+            "role": "assistant",
+            "content": content,
+            "ui_blocks": blocks,
+            "_grounded": True,
+        }
+        return message, {"prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0, "reason": "stop"}
 
     async def _native_chart(
         self, body: SiteChatRequest, prepared: _Prepared
@@ -4756,6 +4967,10 @@ class SiteChat:
                 spec = _json_object(str((data.get("message") or {}).get("content") or ""))
             except Exception:  # noqa: BLE001
                 log.exception("local document content failed")
+        if fmt == "xlsx" and not _xlsx_spec_ready(spec):
+            from core.office_485 import labelled_cost_spec
+
+            spec = labelled_cost_spec(question) or spec
         if not spec:
             if fmt in ("xlsx", "pptx"):
                 return "Не получих достатъчно съдържание за файл. Уточни данните или темата."
@@ -6196,19 +6411,89 @@ def detect_doc_language(text: str) -> str:
 
 # ---------------------------------------------------------------- creating documents
 
-def _json_object(answer: str) -> dict[str, Any] | None:
-    text = (answer or "").strip()
-    start = text.find("{")
-    if start < 0:
-        return None
-    body = text[start:]
-    end = body.rfind("}")
-    if end > 0:
-        with suppress(ValueError):
-            parsed = json.loads(body[: end + 1])
-            if isinstance(parsed, dict):
-                return parsed
-    # A cut answer: close what is still open.
+def _json_try_dict(text: str) -> dict[str, Any] | None:
+    with suppress(ValueError, TypeError):
+        parsed = json.loads(text)
+        if isinstance(parsed, dict):
+            return parsed
+    return None
+
+
+def _json_strip_trailing_commas(text: str) -> str:
+    """Drop commas that sit immediately before } or ], without touching commas inside strings."""
+    out: list[str] = []
+    in_str = False
+    escaped = False
+    i = 0
+    while i < len(text):
+        ch = text[i]
+        if in_str:
+            out.append(ch)
+            if escaped:
+                escaped = False
+            elif ch == "\\":
+                escaped = True
+            elif ch == '"':
+                in_str = False
+            i += 1
+            continue
+        if ch == '"':
+            in_str = True
+            out.append(ch)
+            i += 1
+            continue
+        if ch == ",":
+            j = i + 1
+            while j < len(text) and text[j] in " \t\r\n":
+                j += 1
+            if j < len(text) and text[j] in "}]":
+                i += 1
+                continue
+        out.append(ch)
+        i += 1
+    return "".join(out)
+
+
+def _json_drop_stray_brackets(text: str) -> str:
+    """Drop a stray extra ] that appears while an object is open, e.g. after a rows array."""
+    out: list[str] = []
+    stack: list[str] = []
+    in_str = False
+    escaped = False
+    for ch in text:
+        if in_str:
+            out.append(ch)
+            if escaped:
+                escaped = False
+            elif ch == "\\":
+                escaped = True
+            elif ch == '"':
+                in_str = False
+            continue
+        if ch == '"':
+            in_str = True
+            out.append(ch)
+            continue
+        if ch in "{[":
+            stack.append("}" if ch == "{" else "]")
+            out.append(ch)
+            continue
+        if ch == "]":
+            if stack and stack[-1] == "]":
+                stack.pop()
+                out.append(ch)
+            # else: stray extra ] (the live onyx:basic sheet bug) — skip it
+            continue
+        if ch == "}":
+            if stack and stack[-1] == "}":
+                stack.pop()
+                out.append(ch)
+            continue
+        out.append(ch)
+    return "".join(out)
+
+
+def _json_close_cut(body: str) -> dict[str, Any] | None:
     stack: list[str] = []
     in_str = False
     escaped = False
@@ -6230,11 +6515,49 @@ def _json_object(answer: str) -> dict[str, Any] | None:
     fixed = body + ('"' if in_str else "")
     fixed = re.sub(r",\s*$", "", fixed)
     for tail in ("", "}"):
-        with suppress(ValueError):
-            parsed = json.loads(fixed + tail + "".join(reversed(stack)))
-            if isinstance(parsed, dict):
-                return parsed
+        parsed = _json_try_dict(fixed + tail + "".join(reversed(stack)))
+        if parsed is not None:
+            return parsed
     return None
+
+
+def _json_object(answer: str) -> dict[str, Any] | None:
+    text = (answer or "").strip()
+    start = text.find("{")
+    if start < 0:
+        return None
+    body = text[start:]
+    end = body.rfind("}")
+    candidates = [body]
+    if end > 0:
+        candidates.insert(0, body[: end + 1])
+    for candidate in candidates:
+        parsed = _json_try_dict(candidate)
+        if parsed is not None:
+            return parsed
+        repaired = _json_drop_stray_brackets(_json_strip_trailing_commas(candidate))
+        parsed = _json_try_dict(repaired)
+        if parsed is not None:
+            return parsed
+        parsed = _json_close_cut(repaired)
+        if parsed is not None:
+            return parsed
+        parsed = _json_close_cut(candidate)
+        if parsed is not None:
+            return parsed
+    return None
+
+
+def _xlsx_spec_ready(spec: dict[str, Any] | None) -> bool:
+    if not isinstance(spec, dict):
+        return False
+    sheets = spec.get("sheets")
+    if isinstance(sheets, list):
+        for sheet in sheets:
+            if isinstance(sheet, dict) and isinstance(sheet.get("rows"), list) and sheet["rows"]:
+                return True
+    rows = spec.get("rows")
+    return isinstance(rows, list) and bool(rows)
 
 
 def _safe_title(text: Any, fallback: str) -> str:
