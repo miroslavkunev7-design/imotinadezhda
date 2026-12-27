@@ -4109,7 +4109,19 @@ html body .nda-win .nda-m.a.wait::before {
 html body .nda-win .nda-m.a :is(h1, h2, h3, h4, h5, h6, .ted-h, strong, b, p, li, .ted-ol, .ted-ul, label.ted-check, .ted-check) {
   color: rgba(255, 255, 255, 0.96) !important;
 }
-html body .nda-win .nda-m.a :is(h1, h2, h3, h4, h5, h6, .ted-h) {
+html body .nda-win .nda-m.a h1.ted-h,
+html body .nda-win .nda-m.a h2.ted-h,
+html body .nda-win .nda-m.a h3.ted-h,
+html body .nda-win .nda-m.a h4.ted-h,
+html body .nda-win .nda-m.a h5.ted-h,
+html body .nda-win .nda-m.a h6.ted-h,
+html body .nda-win .nda-m.a h1,
+html body .nda-win .nda-m.a h2,
+html body .nda-win .nda-m.a h3,
+html body .nda-win .nda-m.a h4,
+html body .nda-win .nda-m.a h5,
+html body .nda-win .nda-m.a h6,
+html body .nda-win .nda-m.a .ted-h {
   color: #ffffff !important;
 }
 html body .nda-win .nda-m.a a:not(.nda-dl):not(.go):not(.nda-file-open):not(.nda-file-get) {
@@ -4172,16 +4184,29 @@ html body .nda-win .nda-m.a .ted-gc .ted-gc-stage {
   background: #f8fafc !important;
   color: #0f172a !important;
 }
-html body .nda-win .nda-m.a .ted-gc [data-gc-live="low"] { color: #dc2626 !important; }
-html body .nda-win .nda-m.a .ted-gc [data-gc-live="mid"] { color: #d97706 !important; }
-html body .nda-win .nda-m.a .ted-gc [data-gc-live="high"] { color: #16a34a !important; }
-html body .nda-win .nda-m.a .ted-gc-sub:has(input:checked) span {
+html body .nda-win.nda-gpt .nda-list .nda-m.a .ted-gc [data-gc-live="low"],
+html body .nda-win.nda-gpt .nda-list .nda-m.a .ted-gc b[data-gc-live="low"] { color: #dc2626 !important; }
+html body .nda-win.nda-gpt .nda-list .nda-m.a .ted-gc [data-gc-live="mid"],
+html body .nda-win.nda-gpt .nda-list .nda-m.a .ted-gc b[data-gc-live="mid"] { color: #d97706 !important; }
+html body .nda-win.nda-gpt .nda-list .nda-m.a .ted-gc [data-gc-live="high"],
+html body .nda-win.nda-gpt .nda-list .nda-m.a .ted-gc b[data-gc-live="high"] { color: #16a34a !important; }
+html body .nda-win.nda-gpt .nda-list .nda-m.a .ted-gc .ted-gc-sub:has(input:checked) span {
   color: #16a34a !important;
 }
-html body .nda-win .nda-m.a .ted-gc .ted-gc-badge,
-html body .nda-win .nda-m.a .ted-gc .ted-gc-pill,
-html body .nda-win .nda-m.a .ted-gc .ted-gc-stage-h .num {
+html body .nda-win.nda-gpt .nda-list .nda-m.a .ted-gc .ted-gc-badge,
+html body .nda-win.nda-gpt .nda-list .nda-m.a .ted-gc .ted-gc-pill,
+html body .nda-win.nda-gpt .nda-list .nda-m.a .ted-gc .ted-gc-stage-h .num {
   color: #166534 !important;
+}
+html body .nda-win .nda-m.a .ted-gc .eye,
+html body .nda-win .nda-m.a .ted-gc .muted,
+html body .nda-win .nda-m.a .ted-gc .sub,
+html body .nda-win .nda-m.a .ted-gc .ted-gc-prog,
+html body .nda-win .nda-m.a .ted-gc .ted-gc-prog span,
+html body .nda-win .nda-m.a .ted-gc .ted-gc-row span,
+html body .nda-win .nda-m.a .ted-gc .ted-gc-stats span,
+html body .nda-win .nda-m.a .ted-gc .ted-gc-table th {
+  color: #64748b !important;
 }
 html body .nda-win .nda-m.a :is(.ted-md-table, .ted-ui-table, .ted-table-wrap) {
   color: #2b0a12 !important;
