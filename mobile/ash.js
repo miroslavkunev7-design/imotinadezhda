@@ -3344,7 +3344,7 @@
   function boot() {
     if (booted) return; booted = true;
     var st = document.createElement("style"); st.textContent = css; document.head.appendChild(st);
-    var gptCss = document.createElement("link"); gptCss.rel = "stylesheet"; gptCss.href = "/mobile/ted-chatgpt.css?v=27chatgpt20"; document.head.appendChild(gptCss);
+    var gptCss = document.createElement("link"); gptCss.rel = "stylesheet"; gptCss.href = "/mobile/ted-chatgpt.css?v=27chatgpt21"; document.head.appendChild(gptCss);
     fab = document.createElement("button"); fab.type = "button"; fab.className = "nda-fab"; fab.setAttribute("aria-label", "DeepShark"); fab.title = "DeepShark";
     fab.innerHTML = '<img src="' + BOT + '" alt="">';
     win = document.createElement("section"); win.className = "nda-win nda-gpt"; win.hidden = true; win.tabIndex = -1; win.setAttribute("role", "dialog"); win.setAttribute("aria-label", "DeepShark");
@@ -3418,7 +3418,7 @@
       }
     }
     inboxStart();
-    var gptReady = import("/mobile/ted-chatgpt.mjs?v=27chatgpt20-485b").then(function (gpt) {
+    var gptReady = import("/mobile/ted-chatgpt.mjs?v=27chatgpt21-485b").then(function (gpt) {
       gpt.mountShell({ historyAction: crmThreads() ? function (name) { if (desk) desk.open(name); else api.add("a", "Историята още не е заредена."); } : null,
         win: win, token: token, prefs: prefs, savePrefs: savePrefs, closeChat: closeChat, openDotCall: openDotCall, pickChat: function () { if (foot && foot._pick) foot._pick(); }, openTedTool: openTedTool, draft: function (t) { var ta = foot && foot.querySelector("textarea"); if (ta) { ta.value = t; ta.focus(); } } });
       gpt.attachPlusMenu(win, token, function () { if (foot && foot._pick) foot._pick(); });
@@ -3430,8 +3430,8 @@
       sheet.rel="stylesheet";sheet.href="/mobile/ted-desk.css?v=27chatgpt20";
       const styled=new Promise((resolve,reject)=>{sheet.onload=resolve;sheet.onerror=reject;});
       document.head.append(sheet);
-      Promise.all([gptReady, import("/mobile/ted-desk.mjs?v=27chatgpt20-485b"),styled]).then(function(parts){
-        var gptAgain=document.createElement("link");gptAgain.rel="stylesheet";gptAgain.href="/mobile/ted-chatgpt.css?v=27chatgpt20";document.head.appendChild(gptAgain);
+      Promise.all([gptReady, import("/mobile/ted-desk.mjs?v=27chatgpt21-485b"),styled]).then(function(parts){
+        var gptAgain=document.createElement("link");gptAgain.rel="stylesheet";gptAgain.href="/mobile/ted-chatgpt.css?v=27chatgpt21";document.head.appendChild(gptAgain);
         desk=parts[1].mount({
           initialChatLink,win,foot,list,menu,fab,token,fmt,esc,plain,fileData,tedImages,api,BOT,prefs,VOICES,STYLES,
           inCrmPath,savePrefs,previewVoice,loadModels,curModel,n8nModelName,chatSkill,n8nSkill,N8N_MODELS,n8nModelId,

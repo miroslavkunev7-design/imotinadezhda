@@ -4080,3 +4080,189 @@ html body .nda-win.nda-gpt.nda-gpt .nda-list .nda-m.a :is(.acts, small, .snd-fro
     min-height: 64px !important;
   }
 }
+
+/* v=27chatgpt21 — dark smoked-glass agent bubble, larger crisp white type */
+html body .nda-win.nda-gpt.nda-gpt .nda-list .nda-m.a,
+html body .nda-win.nda-gpt .nda-m.a,
+html body .nda-win.tg-app .nda-list .nda-m.a,
+html body .nda-win .nda-m.a.wait {
+  position: relative;
+  align-self: flex-start;
+  max-width: min(92%, 720px) !important;
+  color: rgba(255, 255, 255, 0.96) !important;
+  font-size: 16.5px !important;
+  line-height: 1.58 !important;
+  background: linear-gradient(145deg, rgba(28, 20, 22, 0.80), rgba(18, 13, 15, 0.86)) !important;
+  border: 1px solid rgba(255, 255, 255, 0.16) !important;
+  border-radius: 18px !important;
+  padding: 14px 17px !important;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.34) !important;
+  -webkit-backdrop-filter: blur(16px) !important;
+  backdrop-filter: blur(16px) !important;
+  text-shadow: none !important;
+}
+html body .nda-win.nda-gpt.nda-gpt .nda-list .nda-m.a::before,
+html body .nda-win .nda-m.a.wait::before {
+  display: none !important;
+  content: none !important;
+}
+html body .nda-win .nda-m.a :is(h1, h2, h3, h4, h5, h6, .ted-h, strong, b, p, li, .ted-ol, .ted-ul, label.ted-check, .ted-check) {
+  color: rgba(255, 255, 255, 0.96) !important;
+}
+html body .nda-win .nda-m.a h1.ted-h,
+html body .nda-win .nda-m.a h2.ted-h,
+html body .nda-win .nda-m.a h3.ted-h,
+html body .nda-win .nda-m.a h4.ted-h,
+html body .nda-win .nda-m.a h5.ted-h,
+html body .nda-win .nda-m.a h6.ted-h,
+html body .nda-win .nda-m.a h1,
+html body .nda-win .nda-m.a h2,
+html body .nda-win .nda-m.a h3,
+html body .nda-win .nda-m.a h4,
+html body .nda-win .nda-m.a h5,
+html body .nda-win .nda-m.a h6,
+html body .nda-win .nda-m.a .ted-h {
+  color: #ffffff !important;
+}
+html body .nda-win .nda-m.a a:not(.nda-dl):not(.go):not(.nda-file-open):not(.nda-file-get) {
+  color: #dbeafe !important;
+}
+html body .nda-win .nda-m.a :is(.ted-ic, :not(pre) > code) {
+  color: #f5e2b0 !important;
+  background: rgba(255, 255, 255, 0.08);
+  border-radius: 6px;
+  padding: 0 4px;
+}
+html body .nda-win.nda-gpt.nda-gpt .nda-list .nda-m.a :is(.acts, small, .snd-from, details, summary) {
+  color: rgba(255, 255, 255, 0.78) !important;
+}
+html body .nda-win .nda-m.a .nda-reacts button,
+html body .nda-win.nda-gpt.nda-gpt .nda-list .nda-m.a .tg-msg-actions .tg-btn,
+html body .nda-win .nda-m.a .tg-msg-actions button,
+html body .nda-win .nda-m.a .nda-acts button {
+  color: rgba(255, 255, 255, 0.78) !important;
+  background: rgba(255, 255, 255, 0.08) !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  border-radius: 10px !important;
+  opacity: 1 !important;
+}
+html body .nda-win .nda-m.a .nda-reacts button:hover,
+html body .nda-win.nda-gpt.nda-gpt .nda-list .nda-m.a .tg-msg-actions .tg-btn:hover,
+html body .nda-win .nda-m.a .tg-msg-actions button:hover,
+html body .nda-win .nda-m.a .nda-acts button:hover {
+  color: #ffffff !important;
+  background: rgba(255, 255, 255, 0.16) !important;
+}
+@media (max-width: 600px) {
+  html body .nda-win.nda-gpt.nda-gpt .nda-list .nda-m.a,
+  html body .nda-win.nda-gpt .nda-m.a,
+  html body .nda-win.tg-app .nda-list .nda-m.a,
+  html body .nda-win .nda-m.a.wait {
+    font-size: 16.5px !important;
+    line-height: 1.58 !important;
+  }
+}
+
+/* Keep default light GPT plan/graphic cards readable inside the dark agent bubble */
+html body .nda-win .nda-m.a .ted-gc[data-gc-default="1"],
+html body .nda-win .nda-m.a .ted-gc.nda-plan-default,
+html body .nda-win .nda-m.a .ted-gc.nda-plan[data-gc-default="1"] {
+  background: #ffffff !important;
+  color: #0f172a !important;
+  border-color: #e2e8f0 !important;
+}
+html body .nda-win .nda-m.a .ted-gc[data-gc-default="1"] :is(h1, h2, h3, h4, h5, h6, .ttl, .ted-h, strong, b, p, li, span, label, .ted-gc-head, .ted-gc-stage, .ted-gc-stage .ttl, .ted-gc-sub, .ted-gc-sub span, .ted-gc-row b, .ted-gc-table td, .ted-gc-status, .ted-gc-tile, .ted-gc-node),
+html body .nda-win .nda-m.a .ted-gc.nda-plan-default :is(h1, h2, h3, h4, h5, h6, .ttl, .ted-h, strong, b, p, li, span, label, .ted-gc-head, .ted-gc-stage, .ted-gc-stage .ttl, .ted-gc-sub, .ted-gc-sub span, .ted-gc-row b, .ted-gc-table td, .ted-gc-status, .ted-gc-tile, .ted-gc-node) {
+  color: #0f172a !important;
+}
+html body .nda-win .nda-m.a .ted-gc[data-gc-default="1"] :is(.eye, .muted, .sub, .ted-gc-prog, .ted-gc-prog span, .ted-gc-row span, .ted-gc-stats span, .ted-gc-table th),
+html body .nda-win .nda-m.a .ted-gc.nda-plan-default :is(.eye, .muted, .sub, .ted-gc-prog, .ted-gc-prog span, .ted-gc-row span, .ted-gc-stats span, .ted-gc-table th) {
+  color: #64748b !important;
+}
+html body .nda-win .nda-m.a .ted-gc[data-gc-default="1"] .ted-gc-stage,
+html body .nda-win .nda-m.a .ted-gc.nda-plan-default .ted-gc-stage {
+  background: #f8fafc !important;
+  color: #0f172a !important;
+}
+html body .nda-win.nda-gpt .nda-list .nda-m.a .ted-gc[data-gc-default="1"] [data-gc-live="low"],
+html body .nda-win.nda-gpt .nda-list .nda-m.a .ted-gc.nda-plan-default [data-gc-live="low"],
+html body .nda-win.nda-gpt .nda-list .nda-m.a .ted-gc[data-gc-default="1"] b[data-gc-live="low"],
+html body .nda-win.nda-gpt .nda-list .nda-m.a .ted-gc.nda-plan-default b[data-gc-live="low"] { color: #dc2626 !important; }
+html body .nda-win.nda-gpt .nda-list .nda-m.a .ted-gc[data-gc-default="1"] [data-gc-live="mid"],
+html body .nda-win.nda-gpt .nda-list .nda-m.a .ted-gc.nda-plan-default [data-gc-live="mid"],
+html body .nda-win.nda-gpt .nda-list .nda-m.a .ted-gc[data-gc-default="1"] b[data-gc-live="mid"],
+html body .nda-win.nda-gpt .nda-list .nda-m.a .ted-gc.nda-plan-default b[data-gc-live="mid"] { color: #d97706 !important; }
+html body .nda-win.nda-gpt .nda-list .nda-m.a .ted-gc[data-gc-default="1"] [data-gc-live="high"],
+html body .nda-win.nda-gpt .nda-list .nda-m.a .ted-gc.nda-plan-default [data-gc-live="high"],
+html body .nda-win.nda-gpt .nda-list .nda-m.a .ted-gc[data-gc-default="1"] b[data-gc-live="high"],
+html body .nda-win.nda-gpt .nda-list .nda-m.a .ted-gc.nda-plan-default b[data-gc-live="high"] { color: #16a34a !important; }
+html body .nda-win.nda-gpt .nda-list .nda-m.a .ted-gc[data-gc-default="1"] .ted-gc-sub:has(input:checked) span,
+html body .nda-win.nda-gpt .nda-list .nda-m.a .ted-gc.nda-plan-default .ted-gc-sub:has(input:checked) span {
+  color: #16a34a !important;
+}
+html body .nda-win.nda-gpt .nda-list .nda-m.a .ted-gc[data-gc-default="1"] .ted-gc-badge,
+html body .nda-win.nda-gpt .nda-list .nda-m.a .ted-gc.nda-plan-default .ted-gc-badge,
+html body .nda-win.nda-gpt .nda-list .nda-m.a .ted-gc[data-gc-default="1"] .ted-gc-pill,
+html body .nda-win.nda-gpt .nda-list .nda-m.a .ted-gc.nda-plan-default .ted-gc-pill,
+html body .nda-win.nda-gpt .nda-list .nda-m.a .ted-gc[data-gc-default="1"] .ted-gc-stage-h .num,
+html body .nda-win.nda-gpt .nda-list .nda-m.a .ted-gc.nda-plan-default .ted-gc-stage-h .num {
+  color: #166534 !important;
+}
+html body .nda-win .nda-m.a .ted-gc[data-gc-default="1"] .eye,
+html body .nda-win .nda-m.a .ted-gc.nda-plan-default .eye,
+html body .nda-win .nda-m.a .ted-gc[data-gc-default="1"] .muted,
+html body .nda-win .nda-m.a .ted-gc.nda-plan-default .muted,
+html body .nda-win .nda-m.a .ted-gc[data-gc-default="1"] .sub,
+html body .nda-win .nda-m.a .ted-gc.nda-plan-default .sub,
+html body .nda-win .nda-m.a .ted-gc[data-gc-default="1"] .ted-gc-prog,
+html body .nda-win .nda-m.a .ted-gc.nda-plan-default .ted-gc-prog,
+html body .nda-win .nda-m.a .ted-gc[data-gc-default="1"] .ted-gc-prog span,
+html body .nda-win .nda-m.a .ted-gc.nda-plan-default .ted-gc-prog span,
+html body .nda-win .nda-m.a .ted-gc[data-gc-default="1"] .ted-gc-row span,
+html body .nda-win .nda-m.a .ted-gc.nda-plan-default .ted-gc-row span,
+html body .nda-win .nda-m.a .ted-gc[data-gc-default="1"] .ted-gc-stats span,
+html body .nda-win .nda-m.a .ted-gc.nda-plan-default .ted-gc-stats span,
+html body .nda-win .nda-m.a .ted-gc[data-gc-default="1"] .ted-gc-table th,
+html body .nda-win .nda-m.a .ted-gc.nda-plan-default .ted-gc-table th {
+  color: #64748b !important;
+}
+/* Custom-colored cards keep their own --gc-bg / --gc-bg-text inside the dark bubble */
+html body .nda-win .nda-m.a .ted-gc:not([data-gc-default="1"]):not(.nda-plan-default) {
+  background: var(--gc-bg) !important;
+  color: var(--gc-bg-text, var(--gc-text)) !important;
+  border-color: var(--gc-border) !important;
+}
+html body .nda-win .nda-m.a .ted-gc:not([data-gc-default="1"]):not(.nda-plan-default) :is(h1, h2, h3, h4, h5, h6, .ttl, .ted-h, strong, b, p, li, span, label, .ted-gc-head, .ted-gc-row b, .ted-gc-table td, .ted-gc-status, .ted-gc-tile, .ted-gc-node) {
+  color: var(--gc-bg-text, var(--gc-text)) !important;
+}
+html body .nda-win .nda-m.a .ted-gc:not([data-gc-default="1"]):not(.nda-plan-default) :is(.eye, .muted, .sub, .ted-gc-prog, .ted-gc-prog span, .ted-gc-row span, .ted-gc-stats span, .ted-gc-table th) {
+  color: var(--gc-muted) !important;
+}
+html body .nda-win .nda-m.a .ted-gc:not([data-gc-default="1"]):not(.nda-plan-default) .ted-gc-stage,
+html body .nda-win .nda-m.a .ted-gc:not([data-gc-default="1"]):not(.nda-plan-default) .ted-gc-stage .ttl {
+  background: var(--gc-surface) !important;
+  color: var(--gc-surface-text, var(--gc-text)) !important;
+}
+html body .nda-win .nda-m.a :is(.ted-md-table, .ted-ui-table, .ted-table-wrap) {
+  color: #2b0a12 !important;
+}
+html body .nda-win .nda-m.a .ted-md-table :is(th, td),
+html body .nda-win .nda-m.a .ted-ui-table :is(th, td) {
+  color: #2b0a12 !important;
+}
+html body .nda-win .nda-m.a .nda-file,
+html body .nda-win .nda-m.a .nda-file b,
+html body .nda-win .nda-m.a .nda-file .nda-file-open {
+  color: #2b0a12 !important;
+}
+html body .nda-win .nda-m.a .nda-file small { color: #7a5a48 !important; }
+html body .nda-win .nda-m.a .nda-mc,
+html body .nda-win .nda-m.a .ted-ui-card,
+html body .nda-win .nda-m.a .ted-ui-calc,
+html body .nda-win .nda-m.a .ted-canvas,
+html body .nda-win .nda-m.a .ted-map,
+html body .nda-win .nda-m.a .ted-chart,
+html body .nda-win .nda-m.a .ted-web,
+html body .nda-win .nda-m.a .ted-mermaid {
+  color: #2b0a12 !important;
+}
