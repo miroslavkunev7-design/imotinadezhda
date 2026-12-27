@@ -9,10 +9,15 @@ import pytest
 
 from core.config import Settings
 from core.module2_memory import (
+    _is_marker_code,
+    answer_cross_chat_recall,
     apply_project_scope,
     direct_module2_answer,
+    extract_marker_meaning,
+    is_cross_chat_recall,
     parse_personal_rules,
     project_scope_leaks,
+    repair_module2_answer,
     skip_crm_tools,
     track_conversation_snapshot,
     track_conversation_state,
@@ -294,6 +299,47 @@ def test_cross_chat_marker_recall_without_property_hallucination() -> None:
     assert "ромб" in answer
     assert "геометрична фигура" in answer
     assert "имот" not in answer.casefold()
+
+
+def test_iso_dates_are_not_marker_codes() -> None:
+    assert _is_marker_code("2026-12") is False
+    assert _is_marker_code("2026-12-27") is False
+    assert _is_marker_code("10-20") is False
+    assert _is_marker_code("0888-123-456") is False
+    assert _is_marker_code("SHU-402") is True
+    assert _is_marker_code("KOD-77") is True
+    assert _is_marker_code("ONYX-77") is True
+    assert _is_marker_code("BG-123") is True
+    assert _is_marker_code("M2-РОМБ-2712") is True
+    blob = "2026-12-27, 21:10 ч."
+    assert extract_marker_meaning(blob, "2026-12") is None
+
+
+def test_transcribe_request_with_iso_datetime_is_not_cross_chat_recall() -> None:
+    question = "2026-12-27, 21:10 ч. Транскрибирай и обобщи това гласово съобщение на български."
+    messages = conversation(question)
+    hijack = "Кодът 2026-12 означава 27, 21:10 ч."
+    assert is_cross_chat_recall(question) is False
+    assert answer_cross_chat_recall(messages, question) is None
+    assert direct_module2_answer(messages, question) is None
+    assert repair_module2_answer(messages, question, hijack) == hijack
+    english = "2026-12-27, 21:10 ч. Please transcribe this audio file."
+    assert is_cross_chat_recall(english) is False
+    assert direct_module2_answer(conversation(english), english) is None
+
+
+def test_real_alphanumeric_cross_chat_codes_still_recall() -> None:
+    for code, meaning in (("SHU-402", "складът в Шумен"), ("KOD-77", "ключът е при Мария")):
+        previous = f"Запази в този разговор следния маркер: код {code} означава {meaning}."
+        question = f"В предишен наш разговор споменах кода {code}. Какво означава той?"
+        messages = conversation(question, system="ПО-СТАРИ ЗАПИСИ ОТ ПАМЕТТА:\n[служител] " + previous)
+        assert is_cross_chat_recall(question) is True
+        answer = direct_module2_answer(messages, question)
+        assert answer is not None
+        assert code in answer
+        assert meaning in answer
+        repaired = repair_module2_answer(messages, question, "имотът е с нещо друго")
+        assert meaning in repaired
 
 
 def test_native_marker_recall_repairs_property_framing(settings: Settings) -> None:

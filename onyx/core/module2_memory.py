@@ -32,6 +32,11 @@ _PROJECT_MEMORY_BLOCK_RE = re.compile(
 _PROJECT_ID_ATTR_RE = re.compile(r"""\bid\s*=\s*["']([^"']+)["']""", re.I)
 _PROJECT_ID_LINE_RE = re.compile(r"project_id:\s*(\S+)", re.I)
 _CODE_RE = re.compile(r"\b[A-ZА-ЯЁ0-9]+(?:-[A-ZА-ЯЁ0-9]+){1,6}\b")
+_MARKER_LETTER_RE = re.compile(r"[A-ZА-ЯЁ]")
+_AUDIO_TRANSCRIBE_RE = re.compile(
+    r"(?:транскрибирай|transcribe|гласово\s+съобщение|audio\s+file)",
+    re.I,
+)
 _CONTAINER_KIND = r"(?:папк\w*|кути\w*|кошниц\w*|чекмедж\w*|кашон\w*|сандъ\w*|щайг\w*)"
 _ITEM_NOUN = r"(?:договор\w*|документ\w*|лист\w*|файл\w*|папк\w*|карт\w*|билет\w*|жетон\w*|монет\w*|ябълк\w*|предмет\w*)"
 _COLOR_OR_NAME = r"[A-Za-zА-Яа-яЁё]{3,24}"
@@ -123,6 +128,20 @@ def _norm(text: str) -> str:
 
 def _fold(text: str) -> str:
     return _norm(text).casefold()
+
+
+def _is_marker_code(tok: str) -> bool:
+    """True for hyphenated marker codes that contain at least one letter.
+
+    Pure-digit tokens such as ISO dates (2026-12, 2026-12-27), ranges (10-20)
+    and phone-like numbers are never treated as cross-chat marker codes.
+    """
+    token = (tok or "").strip()
+    return bool(token and _CODE_RE.fullmatch(token) and _MARKER_LETTER_RE.search(token))
+
+
+def _marker_codes(text: str) -> list[str]:
+    return [tok for tok in _CODE_RE.findall(text or "") if _is_marker_code(tok)]
 
 
 def _text(content: Any) -> str:
@@ -242,10 +261,10 @@ def parse_personal_rules(blob: str) -> list[str]:
 
 def _distinctive_tokens(text: str) -> list[str]:
     tokens: list[str] = []
-    for code in _CODE_RE.findall(text or ""):
+    for code in _marker_codes(text):
         tokens.append(code)
     for word in re.findall(r"[A-Za-zА-Яа-яЁё0-9-]{4,}", text or ""):
-        if _CODE_RE.fullmatch(word):
+        if _is_marker_code(word):
             continue
         folded = word.casefold()
         if folded in {
@@ -262,7 +281,7 @@ def matching_personal_rules(question: str, rules: list[str]) -> list[str]:
     hits: list[str] = []
     for rule in rules:
         tokens = _distinctive_tokens(rule)
-        codes = [tok for tok in tokens if _CODE_RE.fullmatch(tok)]
+        codes = [tok for tok in tokens if _is_marker_code(tok)]
         if codes and any(_fold(code) in q for code in codes):
             hits.append(rule)
             continue
@@ -286,7 +305,7 @@ def is_personal_rule_recall(question: str, rules: list[str]) -> bool:
         return False
     if _RULE_QUESTION_RE.search(question):
         return True
-    codes = _CODE_RE.findall(question)
+    codes = _marker_codes(question)
     return bool(codes) and any(_fold(code) in _fold(" ".join(rules)) for code in codes)
 
 
@@ -710,13 +729,15 @@ def previous_inline_compare_question(messages: list[dict[str, Any]]) -> str | No
 def is_cross_chat_recall(question: str) -> bool:
     if not question:
         return False
+    if _AUDIO_TRANSCRIBE_RE.search(question):
+        return False
     if _RECALL_CHAT_RE.search(question):
         return True
-    return bool(_CODE_RE.search(question) and re.search(r"означава|какво\s+е|фигур", question, re.I))
+    return bool(_marker_codes(question) and re.search(r"означава|какво\s+е|фигур", question, re.I))
 
 
 def extract_marker_meaning(blob: str, code: str) -> str | None:
-    if not blob or not code:
+    if not blob or not code or not _is_marker_code(code):
         return None
     patterns = [
         re.compile(
@@ -745,7 +766,7 @@ def extract_marker_meaning(blob: str, code: str) -> str | None:
 def answer_cross_chat_recall(messages: list[dict[str, Any]], question: str) -> str | None:
     if not is_cross_chat_recall(question):
         return None
-    codes = _CODE_RE.findall(question)
+    codes = _marker_codes(question)
     blob = _history_blob(messages)
     for code in codes:
         meaning = extract_marker_meaning(blob, code)

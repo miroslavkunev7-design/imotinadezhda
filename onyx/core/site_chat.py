@@ -4059,6 +4059,11 @@ class SiteChat:
                         started = time.monotonic()
                         self._voice_prefix = ''
                         native = await self._native_dot_mention(body, prepared)
+                        has_audio = self._turn_carries_audio(body, prepared)
+                        voice_attempted = False
+                        if native is None and has_audio:
+                            native = await self._native_voice(body, prepared)
+                            voice_attempted = True
                         if native is None:
                             native = self._native_module1(prepared)
                         if native is None:
@@ -4067,7 +4072,7 @@ class SiteChat:
                             native = self._native_plan_card(prepared)
                         if native is None:
                             native = await self._native_module6(body, prepared)
-                        if native is None:
+                        if native is None and not voice_attempted:
                             native = await self._native_voice(body, prepared)
                         if native is None:
                             native = await self._native_computer(body, prepared)
@@ -4103,7 +4108,7 @@ class SiteChat:
                                 meta=prepared.meta,
                             )
                         await self._module1_verify_reply(message, prepared, prepared.model)
-                        self._module2_verify_reply(message, prepared)
+                        self._module2_verify_reply(message, prepared, body)
                         grounded = bool(message.pop("_grounded", False))
                         if (
                             (body.requested_effort() or prepared.level.second_pass == "always")
@@ -4155,6 +4160,11 @@ class SiteChat:
                         started = time.monotonic()
                         self._voice_prefix = ''
                         native = await self._native_dot_mention(job.body, prepared)
+                        has_audio = self._turn_carries_audio(job.body, prepared)
+                        voice_attempted = False
+                        if native is None and has_audio:
+                            native = await self._native_voice(job.body, prepared)
+                            voice_attempted = True
                         if native is None:
                             native = self._native_module1(prepared)
                         if native is None:
@@ -4163,7 +4173,7 @@ class SiteChat:
                             native = self._native_plan_card(prepared)
                         if native is None:
                             native = await self._native_module6(job.body, prepared)
-                        if native is None:
+                        if native is None and not voice_attempted:
                             native = await self._native_voice(job.body, prepared)
                         if native is None:
                             native = await self._native_computer(job.body, prepared)
@@ -4199,7 +4209,7 @@ class SiteChat:
                                 meta=prepared.meta,
                             )
                         await self._module1_verify_reply(message, prepared, prepared.model)
-                        self._module2_verify_reply(message, prepared)
+                        self._module2_verify_reply(message, prepared, job.body)
                         grounded = bool(message.pop("_grounded", False))
                         if (
                             (job.body.requested_effort() or prepared.level.second_pass == "always")
@@ -4525,6 +4535,13 @@ class SiteChat:
             message["content"] = repair_simplify_certainty_answer(question, retried or content)
         message["_grounded"] = True
 
+    def _turn_carries_audio(self, body: SiteChatRequest, prepared: _Prepared) -> bool:
+        """True when the current user turn attached a recording for Module 7."""
+        return bool(
+            inline_audio(body.messages)
+            or attached_chat_audio(_extract_user_text(prepared.messages))
+        )
+
     def _native_module2(self, prepared: _Prepared) -> tuple[dict[str, Any], dict[str, Any]] | None:
         """Module 2: conversation state, personal rules, inline items and faithful recall."""
         messages = prepared.messages
@@ -4537,18 +4554,27 @@ class SiteChat:
         message = {"role": "assistant", "content": answer, "_grounded": True}
         return message, {"prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0, "reason": "stop"}
 
-    def _module2_verify_reply(self, message: dict[str, Any], prepared: _Prepared) -> None:
+    def _module2_verify_reply(
+        self,
+        message: dict[str, Any],
+        prepared: _Prepared,
+        body: SiteChatRequest | None = None,
+    ) -> None:
+        content = str(message.get("content") or "")
+        if body is not None and self._turn_carries_audio(body, prepared):
+            return
+        if "🎙️ **Транскрипция**" in content:
+            return
         if message.get("tool_calls"):
             question = _question_only(_extract_user_text(prepared.messages))
             if skip_crm_tools(prepared.messages, question):
-                repaired = repair_module2_answer(prepared.messages, question, str(message.get("content") or ""))
+                repaired = repair_module2_answer(prepared.messages, question, content)
                 if repaired:
                     message.pop("tool_calls", None)
                     message["content"] = repaired
                     message["_grounded"] = True
             return
         question = _question_only(_extract_user_text(prepared.messages))
-        content = str(message.get("content") or "")
         repaired = repair_module2_answer(prepared.messages, question, content)
         if repaired and repaired != content:
             message["content"] = repaired

@@ -179,6 +179,45 @@ def test_hear_for_site_passes_auto_and_formats_detected_language(settings: Setti
     assert "Hello from the English recording." in content
 
 
+def test_audio_transcribe_is_not_hijacked_by_iso_date_marker(
+    settings: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import core.site_chat as site_chat
+    from core.module2_memory import (
+        answer_cross_chat_recall,
+        direct_module2_answer,
+        is_cross_chat_recall,
+        repair_module2_answer,
+    )
+
+    question = "2026-12-27, 21:10 ч. Транскрибирай и обобщи това гласово съобщение на български."
+    messages = [{"role": "user", "content": question}]
+    hijack = "Кодът 2026-12 означава 27, 21:10 ч."
+    assert is_cross_chat_recall(question) is False
+    assert answer_cross_chat_recall(messages, question) is None
+    assert direct_module2_answer(messages, question) is None
+    assert repair_module2_answer(messages, question, hijack) == hijack
+
+    recorder = RecordingSTT(text="Добър ден от гласовото съобщение.", language="bg")
+    monkeypatch.setattr(site_chat, "_SITE_STT", recorder)
+    monkeypatch.setattr(site_chat, "_site_stt", lambda _settings: recorder)
+    chat = SiteChat(settings, BoomLLM())
+    data = asyncio.run(
+        chat.answer(
+            SiteChatRequest(
+                messages=_audio_message(question, name="bg_speech.wav"),
+                deadline_ms=20_000,
+            )
+        )
+    )
+    content = str(data["choices"][0]["message"].get("content") or "")
+    assert recorder.calls, "the attached recording must be transcribed locally"
+    assert "Добър ден от гласовото съобщение." in content
+    assert "Транскрипция" in content
+    assert "Кодът 2026-12" not in content
+    assert "означава 27" not in content
+
+
 def test_hear_for_site_honours_explicit_bulgarian_request(settings: Settings, monkeypatch: pytest.MonkeyPatch) -> None:
     import core.site_chat as site_chat
 
