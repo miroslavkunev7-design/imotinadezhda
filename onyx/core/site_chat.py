@@ -54,6 +54,14 @@ except ImportError:  # Live VPS ships this module; keep the office core importab
 from core.effort import CODER_CONTEXT, EffortId, EffortLevel, context_of, get_level, level_id, model_of, working_at
 from core.file_text import MAX_BYTES, FileTextError, read_file_text
 from core.llm import CJK, before_cjk, cjk_wanted, strip_cjk
+from core.module1_logic import (
+    direct_module1_answer,
+    is_simplify_certainty_request,
+    module1_prompt_directive,
+    repair_simplify_certainty_answer,
+    simplify_certainty_ok,
+    simplify_certainty_retry_messages,
+)
 from core.naming import PUBLIC_MODEL, about_models, own_name
 from core.tools.code_sandbox import SandboxError, run_code_sandbox as local_code_sandbox
 from core.tools.web_search import WebSearchError, web_search as local_web_search
@@ -182,7 +190,7 @@ _TOOL_INTENT_RE = re.compile(
     r"имейл|мейл|e-?mail|пощ|прати|изпрати|писмо|телеграм|telegram|фейсбук|facebook|инстаграм|instagram|"
     r"вайбър|viber|whatsapp|чат|съобщени|пост(?![а-я])|конектор|автоматизац|mcp|напомн|възлож|"
     r"документ|договор|пълномощн|разписк|капар|депозит|файл|прикач|качи|свали|линк|превед|превод|translate|"
-    r"обедин|раздел|слей|pdf|скиц|нотариал|лична карта|удостоверен|фактур|декларац|извлечени|печалб|финанс|"
+    r"обедин|раздел(?!ени)|слей|pdf|скиц|нотариал|лична карта|удостоверен|фактур|декларац|извлечени|печалб|финанс|"
     r"ипотек|лихв|euribor|estr|сметни|изчисли|доходност|вноск|кредит|цена|цени|пазар|"
     r"интернет|уеб|web|сайт|собственик|събран|ново строителство|строеж|комплекс|проект|сград|етаж|обект|"
     r"апартамент|гараж|импорт|ценоразпис|ценова листа|3d|обиколк|панорам|тур(?![а-я])|dwg|dxf|cad(?![a-z])|"
@@ -200,7 +208,7 @@ _DOMAIN_ROUTES: list[tuple[re.Pattern[str], tuple[str, ...]]] = [
     (re.compile(r"ипотек|лихв|euribor|estr|кредит|вноск|доходност|сметни|изчисли", re.I), ("calc.mortgage", "calc.commission", "calc.yield", "rates.live")),
     (re.compile(r"справк|отчет|статистик|обобщ|колко|имаме|посещени|дневник|лимит", re.I), ("reports.summary", "properties.search", "clients.search", "deals.list", "visits.stats", "audit.recent", "agents.usage")),
     (re.compile(r"имейл|мейл|e-?mail|пощ|прати|изпрати|писмо", re.I), ("email.preview", "email.send", "contacts.resolve", "mail.list", "mail.read", "documents.find")),
-    (re.compile(r"документ|файл|pdf|скиц|нотариал|превед|превод|обедин|раздел|слей|прикач|качи|свали", re.I), ("documents.list", "documents.find", "documents.download_link", "documents.translate", "documents.merge", "documents.split", "documents.inspect", "documents.extract_text", "documents.attach", "files.to_pdf", "files.attach", "analyze_document")),
+    (re.compile(r"документ|файл|pdf|скиц|нотариал|превед|превод|обедин|раздел(?!ени)|слей|прикач|качи|свали", re.I), ("documents.list", "documents.find", "documents.download_link", "documents.translate", "documents.merge", "documents.split", "documents.inspect", "documents.extract_text", "documents.attach", "files.to_pdf", "files.attach", "analyze_document")),
     (re.compile(r"договор|пълномощн|разписк|капар|депозит", re.I), ("contracts.generate", "contracts.list", "clients.search")),
     (re.compile(r"наем|наемател|рента", re.I), ("rentals.list", "rentals.create", "rentals.update", "rentals.mark_paid", "clients.search")),
     (re.compile(r"фирм|компани|банк|строител|брокер|екип", re.I), ("companies.search", "companies.create", "companies.add_employee", "brokers.list")),
@@ -942,6 +950,14 @@ def with_tools(messages: list[dict[str, Any]], tools: list[dict[str, Any]]) -> l
     if messages[0]["role"] == "system":
         return [{**messages[0], "content": f"{messages[0]['content']}\n\n{text}"}, *messages[1:]]
     return [{"role": "system", "content": text}, *messages]
+
+
+def _inject_module1_directive(messages: list[dict[str, Any]], directive: str) -> list[dict[str, Any]]:
+    if not directive:
+        return messages
+    if messages and messages[0].get("role") == "system":
+        return [{**messages[0], "content": f"{messages[0].get('content') or ''}\n\n{directive}"}, *messages[1:]]
+    return [{"role": "system", "content": directive}, *messages]
 
 
 def prepare_prompt(messages: list[dict[str, Any]], tools: list[dict[str, Any]], tool_choice: Any = "auto") -> list[dict[str, Any]]:
@@ -3752,6 +3768,8 @@ class SiteChat:
                         self._voice_prefix = ''
                         native = await self._native_dot_mention(body, prepared)
                         if native is None:
+                            native = self._native_module1(prepared)
+                        if native is None:
                             native = self._native_plan_card(prepared)
                         if native is None:
                             native = await self._native_voice(body, prepared)
@@ -3782,6 +3800,7 @@ class SiteChat:
                                 budget_seconds=max(limit - spent_before, 10.0),
                                 meta=prepared.meta,
                             )
+                        await self._module1_verify_reply(message, prepared, prepared.model)
                         grounded = bool(message.pop("_grounded", False))
                         if (
                             (body.requested_effort() or prepared.level.second_pass == "always")
@@ -3833,6 +3852,8 @@ class SiteChat:
                         self._voice_prefix = ''
                         native = await self._native_dot_mention(job.body, prepared)
                         if native is None:
+                            native = self._native_module1(prepared)
+                        if native is None:
                             native = self._native_plan_card(prepared)
                         if native is None:
                             native = await self._native_voice(job.body, prepared)
@@ -3863,6 +3884,7 @@ class SiteChat:
                                 budget_seconds=max(limit - spent_before, 10.0),
                                 meta=prepared.meta,
                             )
+                        await self._module1_verify_reply(message, prepared, prepared.model)
                         grounded = bool(message.pop("_grounded", False))
                         if (
                             (job.body.requested_effort() or prepared.level.second_pass == "always")
@@ -4070,6 +4092,45 @@ class SiteChat:
         if prefix and isinstance(message.get("content"), str) and not message.get("tool_calls"):
             message["content"] = prefix + message["content"]
         self._voice_prefix = ""
+
+    def _native_module1(self, prepared: _Prepared) -> tuple[dict[str, Any], dict[str, Any]] | None:
+        """Module 1: strict filters, pack minimization and ordering puzzles, without a model call."""
+        messages = prepared.messages
+        if not messages or messages[-1].get("role") != "user":
+            return None
+        question = _question_only(_extract_user_text(messages))
+        answer = direct_module1_answer(question)
+        if not answer:
+            return None
+        message = {"role": "assistant", "content": answer, "_grounded": True}
+        return message, {"prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0, "reason": "stop"}
+
+    async def _module1_verify_reply(self, message: dict[str, Any], prepared: _Prepared, model: str) -> None:
+        """If a simplify+certainty answer echoes the quote or skips the certainty verdict, retry or fall back."""
+        if message.get("tool_calls"):
+            return
+        question = _question_only(_extract_user_text(prepared.messages))
+        if not is_simplify_certainty_request(question):
+            return
+        content = str(message.get("content") or "")
+        if simplify_certainty_ok(question, content):
+            message["_grounded"] = True
+            return
+        retried = ""
+        try:
+            data = await self.llm.complete(
+                simplify_certainty_retry_messages(question, content),
+                model=model,
+                options={"temperature": 0.2, "num_predict": 512},
+            )
+            retried = str((data.get("message") or {}).get("content") or "").strip()
+        except (httpx.HTTPError, SiteChatError, TypeError, ValueError):
+            retried = ""
+        if retried and simplify_certainty_ok(question, retried):
+            message["content"] = retried
+        else:
+            message["content"] = repair_simplify_certainty_answer(question, retried or content)
+        message["_grounded"] = True
 
     def _native_plan_card(self, prepared: _Prepared) -> tuple[dict[str, Any], dict[str, Any]] | None:
         """Natural plan-card request that already lists its stages: build the full interactive card without the model."""
@@ -5611,6 +5672,9 @@ class SiteChat:
                 native_grounding_used = True
         if prompt_messages is None:
             prompt_messages = prepare_prompt(messages, tools, body.tool_choice)
+        module1_directive = module1_prompt_directive(_extract_user_text(messages))
+        if module1_directive:
+            prompt_messages = _inject_module1_directive(prompt_messages, module1_directive)
         if graphic_card_case is None:
             directive = effort_guidance(active_level, code_task=is_code_task(messages))
             prompt_messages = inject_effort_directive(prompt_messages, directive)
