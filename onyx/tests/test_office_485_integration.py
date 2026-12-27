@@ -185,11 +185,11 @@ def test_50_subtotal_rows_are_not_double_counted(label: str) -> None:
         "sheets": [{"name": "Лист", "columns": ["Позиция", "Сума"], "rows": [["Наем", 10], ["Ток", 20], [label, 30]]}],
     }
     raw, formulas = build_xlsx(spec)
-    sheet = load_workbook(io.BytesIO(raw)).active
+    sheet = load_workbook(io.BytesIO(raw), data_only=False).active
     values = [row[0] for row in sheet.iter_rows(min_row=2, max_col=1, values_only=True)]
     assert values.count("Общо") == (1 if label.casefold() == "общо" else 0)
-    assert formulas == 0
-    assert all(not (isinstance(cell, str) and str(cell).startswith("=SUM")) for row in sheet.iter_rows(values_only=True) for cell in row)
+    assert formulas == 1
+    assert sheet["B4"].value == "=SUM(B2:B3)"
 
 
 def test_50_plain_numeric_sheet_still_gets_a_sum() -> None:
@@ -198,6 +198,34 @@ def test_50_plain_numeric_sheet_still_gets_a_sum() -> None:
     sheet = load_workbook(io.BytesIO(raw)).active
     assert formulas == 1
     assert sheet["A4"].value == "Общо" and sheet["B4"].value == "=SUM(B2:B3)"
+
+
+def test_50_hardcoded_vat_and_total_become_real_formulas() -> None:
+    spec = {
+        "title": "Бюджет",
+        "sheets": [{
+            "name": "Лист",
+            "columns": ["Описание", "Сума (EUR)", "ДДС (20%)"],
+            "rows": [
+                ["Наем Апартамент", 1200, 240],
+                ["Реклама (Онлайн/ТВ)", 600, 120],
+                ["Софтуер (CRM/Анализ)", 200, 40],
+                ["Общо", 2000, 300],
+            ],
+            "totals": False,
+        }],
+    }
+    raw, formulas = build_xlsx(spec)
+    book = load_workbook(io.BytesIO(raw), data_only=False)
+    sheet = book.active
+    assert sheet["C2"].value == "=B2*0.2"
+    assert sheet["C3"].value == "=B3*0.2"
+    assert sheet["C4"].value == "=B4*0.2"
+    assert sheet["B5"].value == "=SUM(B2:B4)"
+    assert sheet["C5"].value == "=SUM(C2:C4)"
+    assert formulas == 5
+    assert book.calculation.calcMode == "auto"
+    assert book.calculation.fullCalcOnLoad is True
 
 
 def test_50_long_xlsx_and_pptx_requests_are_refused(chat: SiteChat) -> None:

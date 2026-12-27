@@ -208,3 +208,14 @@ def test_47_native_compare_reports_amounts_deadlines_and_missing(tmp_path: Path)
     assert "петък" in content
     assert "липсва" in content.lower()
     assert native[1]["total_tokens"] == 0
+
+
+def test_site_chat_request_accepts_codex_and_legacy_effort_levels() -> None:
+    messages = [{"role": "user", "content": "Здравей"}]
+    for effort in ("light", "medium", "high", "xhigh", "max", "ultra", "basic", "pro"):
+        body = SiteChatRequest(messages=messages, effort=effort)
+        assert body.effort in {"light", "medium", "high", "xhigh", "max", "ultra"}
+    assert SiteChatRequest(messages=messages, effort="basic").effort == "light"
+    assert SiteChatRequest(messages=messages, effort="pro").effort == "medium"
+    assert SiteChatRequest(messages=messages, effort="ultracode").effort == "max"
+    assert SiteChatRequest(messages=messages, effort="extra_high").effort == "xhigh"

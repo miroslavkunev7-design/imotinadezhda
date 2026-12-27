@@ -57,7 +57,7 @@ class Settings(BaseSettings):
     onyx_embed_model: str = "bge-m3"
     # Ключ само за чата на сайта на агенцията. Празно = сайтът ползва главния ключ, което не е препоръчително.
     onyx_site_token: str = ""
-    # Нивото за сайта, когато той не поиска друго: basic, pro, ultra или ultracode.
+    # Нивото за сайта, когато той не поиска друго: light, medium, high, xhigh, max или ultra.
     onyx_site_effort: str = "ultra"
     # Празно = моделът на нивото. Контекстът е и таванът за дължината на разговора на сайта.
     onyx_site_model: str = ""

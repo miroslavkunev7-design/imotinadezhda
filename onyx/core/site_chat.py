@@ -4111,7 +4111,7 @@ class SiteChat:
                         self._module2_verify_reply(message, prepared, body)
                         grounded = bool(message.pop("_grounded", False))
                         if (
-                            (body.requested_effort() or prepared.level.second_pass == "always")
+                            (body.requested_effort() and prepared.level.second_pass == "always")
                             and message["content"]
                             and not message.get("tool_calls")
                             and not grounded
@@ -4212,7 +4212,7 @@ class SiteChat:
                         self._module2_verify_reply(message, prepared, job.body)
                         grounded = bool(message.pop("_grounded", False))
                         if (
-                            (job.body.requested_effort() or prepared.level.second_pass == "always")
+                            (job.body.requested_effort() and prepared.level.second_pass == "always")
                             and message["content"]
                             and not message.get("tool_calls")
                             and not grounded
@@ -7501,6 +7501,99 @@ def _cell_value(value: Any) -> Any:
     return text
 
 
+_XLSX_TOTAL_RE = re.compile(
+    r"(?:общо|всичко|сума|тотал|total|итого|сбор|subtotal|grand total|"
+    r"(?:междинн[аи]|крайн[аи]|общ[аи]) (?:сума|сбор))[:.]?",
+    re.I,
+)
+_XLSX_VAT_HEADER_RE = re.compile(r"(?:ддс|vat)\s*\(?\s*(\d+(?:[.,]\d+)?)\s*%", re.I)
+
+
+def _xlsx_is_formula(value: Any) -> bool:
+    return isinstance(value, str) and value.startswith("=")
+
+
+def _xlsx_is_number(value: Any) -> bool:
+    return isinstance(value, (int, float)) and not isinstance(value, bool)
+
+
+def _xlsx_is_total_label(value: Any) -> bool:
+    return bool(_XLSX_TOTAL_RE.fullmatch(str(value or "").strip()))
+
+
+def _xlsx_vat_rate(header: Any) -> float | None:
+    match = _XLSX_VAT_HEADER_RE.search(str(header or ""))
+    if not match:
+        return None
+    try:
+        percent = float(match.group(1).replace(",", "."))
+    except ValueError:
+        return None
+    if percent <= 0 or percent >= 100:
+        return None
+    return percent / 100.0
+
+
+def _xlsx_rate_text(rate: float) -> str:
+    return f"{rate:.10f}".rstrip("0").rstrip(".") or "0"
+
+
+def _xlsx_count_formulas(book: Any) -> int:
+    return sum(
+        1
+        for ws in book.worksheets
+        for row in ws.iter_rows(min_row=2)
+        for cell in row
+        if _xlsx_is_formula(cell.value)
+    )
+
+
+def _enforce_xlsx_formulas(ws: Any, columns: list[str]) -> None:
+    """Turn hardcoded VAT and totals into real Excel formulas."""
+    from openpyxl.styles import Font
+    from openpyxl.utils import get_column_letter
+
+    last = ws.max_row
+    if last < 2:
+        return
+    for col, header in enumerate(columns, start=1):
+        rate = _xlsx_vat_rate(header)
+        if rate is None or col < 2:
+            continue
+        prev = get_column_letter(col - 1)
+        rate_text = _xlsx_rate_text(rate)
+        for row in range(2, last + 1):
+            if _xlsx_is_total_label(ws.cell(row, 1).value):
+                continue
+            amount = ws.cell(row, col - 1).value
+            vat = ws.cell(row, col).value
+            if _xlsx_is_number(amount) and (vat in (None, "") or _xlsx_is_number(vat)):
+                ws.cell(row, col, f"={prev}{row}*{rate_text}")
+    last = ws.max_row
+    data_rows = [row for row in range(2, last + 1) if not _xlsx_is_total_label(ws.cell(row, 1).value)]
+    if not data_rows:
+        return
+    last_data = data_rows[-1]
+    for row in range(2, last + 1):
+        if not _xlsx_is_total_label(ws.cell(row, 1).value):
+            continue
+        end = row - 1 if row > 2 else last_data
+        if end < 2:
+            continue
+        for col in range(2, max(len(columns), ws.max_column) + 1):
+            values = [ws.cell(data_row, col).value for data_row in data_rows if data_row < row]
+            if not any(_xlsx_is_number(value) or _xlsx_is_formula(value) for value in values):
+                continue
+            cell = ws.cell(row, col)
+            if _xlsx_is_formula(cell.value):
+                continue
+            # Only hardcoded totals become SUM. Empty purchase-total cells stay empty.
+            if _xlsx_is_number(cell.value):
+                letter = get_column_letter(col)
+                cell.value = f"=SUM({letter}2:{letter}{end})"
+                cell.font = Font(bold=True)
+
+
 def build_xlsx(spec: dict[str, Any]) -> tuple[bytes, int]:
     """An Excel workbook. Numeric columns get real =SUM(...) (and =AVERAGE(...) when asked) formulas."""
     import io as _io
@@ -7514,7 +7607,6 @@ def build_xlsx(spec: dict[str, Any]) -> tuple[bytes, int]:
         sheets = [{"name": spec.get("title") or "Таблица", "columns": spec.get("columns") or [], "rows": spec.get("rows") or []}]
     book = Workbook()
     book.remove(book.active)
-    formulas = 0
     head_fill = PatternFill("solid", fgColor="164C86")
     wants_avg = bool(re.search(r"средн|average", str(spec.get("_question") or ""), re.I))
     for index, sheet in enumerate(sheets[:6], start=1):
@@ -7535,19 +7627,15 @@ def build_xlsx(spec: dict[str, Any]) -> tuple[bytes, int]:
             cell.alignment = Alignment(horizontal="center")
         for row in rows:
             ws.append([_cell_value(v) for v in row])
-        formulas += sum(
-            1 for row in ws.iter_rows(min_row=2) for cell in row if isinstance(cell.value, str) and cell.value.startswith("=")
-        )
+        _enforce_xlsx_formulas(ws, columns)
         last = ws.max_row
-        already_total = any(r and re.fullmatch(
-            r"(?:общо|всичко|сбор|subtotal|grand total|total|(?:междинн[аи]|крайн[аи]|общ[аи]) (?:сума|сбор))[:.]?",
-            str(r[0]).strip(), re.I) for r in rows)
+        already_total = any(r and _xlsx_is_total_label(r[0]) for r in rows)
         if len(rows) >= 2 and sheet.get("totals", True) is not False and not already_total:
             numeric_cols = []
             for col in range(2, len(columns) + 1):
                 values = [ws.cell(r, col).value for r in range(2, last + 1)]
                 filled = [v for v in values if v not in (None, "")]
-                if filled and all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in filled):
+                if filled and all(_xlsx_is_number(v) or _xlsx_is_formula(v) for v in filled):
                     numeric_cols.append(col)
             if numeric_cols:
                 total_row = last + 1
@@ -7555,20 +7643,21 @@ def build_xlsx(spec: dict[str, Any]) -> tuple[bytes, int]:
                 for col in numeric_cols:
                     letter = get_column_letter(col)
                     ws.cell(total_row, col, f"=SUM({letter}2:{letter}{last})").font = Font(bold=True)
-                    formulas += 1
                 if wants_avg or sheet.get("average"):
                     avg_row = total_row + 1
                     ws.cell(avg_row, 1, "Средно").font = Font(bold=True)
                     for col in numeric_cols:
                         letter = get_column_letter(col)
                         ws.cell(avg_row, col, f"=AVERAGE({letter}2:{letter}{last})").font = Font(bold=True)
-                        formulas += 1
         for col in range(1, len(columns) + 1):
             width = max([len(columns[col - 1])] + [len(str(ws.cell(r, col).value or "")) for r in range(2, ws.max_row + 1)])
             ws.column_dimensions[get_column_letter(col)].width = min(48, max(10, width + 3))
         ws.freeze_panes = "A2"
     if not book.worksheets:
         book.create_sheet("Лист 1")
+    book.calculation.calcMode = "auto"
+    book.calculation.fullCalcOnLoad = True
+    formulas = _xlsx_count_formulas(book)
     out = _io.BytesIO()
     book.save(out)
     return out.getvalue(), formulas

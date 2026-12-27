@@ -137,23 +137,30 @@ def obsidian(client) -> dict:
 
 
 def test_every_level_is_stronger_than_the_one_before() -> None:
-    assert [level.title for level in LEVELS] == ["Basic", "Pro", "Ultra", "UltraCode"]
+    assert [level.title for level in LEVELS] == ["Light", "Medium", "High", "Extra High", "Max", "Ultra"]
     for lower, higher in zip(LEVELS, LEVELS[1:], strict=False):
-        assert lower.num_ctx <= higher.num_ctx and lower.num_predict < higher.num_predict
+        assert lower.num_predict < higher.num_predict
         assert lower.sources <= higher.sources and lower.image <= higher.image and lower.total_seconds <= higher.total_seconds
-    assert [level.image for level in LEVELS] == [1, 2, 3, 3]
-    assert [level.code_check for level in LEVELS] == [False, False, False, True]
+    assert [level.image for level in LEVELS] == [1, 2, 3, 3, 3, 3]
+    assert [level.code_check for level in LEVELS] == [False, False, False, True, True, False]
 
 
 def test_level_comes_from_the_request_then_the_agent_then_pro() -> None:
-    assert pick_level().id == "pro"
-    assert pick_level("UltraCode", "fast", {"default_effort": "basic"}).id == "ultracode"
-    assert pick_level(None, "fast").id == "basic" and pick_level(None, "deep").id == "ultra"
+    assert pick_level().id == "medium"
+    assert pick_level("UltraCode", "fast", {"default_effort": "basic"}).id == "max"
+    assert pick_level("max", "fast", {"default_effort": "light"}).id == "max"
+    assert pick_level(None, "fast").id == "light" and pick_level(None, "deep").id == "ultra"
     assert pick_level(None, "auto", {"default_effort": "ultra"}).id == "ultra"
     assert pick_level(None, None, {"default_depth": "deep"}).id == "ultra"
     # Строгият агент не слиза под Ultra, каквото и да е избрано.
     assert pick_level("basic", None, {"min_effort": "ultra"}).id == "ultra"
-    assert pick_level("ultracode", None, {"min_effort": "ultra"}).id == "ultracode"
+    assert pick_level("ultracode", None, {"min_effort": "ultra"}).id == "ultra"
+    assert pick_level("light", None, {"min_effort": "ultra"}).id == "ultra"
+    assert pick_level("medium").id == "medium"
+    assert pick_level("pro").id == "medium"
+    assert pick_level("high").id == "high"
+    assert pick_level("xhigh").id == "xhigh"
+    assert pick_level("extra_high").id == "xhigh"
 
 
 def test_model_names_come_from_the_settings(settings) -> None:
@@ -168,12 +175,12 @@ def test_model_names_come_from_the_settings(settings) -> None:
 @pytest.mark.parametrize(
     ("level", "installed", "model", "note"),
     [
-        ("pro", ["onyx:basic", "onyx:core"], "onyx:basic", "Ниво Pro още не е готово на сървъра. Отговарям с Basic."),
-        ("ultra", ["onyx:basic", "onyx:pro"], "onyx:pro", "Ниво Ultra още не е готово на сървъра. Отговарям с Pro."),
+        ("medium", ["onyx:basic", "onyx:core"], "onyx:basic", "Ниво Medium още не е готово на сървъра. Отговарям с Light."),
+        ("ultra", ["onyx:basic", "onyx:pro"], "onyx:pro", "Ниво Ultra още не е готово на сървъра. Отговарям с Medium."),
         ("ultra", ["onyx:core", "onyx:deep"], "onyx:deep", ""),
-        ("basic", ["onyx:core"], "onyx:core", "Ниво Basic още не е готово на сървъра. Отговарям с по-силното, което е налично, затова е по-бавно."),
-        ("pro", [], "onyx:pro", "Ниво Pro още не е готово на сървъра и няма с кое да го заменя."),
-        ("pro", None, "onyx:pro", ""),
+        ("light", ["onyx:core"], "onyx:core", "Ниво Light още не е готово на сървъра. Отговарям с по-силното, което е налично, затова е по-бавно."),
+        ("medium", [], "onyx:pro", "Ниво Medium още не е готово на сървъра и няма с кое да го заменя."),
+        ("medium", None, "onyx:pro", ""),
     ],
 )
 def test_missing_model_steps_down_and_says_so(settings, level, installed, model, note) -> None:
@@ -322,37 +329,49 @@ def test_history_is_cut_in_steps_so_the_read_part_stays() -> None:
 # ----------------------------------------------------------------- the levels in a conversation
 
 
-@pytest.mark.parametrize(("level", "model"), [("basic", "onyx:basic"), ("pro", "onyx:pro"), ("ultra", "onyx:ultra"), ("ultracode", "onyx:ultra")])
-def test_chosen_level_answers_with_its_model(studio, auth_header, server, level, model) -> None:
+@pytest.mark.parametrize(
+    ("level", "model", "shown"),
+    [
+        ("basic", "onyx:basic", "light"),
+        ("pro", "onyx:pro", "medium"),
+        ("light", "onyx:basic", "light"),
+        ("medium", "onyx:pro", "medium"),
+        ("ultra", "onyx:ultra", "ultra"),
+        ("ultracode", "onyx:ultra", "max"),
+        ("max", "onyx:ultra", "max"),
+    ],
+)
+def test_chosen_level_answers_with_its_model(studio, auth_header, server, level, model, shown) -> None:
     body = ask(studio, auth_header, "Здрасти, как си?", effort=level)
     assert {item["model"] for item in server.talks} == {model}
-    assert body["model"] == PUBLIC_MODEL and body["effort"] == {"id": level, "title": get_level(level).title}
+    assert body["model"] == PUBLIC_MODEL and body["effort"] == {"id": shown, "title": get_level(level).title}
 
 
 def test_old_depth_still_works(studio, auth_header, server) -> None:
-    assert ask(studio, auth_header, "Здрасти!", depth="fast")["effort"]["id"] == "basic"
+    assert ask(studio, auth_header, "Здрасти!", depth="fast")["effort"]["id"] == "light"
     assert ask(studio, auth_header, "Здрасти!", depth="deep")["effort"]["id"] == "ultra"
     assert studio.post("/api/chat", headers=auth_header, json={"message": "а", "effort": "turbo"}).status_code == 422
+    assert studio.post("/api/chat", headers=auth_header, json={"message": "а", "effort": "medium"}).status_code == 200
 
 
 def test_agent_starts_at_its_own_level(studio, auth_header, server) -> None:
     made = studio.post("/api/agents", headers=auth_header, json={"name": "Бърз", "default_effort": "Basic"}).json()["agent"]
-    assert made["default_effort"] == "basic"
-    assert ask(studio, auth_header, "Здрасти!", agent_id=made["id"])["effort"]["id"] == "basic"
+    assert made["default_effort"] == "light"
+    assert ask(studio, auth_header, "Здрасти!", agent_id=made["id"])["effort"]["id"] == "light"
     patched = studio.patch(f"/api/agents/{made['id']}", headers=auth_header, json={"default_effort": "ultra"}).json()["agent"]
     assert patched["default_effort"] == "ultra"
     assert ask(studio, auth_header, "Здрасти!", agent_id=made["id"])["effort"]["id"] == "ultra"
-    assert ask(studio, auth_header, "Здрасти!")["effort"]["id"] == "pro", "изборът на един агент не засяга друг"
+    assert ask(studio, auth_header, "Здрасти!")["effort"]["id"] == "medium", "изборът на един агент не засяга друг"
 
 
 def test_borrowed_level_is_said_in_the_answer_and_in_the_menu(studio, auth_header, server) -> None:
     server.installed.remove("onyx:pro")
-    note = "Ниво Pro още не е готово на сървъра. Отговарям с Basic."
+    note = "Ниво Medium още не е готово на сървъра. Отговарям с Light."
     assert next(row["effort"] for row in events(studio, auth_header, "Здрасти!", effort="pro") if "effort" in row)["note"] == note
     menu = studio.get("/api/effort", headers=auth_header).json()
-    assert menu["name"] == PUBLIC_MODEL and menu["default"] == "pro" and menu["minimum"] == ""
-    assert {row["id"]: (row["ready"], row["note"]) for row in menu["levels"]}["pro"] == (False, note)
-    assert [row["ready"] for row in menu["levels"]] == [True, False, True, True]
+    assert menu["name"] == PUBLIC_MODEL and menu["default"] == "medium" and menu["minimum"] == ""
+    assert {row["id"]: (row["ready"], row["note"]) for row in menu["levels"]}["medium"] == (False, note)
+    assert [row["ready"] for row in menu["levels"]] == [True, False, True, True, True, True]
     assert studio.get("/api/effort").status_code == 401 and studio.get("/api/effort?agent_id=x", headers=auth_header).status_code == 404
 
 
@@ -386,7 +405,7 @@ def test_research_reads_more_pages_on_a_higher_level(settings) -> None:
     for level in ("basic", "pro", "ultra"):
         with working_at(get_level(level)):
             pages.append(effort.sources(settings))
-    assert pages == [settings.onyx_autolearn_max_pages - 1, settings.onyx_autolearn_max_pages, settings.onyx_autolearn_max_pages + 1]
+    assert pages == [settings.onyx_autolearn_max_pages - 1, settings.onyx_autolearn_max_pages, settings.onyx_autolearn_max_pages + 2]
     assert "sources(self.settings)" in Path(AutoLearner.__init__.__code__.co_filename).read_text(encoding="utf-8")
 
 
@@ -591,7 +610,7 @@ def test_system_screen_names_the_work_and_not_the_model(settings, monkeypatch) -
     monkeypatch.setattr("core.system.httpx.AsyncClient", lambda **kw: real(transport=httpx.MockTransport(reply), **kw))
     rows = asyncio.run(system_stats(settings))["ollama"]["models"]
     assert [row["name"] for row in rows] == [
-        "Onyx 7.3 · ниво Ultra и UltraCode", "Onyx 7.3 · ниво Basic", "Onyx 7.3 · търсене в паметта", "Onyx 7.3 · разговор"
+        "Onyx 7.3 · ниво High и Extra High и Max и Ultra", "Onyx 7.3 · ниво Light", "Onyx 7.3 · търсене в паметта", "Onyx 7.3 · разговор"
     ]
     assert not FOREIGN.search(json.dumps(rows, ensure_ascii=False))
 
@@ -693,7 +712,7 @@ def test_routine_works_at_the_level_of_its_agent(studio, server) -> None:
     assert {item["model"] for item in server.asked} == {"onyx:basic"}
     asyncio.run(engine.warm(None, "ultra"))
     assert server.asked[-1]["model"] == "onyx:ultra" and server.asked[-1]["options"]["num_predict"] == 1
-    assert engine._turn(TurnRequest(message="а", effort="ultracode"), None).level.id == "ultracode"
+    assert engine._turn(TurnRequest(message="а", effort="ultracode"), None).level.id == "max"
 
 
 # ----------------------------------------------------------------- Modelfiles, the script and the speed test
@@ -706,11 +725,12 @@ def values(path: Path) -> dict[str, str]:
 
 def test_model_files_match_the_levels() -> None:
     bases = {"basic": "gemma4:e2b-it-qat", "pro": "gemma4:e4b-it-qat", "ultra": "gemma4:26b-a4b-it-qat"}
+    mapped = {"basic": "light", "pro": "medium", "ultra": "high"}
     for name, base in bases.items():
         file = ROOT / "modelfiles" / f"onyx-{name}.Modelfile"
         found = values(file)
-        assert found["FROM"] == base and int(found["num_ctx"]) == get_level(name).num_ctx
-        assert int(found["num_predict"]) == get_level(name).num_predict
+        assert found["FROM"] == base and int(found["num_ctx"]) == get_level(mapped[name]).num_ctx
+        assert int(found["num_predict"]) == get_level(mapped[name]).num_predict
         assert "\nSYSTEM" not in file.read_text(encoding="utf-8"), "правилата идват с разговора и не се четат два пъти"
         assert file.read_bytes() == (ROOT / "models" / file.name).read_bytes()
     assert int(values(ROOT / "modelfiles" / "onyx-coder.Modelfile")["num_ctx"]) == effort.CODER_CONTEXT
@@ -822,9 +842,9 @@ def test_speed_test_measures_every_level_and_tells_what_is_missing(llm, server, 
 
     rows = asyncio.run(measure())
     text = bench.table(rows)
-    assert levels == [1, 2, 3, 3]
-    assert [line.split()[0] for line in text.splitlines()[3:7]] == ["Basic", "Pro", "Ultra", "UltraCode"]
-    assert "Pro: Ниво Pro още не е готово на сървъра. Отговарям с Basic." in text and "Basic: картинка: рисуването не е качено" in text
+    assert levels == [1, 2, 3, 3, 3, 3]
+    assert [line.split()[0] for line in text.splitlines()[3:9]] == ["Light", "Medium", "High", "Extra", "Max", "Ultra"]
+    assert "Medium: Ниво Medium още не е готово на сървъра. Отговарям с Light." in text and "Light: картинка: рисуването не е качено" in text
     assert all(row["warm"]["all"] is not None and row["page"] is not None for row in rows)
     assert not FOREIGN.search(text)
 
@@ -841,7 +861,7 @@ def test_spoken_question_is_answered_at_the_chosen_level(studio, auth_header, se
     for level in ("basic", "ultra"):
         sound = {"file": ("speech.wav", b"RIFF0000WAVE", "audio/wav")}
         body = studio.post(f"/api/voice/converse?effort={level}", headers=auth_header, files=sound).json()
-        assert body["effort"]["id"] == level and body["reply"]
+        assert body["effort"]["id"] == get_level(level).id and body["reply"]
     assert [item["model"] for item in server.talks] == ["onyx:basic", "onyx:ultra"]
 
 

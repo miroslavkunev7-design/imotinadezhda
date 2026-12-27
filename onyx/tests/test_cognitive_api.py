@@ -30,7 +30,7 @@ def test_chat_fast_route_keeps_stage2_fields(client: TestClient, auth_header: di
     assert body["session_id"]
     assert body["route"] == "fast"
     # Името на модела за човека е едно. Кое ниво е отговорило, пише отделно.
-    assert body["model"] == "Onyx 7.3" and body["effort"] == {"id": "pro", "title": "Pro"}
+    assert body["model"] == "Onyx 7.3" and body["effort"] == {"id": "medium", "title": "Medium"}
     assert body["mode"] == "ops"
     assert "skills_used" in body
     assert "reasoning" not in body

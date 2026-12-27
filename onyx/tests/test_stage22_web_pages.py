@@ -357,7 +357,7 @@ def test_reading_a_page_works_on_basic_and_the_answer_uses_the_page(settings, fa
             reply, rows = talk(app, f"Виж {net.url('imoti.test/obiava/2')} и ми кажи цената", effort="basic")
             assert "42 500" in brain.prompts[-1] and "Габрово" in brain.prompts[-1]
             assert "42 500" in reply
-            assert value(rows, "effort")["id"] == "basic"
+            assert value(rows, "effort")["id"] == "light"
             sources = value(rows, "sources") or []
             assert sources and sources[0]["url"] == net.url("imoti.test/obiava/2")
 

@@ -189,7 +189,7 @@ def test_plain_words_make_a_calculator_on_basic_effort(studio: Callable[..., Cha
     spec = body["surface"]
     assert spec["type"] == "web_app" and spec["capability"] == 34
     assert spec["sandbox"] == SANDBOX and "allow-same-origin" not in spec["sandbox"]
-    assert "Сметни" in spec["document"] and body["effort"]["id"] == "basic"
+    assert "Сметни" in spec["document"] and body["effort"]["id"] == "light"
     assert body["reply"].startswith("Готово е приложението")
     assert "generate_web_app" not in body["reply"] and "web_app" not in body["reply"]
 
