@@ -62,6 +62,15 @@ async function openPage(browser, size) {
   await ctx.route("**/*", (route) => {
     const req = route.request(), url = new URL(req.url());
     if (url.origin !== host) return route.abort();
+    if (url.pathname === "/api/agents" || url.pathname.startsWith("/api/agents/")) {
+      if (req.method() === "GET") return route.fulfill({ json: { ok: true, agents: LIVE_AGENTS } });
+      let body = {};
+      try { body = req.postDataJSON() || {}; } catch (e) {}
+      if (url.pathname.endsWith("/message") || url.searchParams.get("op") === "message") {
+        return route.fulfill({ json: { ok: true, reply: "Получено.", text: "Получено." } });
+      }
+      return route.fulfill({ json: { ok: true, agent: Object.assign({ id: body.id || "new-dot", name: body.name || "DOT", avatar_shape: body.avatar_shape, avatar_color: body.avatar_color, hidden: !!body.hidden }, body) } });
+    }
     if (url.pathname === "/api/assistant") {
       let body = {};
       try { body = req.postDataJSON() || {}; } catch (e) {}
@@ -173,23 +182,23 @@ async function auditSubpage(page, size, act) {
   if (act === "dot") {
     const dot = await page.evaluate(() => {
       const pageEl = document.querySelector(".nda-page");
-      const hero = pageEl && pageEl.querySelector("[data-dot-hero]");
-      const pill = pageEl && pageEl.querySelector(".nda-dot-namepill");
-      const panel = pageEl && pageEl.querySelector("[data-dot-panel]");
-      const input = pageEl && pageEl.querySelector("[data-dot-input]");
+      const title = pageEl && pageEl.querySelector(".nda-mydots h1");
+      const list = pageEl && pageEl.querySelector("[data-list]");
+      const search = pageEl && pageEl.querySelector("[data-dots-search]");
+      const plus = pageEl && pageEl.querySelector("[data-new] img");
       return {
-        hero: hero && hero.getAttribute("src"),
-        pill: pill && pill.textContent,
-        panel: !!panel,
-        placeholder: input && input.getAttribute("placeholder"),
+        title: title && title.textContent,
+        list: !!list,
+        search: search && search.getAttribute("placeholder"),
+        plus: plus && plus.getAttribute("src"),
         sapphire: pageEl && pageEl.classList.contains("nda-dot-sapphire-page")
       };
     });
     assert.ok(dot.sapphire, size.join("x") + " dot sapphire page missing");
-    assert.match(String(dot.hero), /robot-head-640-alpha\.webp/, size.join("x") + " sapphire robot missing");
-    assert.match(String(dot.pill), /Miro/, size.join("x") + " Miro bot pill missing");
-    assert.ok(dot.panel, size.join("x") + " dot message panel missing");
-    assert.equal(dot.placeholder, "Съобщение до Miro…", size.join("x") + " dot composer placeholder");
+    assert.equal(dot.title, "Моите DOT", size.join("x") + " Моите DOT title missing");
+    assert.ok(dot.list, size.join("x") + " Моите DOT list missing");
+    assert.ok(dot.search, size.join("x") + " Моите DOT search missing");
+    assert.match(String(dot.plus), /add-icon\.png/, size.join("x") + " plus button missing");
   } else if (act === "plugins") {
     assert.ok(info.backColor && nearRgb(info.backColor, [255, 255, 255], 20), size.join("x") + " plugins close color " + info.backColor);
   } else {

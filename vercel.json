@@ -182,6 +182,10 @@
       "destination": "/api/voice?fn=transcribe"
     },
     {
+      "source": "/api/agents/:id/message",
+      "destination": "/api/agents?id=:id&op=message"
+    },
+    {
       "source": "/",
       "has": [
         {

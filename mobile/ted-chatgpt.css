@@ -12744,3 +12744,395 @@ html body .nda-win .nda-dot-panel {
 html body .nda-win .nda-dot-sapphire {
   z-index: 2;
 }
+
+/* v=27chatgpt27-lg38 — Моите DOT + Нов DOT */
+html body .nda-win .nda-mydots {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  padding: calc(18px + env(safe-area-inset-top, 0px)) 16px calc(86px + env(safe-area-inset-bottom, 0px));
+  box-sizing: border-box;
+  color: #f9fbff;
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+html body .nda-win .nda-mydots-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+html body .nda-win .nda-mydots-mk,
+html body .nda-win .nda-mydots-add,
+html body .nda-win .nda-newdot-close {
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  border: 1px solid rgba(232, 244, 255, 0.6);
+  background: linear-gradient(160deg, rgba(225, 237, 255, 0.22), rgba(96, 122, 200, 0.11) 55%, rgba(201, 218, 255, 0.17));
+  box-shadow: inset 0 1px 5px rgba(255, 255, 255, 0.25), 0 4px 14px rgba(4, 17, 51, 0.24);
+  backdrop-filter: blur(15px) saturate(135%);
+  -webkit-backdrop-filter: blur(15px) saturate(135%);
+  color: #f9fbff !important;
+  -webkit-text-fill-color: #f9fbff !important;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  font: 700 18px/1 system-ui, sans-serif;
+}
+html body .nda-win .nda-mydots-add img,
+html body .nda-win .nda-newdot-close img {
+  width: 22px;
+  height: 22px;
+  object-fit: contain;
+}
+html body .nda-win .nda-mydots h1 {
+  margin: 14px 4px 12px;
+  font: 750 36px/1.05 system-ui, -apple-system, "Segoe UI", sans-serif;
+  letter-spacing: -0.03em;
+  color: #f9fbff !important;
+  -webkit-text-fill-color: #f9fbff !important;
+}
+html body .nda-win .nda-mydots-card,
+html body .nda-win .nda-mydots-hidden-list {
+  border-radius: 24px;
+  border: 1px solid rgba(232, 244, 255, 0.55);
+  background: linear-gradient(145deg, rgba(86, 132, 230, 0.28), rgba(12, 42, 128, 0.62));
+  backdrop-filter: blur(16px) saturate(135%);
+  -webkit-backdrop-filter: blur(16px) saturate(135%);
+  box-shadow: inset 0 1px 5px rgba(255, 255, 255, 0.22), 0 8px 22px rgba(4, 17, 51, 0.28);
+  overflow: auto;
+  max-height: min(48vh, 390px);
+}
+html body .nda-win .nda-mydots-row {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 72px 1fr auto;
+  align-items: center;
+  gap: 10px;
+  min-height: 78px;
+  padding: 8px 14px;
+  border: 0;
+  border-bottom: 1px solid rgba(218, 231, 255, 0.28);
+  background: transparent !important;
+  color: #f9fbff !important;
+  text-align: left;
+}
+html body .nda-win .nda-mydots-row:last-child { border-bottom: 0; }
+html body .nda-win .nda-mydot-avatar {
+  width: 66px;
+  height: 66px;
+  object-fit: contain;
+  display: block;
+  filter: drop-shadow(0 0 8px rgba(80, 180, 255, 0.35));
+}
+html body .nda-win .nda-mydots-meta {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+html body .nda-win .nda-mydots-meta b {
+  font: 700 18px/1.15 system-ui, sans-serif;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: #f9fbff !important;
+  -webkit-text-fill-color: #f9fbff !important;
+}
+html body .nda-win .nda-mydots-meta small,
+html body .nda-win .nda-mydots-row time {
+  color: #d3ddf2 !important;
+  -webkit-text-fill-color: #d3ddf2 !important;
+  font: 500 13px/1.2 system-ui, sans-serif;
+}
+html body .nda-win .nda-mydots-meta small {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+html body .nda-win .nda-mydots-row time { align-self: start; padding-top: 6px; }
+html body .nda-win .nda-mydots-empty {
+  margin: 18px;
+  color: #d3ddf2 !important;
+}
+html body .nda-win .nda-mydots-hidden {
+  align-self: flex-start;
+  margin: 12px 6px 0;
+  border: 0;
+  background: transparent !important;
+  color: #f9fbff !important;
+  -webkit-text-fill-color: #f9fbff !important;
+  font: 600 16px/1.2 system-ui, sans-serif;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0;
+}
+html body .nda-win .nda-mydots-hidden img { width: 12px; height: 16px; object-fit: contain; }
+html body .nda-win .nda-mydots-hidden-list { margin-top: 8px; max-height: 160px; }
+html body .nda-win .nda-mydots-search {
+  margin-top: auto;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 52px;
+  padding: 0 16px;
+  border-radius: 999px;
+  border: 1px solid rgba(232, 244, 255, 0.55);
+  background: linear-gradient(160deg, rgba(225, 237, 255, 0.22), rgba(96, 122, 200, 0.11) 55%, rgba(201, 218, 255, 0.17));
+  box-shadow: inset 0 1px 5px rgba(255, 255, 255, 0.25), 0 4px 14px rgba(4, 17, 51, 0.24);
+  backdrop-filter: blur(14px) saturate(135%);
+}
+html body .nda-win .nda-mydots-search img { width: 22px; height: 22px; object-fit: contain; }
+html body .nda-win .nda-mydots-search i {
+  width: 1px;
+  height: 24px;
+  background: rgba(225, 237, 255, 0.5);
+}
+html body .nda-win .nda-page.nda-dot-sapphire-page input[data-dots-search],
+html body .nda-win .nda-mydots-search input {
+  flex: 1;
+  min-width: 0;
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: #f9fbff !important;
+  -webkit-text-fill-color: #f9fbff !important;
+  font: 500 16px/1.3 system-ui, sans-serif !important;
+  outline: none;
+}
+html body .nda-win .nda-page.nda-dot-sapphire-page input[data-dots-search]::placeholder {
+  color: rgba(249, 251, 255, 0.78) !important;
+  -webkit-text-fill-color: rgba(249, 251, 255, 0.78) !important;
+  font-size: 16px !important;
+}
+html body .nda-win .nda-dot-chat .nda-dot-glass-btn[data-dot-back] {
+  font: 700 32px/1 system-ui, sans-serif;
+  color: #fff !important;
+}
+html body .nda-win .nda-dot-handoff {
+  display: inline-block;
+  margin: 0 8px 6px 0;
+  padding: 3px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(232, 244, 255, 0.5);
+  background: rgba(255, 255, 255, 0.12);
+  font: 600 12px/1.3 system-ui, sans-serif;
+}
+html body .nda-win .nda-newdot-modal,
+html body .nda-win .nda-dot-handoff-sheet,
+html body .nda-win .nda-dot-plus-menu {
+  position: absolute;
+  inset: 0;
+  z-index: 80;
+  display: grid;
+  place-items: center;
+  padding: 10px 12px calc(78px + env(safe-area-inset-bottom, 0px));
+  background: rgba(7, 18, 56, 0.28);
+  backdrop-filter: blur(10px) saturate(120%);
+  -webkit-backdrop-filter: blur(10px) saturate(120%);
+}
+html body .nda-win .nda-newdot-modal[hidden],
+html body .nda-win .nda-dot-handoff-sheet[hidden],
+html body .nda-win .nda-dot-plus-menu[hidden] { display: none !important; }
+html body .nda-win .nda-newdot-card {
+  width: min(94%, 390px);
+  max-height: calc(100% - 8px);
+  overflow: auto;
+  box-sizing: border-box;
+  padding: 14px 14px 12px;
+  color: #f7fbff;
+  border-radius: 32px;
+  border: 1.5px solid rgba(224, 240, 255, 0.6);
+  background: linear-gradient(155deg, rgba(102, 144, 230, 0.38), rgba(33, 75, 171, 0.32) 44%, rgba(147, 176, 227, 0.24));
+  backdrop-filter: blur(16px) saturate(135%);
+  box-shadow: inset 0 1px 5px rgba(255, 255, 255, 0.28), 0 18px 30px rgba(0, 0, 45, 0.28);
+}
+html body .nda-win .nda-newdot-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+html body .nda-win .nda-newdot-head h2 {
+  margin: 0;
+  font: 750 32px/1 system-ui, sans-serif;
+  color: #f7fbff !important;
+  -webkit-text-fill-color: #f7fbff !important;
+}
+html body .nda-win .nda-newdot-preview {
+  display: block;
+  width: 156px;
+  height: 136px;
+  object-fit: contain;
+  margin: 8px auto 6px;
+  filter: drop-shadow(0 0 16px rgba(70, 170, 255, 0.55));
+}
+html body .nda-win .nda-newdot-label {
+  display: block;
+  margin: 8px 2px 5px;
+  font: 650 16px/1.2 system-ui, sans-serif;
+  color: #f7fbff !important;
+  -webkit-text-fill-color: #f7fbff !important;
+}
+html body .nda-win .nda-newdot-name {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 42px;
+  border: 1.5px solid rgba(224, 240, 255, 0.6) !important;
+  border-radius: 999px !important;
+  color: #f7fbff !important;
+  -webkit-text-fill-color: #f7fbff !important;
+  background: linear-gradient(180deg, rgba(164, 193, 245, 0.29), rgba(84, 118, 200, 0.29)) !important;
+  font: 500 16px/1.2 system-ui, sans-serif !important;
+  padding: 0 16px !important;
+}
+html body .nda-win .nda-newdot-name::placeholder {
+  color: #c8d6fa !important;
+  -webkit-text-fill-color: #c8d6fa !important;
+}
+html body .nda-win .nda-newdot-shapes {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+}
+html body .nda-win .nda-newdot-shape {
+  aspect-ratio: 1.25;
+  display: grid;
+  place-items: center;
+  padding: 6%;
+  border-radius: 20%;
+  border: 1.4px solid rgba(208, 229, 255, 0.44);
+  background: linear-gradient(150deg, rgba(153, 177, 232, 0.23), rgba(43, 76, 151, 0.27));
+}
+html body .nda-win .nda-newdot-shape.on {
+  border: 3px solid #fff;
+}
+html body .nda-win .nda-newdot-shape img {
+  width: 92%;
+  height: 100%;
+  object-fit: contain;
+}
+html body .nda-win .nda-newdot-colors {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+}
+html body .nda-win .nda-newdot-swatch {
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.72);
+  background: radial-gradient(ellipse at 29% 14%, #fff9 0%, transparent 25%), radial-gradient(ellipse at 40% 42%, var(--swatch), color-mix(in srgb, var(--swatch), #06165f 33%));
+  display: grid;
+  place-items: center;
+  padding: 0;
+}
+html body .nda-win .nda-newdot-swatch.on { border: 3px solid #fff; }
+html body .nda-win .nda-newdot-swatch img { width: 16px; height: 16px; }
+html body .nda-win .nda-newdot-custom {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 10px 0 6px;
+  border: 0;
+  background: transparent !important;
+  color: #f7fbff !important;
+  -webkit-text-fill-color: #f7fbff !important;
+  font: 600 16px/1.2 system-ui, sans-serif;
+  padding: 0;
+}
+html body .nda-win .nda-newdot-custom img { width: 32px; height: 32px; object-fit: contain; }
+html body .nda-win .nda-newdot-custom i {
+  width: 1px;
+  height: 28px;
+  background: rgba(255, 255, 255, 0.7);
+}
+html body .nda-win .nda-newdot-picker {
+  position: absolute !important;
+  width: 1px !important;
+  height: 1px !important;
+  opacity: 0 !important;
+  pointer-events: none;
+}
+html body .nda-win .nda-newdot-create {
+  width: 100%;
+  margin-top: 8px;
+  border: 2px solid rgba(215, 247, 255, 0.9);
+  background: linear-gradient(#1b61d6, #05359b 60%, #0f54bf) !important;
+  border-radius: 999px;
+  font: 700 20px/1.2 system-ui, sans-serif;
+  color: #fff !important;
+  -webkit-text-fill-color: #fff !important;
+  padding: 12px 16px;
+  box-shadow: inset 0 -3px 14px #46baff80, 0 0 13px #49b0ff55;
+}
+html body .nda-win .nda-newdot-status {
+  min-height: 16px;
+  margin: 6px 0 0;
+  font-size: 13px;
+  color: #d3ddf2 !important;
+}
+html body .nda-win .nda-dot-handoff-card,
+html body .nda-win .nda-dot-plus-card {
+  width: min(92%, 360px);
+  border-radius: 22px;
+  border: 1px solid rgba(232, 244, 255, 0.55);
+  background: linear-gradient(160deg, rgba(18, 36, 86, 0.88), rgba(8, 18, 52, 0.92));
+  padding: 14px;
+  color: #f9fbff;
+}
+html body .nda-win .nda-dot-handoff-card header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+}
+html body .nda-win .nda-dot-handoff-card header button,
+html body .nda-win .nda-dot-plus-card button,
+html body .nda-win .nda-dot-handoff-list button {
+  width: 100%;
+  border: 0;
+  background: transparent !important;
+  color: #f9fbff !important;
+  text-align: left;
+  padding: 10px 6px;
+  font: 600 16px/1.2 system-ui, sans-serif;
+}
+html body .nda-win .nda-dot-handoff-list button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+html body .nda-win .nda-dot-mention {
+  position: absolute;
+  left: 48px;
+  right: 48px;
+  bottom: 58px;
+  z-index: 5;
+  border-radius: 14px;
+  border: 1px solid rgba(232, 244, 255, 0.45);
+  background: rgba(8, 22, 64, 0.92);
+  padding: 6px;
+}
+html body .nda-win .nda-dot-mention button {
+  display: block;
+  width: 100%;
+  border: 0;
+  background: transparent !important;
+  color: #fff !important;
+  text-align: left;
+  padding: 8px;
+}
+@media (min-width: 900px) {
+  html body .nda-win .nda-mydots {
+    max-width: 430px;
+    margin: 0 auto;
+    padding-bottom: 28px;
+  }
+  html body .nda-win .nda-newdot-modal,
+  html body .nda-win .nda-dot-handoff-sheet,
+  html body .nda-win .nda-dot-plus-menu {
+    padding-bottom: 24px;
+  }
+}
