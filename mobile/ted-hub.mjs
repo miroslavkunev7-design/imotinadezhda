@@ -1,4 +1,4 @@
-/* DeepShark Apps Hub + Plugins directory + Connect sheet. v=27chatgpt27-lg39 */
+/* DeepShark Apps Hub + Plugins directory + Connect sheet. v=27chatgpt27-lg40 */
 const PIN_KEY = "deepshark-hub-pins";
 const HUB_TILES = [
   { id: "space", title: "Пространство", icon: "space" },
@@ -384,7 +384,7 @@ export function openConnectModal(win, plugin, token, onDone) {
   box.hidden = false;
   box.innerHTML = '<form class="nda-card nda-lux-sheet nda-connect-modal" autocomplete="off" data-connect-modal="1">' +
     "<h3>Свързване с " + esc(plugin.name || plugin.id) + "</h3>" +
-    "<p>Данните отиват към Onyx 7.3 и не се записват в браузъра.</p>" +
+    '<p class="nda-connect-note">Данните отиват към Onyx 7.3 и не се записват в браузъра.</p>' +
     fields.map((f) => "<label>" + esc(f.label) + '</label><input name="' + esc(f.id) + '" type="' + (f.type === "password" ? "password" : "text") + '" autocomplete="' + (f.type === "password" ? "new-password" : "username") + '">').join("") +
     '<p class="nda-st" role="status"></p>' +
     '<button type="submit" class="go">Свържи</button>' +

@@ -1,6 +1,7 @@
 /* Тед · ChatGPT Pro 2026 обвивка + плъгини през /api/assistant (ключът на Onyx остава на сървъра). */
-import { mountAppsHub, showPluginsDirectory, renderPluginsDirectory, openConnectModal as hubConnectModal } from "/mobile/ted-hub.mjs?v=27chatgpt27-lg39";
-import { mountDot3D, mountDotList } from "/mobile/crm/dot-3d-avatar.mjs?v=27chatgpt27-lg39";
+import { mountAppsHub, showPluginsDirectory, renderPluginsDirectory, openConnectModal as hubConnectModal } from "/mobile/ted-hub.mjs?v=27chatgpt27-lg40";
+import { mountDot3D, mountDotList } from "/mobile/crm/dot-3d-avatar.mjs?v=27chatgpt27-lg40";
+import { workspaceTabsHtml, bindWorkspaceTabs, showWorkspaceTab, loadDotHistory, refreshHubActivityBadge, showHubActivity, dotApiId } from "/mobile/ted-dot-workspace.mjs?v=27chatgpt27-lg40";
 const DEFAULT_PLUGINS = [
   { id: "gmail", name: "Gmail", subtitle: "Писма и чернови от вашата поща", fields: [{ id: "email", label: "Имейл", type: "email" }, { id: "password", label: "Парола за приложение", type: "password" }] },
   { id: "drive", name: "Google Drive", subtitle: "Файлове и папки", fields: [{ id: "email", label: "Имейл", type: "email" }, { id: "password", label: "Парола или токен", type: "password" }] },
@@ -446,7 +447,7 @@ export function mountShell(ctx) {
       if (a === "new") { const list = win.querySelector(".nda-list"); if (list) list.innerHTML = ""; paintHome(win); hidePage(win); }
       if (a === "hub") {
         if (typeof win._hubCtx === "object") {
-          import("/mobile/ted-hub.mjs?v=27chatgpt27-lg39").then((hub) => hub.showHub(win, win._hubCtx)).catch(() => showPluginsDirectory(win, token, win._hubCtx));
+          import("/mobile/ted-hub.mjs?v=27chatgpt27-lg40").then((hub) => hub.showHub(win, win._hubCtx)).catch(() => showPluginsDirectory(win, token, win._hubCtx));
         } else showPluginsDirectory(win, token, win._hubCtx);
       }
       if (a === "plugins") showPluginsDirectory(win, token, win._hubCtx);
@@ -807,7 +808,7 @@ function hidePage(win) {
     page.classList.remove("nda-dot-sapphire-page", "nda-dot-page");
   }
   win.classList.remove("nda-hub-open", "nda-dot-open");
-  [".nda-newdot-modal", ".nda-dot-handoff-sheet", ".nda-dot-plus-menu"].forEach((sel) => {
+  [".nda-newdot-modal", ".nda-dot-handoff-sheet", ".nda-dot-plus-menu", "[data-hub-activity]", "[data-task-modal]"].forEach((sel) => {
     const box = win.querySelector(sel);
     if (box) box.hidden = true;
   });
@@ -1254,7 +1255,7 @@ function writeThreads(map) { writeJson(DOT_THREADS_KEY, map); }
 function threadOf(id) { return (readThreads()[id] || []).slice(); }
 function saveThread(id, rows) {
   const map = readThreads();
-  map[id] = rows.slice(-80);
+  map[id] = rows.slice(-400);
   writeThreads(map);
 }
 function readHandoffs() { return readJson(DOT_HANDOFF_KEY, {}) || {}; }
@@ -1262,8 +1263,10 @@ function writeHandoffs(map) { writeJson(DOT_HANDOFF_KEY, map); }
 
 function normalizeAgent(a, index) {
   const color = a.avatar_color || a.color || "yellow";
+  const uuid = String(a.uuid || a.dot_uuid || a.dot_id || "");
   return {
-    id: String(a.id || a.agent_id || ""),
+    id: String(a.id || a.agent_id || uuid || ""),
+    uuid: uuid || ( /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(a.id || a.agent_id || "")) ? String(a.id || a.agent_id) : ""),
     name: a.name || a.title || "Агент",
     description: a.description || a.subtitle || "",
     last_message: a.last_message || a.preview || a.last || "",
@@ -1272,7 +1275,9 @@ function normalizeAgent(a, index) {
     avatar_icon: mascotFile(a),
     avatar: mascotFile(a),
     updated_at: a.updated_at || a.at || Date.now(),
-    hidden: isHiddenFlag(a.hidden),
+    hidden: isHiddenFlag(a.hidden) || isHiddenFlag(a.is_hidden),
+    hiddenSet: Object.prototype.hasOwnProperty.call(a, "hidden") || Object.prototype.hasOwnProperty.call(a, "is_hidden"),
+    hiddenLocal: a.hiddenLocal === true,
     notifications: a.notifications !== false,
     system_prompt: a.system_prompt || a.prompt || "",
     linked_ids: Array.isArray(a.linked_ids) ? a.linked_ids : [],
@@ -1304,7 +1309,10 @@ function mergeDots(live, local) {
       avatar_shape: a.avatar_shape || prev.avatar_shape,
       avatar_color: a.avatar_color || prev.avatar_color,
       last_message: a.last_message || prev.last_message,
-      hidden: typeof a.hidden === "boolean" ? a.hidden : prev.hidden,
+      uuid: prev.uuid || a.uuid,
+      hidden: prev.hiddenSet ? isHiddenFlag(prev.hidden) : (a.hiddenLocal === true && isHiddenFlag(a.hidden)),
+      hiddenSet: !!prev.hiddenSet,
+      hiddenLocal: a.hiddenLocal === true,
       updated_at: Math.max(Number(prev.updated_at) || 0, Number(a.updated_at) || 0) || prev.updated_at
     }) : a);
   });
@@ -1316,6 +1324,10 @@ export async function loadAgents(token) {
     const rest = agentRows(await agentsRest(token, "GET", "/api/agents").catch(() => null));
     const live = rest || agentRows(await apiGet(token, "agents_list").catch(() => null)) || agentRows(await api(token, { action: "agents_list" }).catch(() => null));
     const merged = mergeDots(live || [], readLocalDots());
+    if (live && live.length) {
+      writeLocalDots(merged);
+      return merged;
+    }
     if (merged.length) return merged;
   } catch (e) {}
   const fallback = mergeDots(FALLBACK_AGENTS.map((a, i) => normalizeAgent(a, i)), readLocalDots());
@@ -1381,6 +1393,9 @@ function paintDotPanel(win) {
     panel.innerHTML = '<p class="nda-dot-welcome">DeepShark · Onyx 7.3 е на линия. Напишете съобщение до ' + escapeHtml((agent && agent.name) || "Dot") + ".</p>";
     return;
   }
+  const more = win._dotHistory && win._dotHistory.has_more
+    ? '<button type="button" class="nda-dot-more" data-dot-more>Зареди по-стари съобщения</button>'
+    : "";
   const html = rows.map((m) => {
     const mine = m.role === "u";
     const badge = m.badge ? '<span class="nda-dot-handoff">' + escapeHtml(m.badge) + "</span>" : "";
@@ -1389,8 +1404,36 @@ function paintDotPanel(win) {
   const think = thinking
     ? '<div class="nda-dot-turn a nda-dot-thinking" data-dot-thinking><div class="nda-dot-think-pill"><span class="nda-dot-think-dots" aria-hidden="true"><i></i><i></i><i></i></span><span>' + escapeHtml((agent && agent.name) || "Dot") + " мисли...</span></div></div>"
     : "";
-  panel.innerHTML = html + think;
+  panel.innerHTML = more + html + think;
   panel.scrollTop = panel.scrollHeight;
+}
+async function hydrateDotHistory(win, token, agent) {
+  const got = await loadDotHistory(token, agent);
+  if (!got || !got.ok || !got.messages.length) {
+    win._dotHistory = { has_more: false, next_cursor: "" };
+    return;
+  }
+  saveThread(agent.id, got.messages);
+  win._dotHistory = { has_more: got.has_more, next_cursor: got.next_cursor };
+  if (win._activeDot && win._activeDot.id === agent.id) paintDotPanel(win);
+  const more = win.querySelector("[data-dot-more]");
+  if (more) more.onclick = () => loadOlderDotHistory(win, token, agent);
+}
+async function loadOlderDotHistory(win, token, agent) {
+  const cursor = win._dotHistory && win._dotHistory.next_cursor;
+  if (!cursor) return;
+  const got = await loadDotHistory(token, agent, cursor);
+  if (!got || !got.messages.length) {
+    win._dotHistory = { has_more: false, next_cursor: "" };
+    paintDotPanel(win);
+    return;
+  }
+  const merged = got.messages.concat(threadOf(agent.id));
+  saveThread(agent.id, merged);
+  win._dotHistory = { has_more: got.has_more, next_cursor: got.next_cursor };
+  paintDotPanel(win);
+  const more = win.querySelector("[data-dot-more]");
+  if (more) more.onclick = () => loadOlderDotHistory(win, token, agent);
 }
 function appendThread(agent, row) {
   const rows = threadOf(agent.id);
@@ -1591,7 +1634,9 @@ function showDotChat(win, token, ctx, agent) {
     '<button type="button" class="nda-dot-glass-btn" data-dot-call aria-label="Гласов разговор"><img src="/mobile/assets/dot/top-call-icon.png" alt=""></button>' +
     "</header>" +
     '<div class="nda-dot-namepill">' + escapeHtml(agent.name) + "</div>" +
+    workspaceTabsHtml("chat") +
     '<section class="nda-dot-panel" data-dot-panel aria-live="polite"></section>' +
+    '<div class="nda-dot-workspace" data-dot-workspace hidden></div>' +
     '<form class="nda-dot-composer" data-dot-composer>' +
     '<button type="button" class="nda-dot-plusglass" data-dot-plus aria-label="Още"><img src="/mobile/assets/dot/composer-plus-icon.png" alt=""></button>' +
     '<i class="nda-dot-composer-div" aria-hidden="true"></i>' +
@@ -1601,6 +1646,8 @@ function showDotChat(win, token, ctx, agent) {
     "</form></div>";
   paintDotPanel(win);
   mountHeroDot(win, agent);
+  bindWorkspaceTabs(win, token, agent);
+  hydrateDotHistory(win, token, agent);
   page.querySelector("[data-dot-back]").onclick = () => showDotHub(win, token, ctx);
   page.querySelector("[data-dot-call]").onclick = () => {
     const openCall = (ctx && ctx.openDotCall) || (win._gptCtx && win._gptCtx.openDotCall);
@@ -1622,6 +1669,8 @@ function showDotChat(win, token, ctx, agent) {
   input.addEventListener("input", syncSend);
   bindDotMentions(win, input);
   page.querySelector("[data-dot-composer]").onsubmit = (e) => { e.preventDefault(); sendDotComposer(win, token); };
+  const more = page.querySelector("[data-dot-more]");
+  if (more) more.onclick = () => loadOlderDotHistory(win, token, agent);
   if (win._hubCtx) mountAppsHub(win, win._hubCtx);
 }
 
@@ -1724,6 +1773,7 @@ function showDotHub(win, token, ctx) {
   page.innerHTML = '<div class="nda-mydots">' +
     '<header class="nda-mydots-top">' +
     '<button type="button" class="nda-mydots-mk" data-profile aria-label="Профил и настройки">MK</button>' +
+    '<button type="button" class="nda-dot-hub-activity-btn" data-hub-activity-open>Активност <b data-dot-unread hidden>0</b></button>' +
     '<button type="button" class="nda-mydots-add" data-new aria-label="Нов DOT"><img src="/mobile/assets/dot/my/add-icon.png" alt=""></button>' +
     "</header>" +
     "<h1>Моите DOT</h1>" +
@@ -1740,9 +1790,10 @@ function showDotHub(win, token, ctx) {
   let showHidden = false;
   function persistHidden(agent, hidden) {
     agent.hidden = hidden;
+    agent.hiddenLocal = hidden;
     const local = readLocalDots();
     const hit = local.find((a) => a.id === agent.id);
-    if (hit) hit.hidden = hidden; else local.push(agent);
+    if (hit) { hit.hidden = hidden; hit.hiddenLocal = hidden; } else local.push(agent);
     writeLocalDots(local);
     api(token, { action: "agents_update", id: agent.id, hidden }).catch(() => null);
     agentsRest(token, "POST", "/api/agents", { action: "update", id: agent.id, hidden }).catch(() => null);
@@ -1778,6 +1829,8 @@ function showDotHub(win, token, ctx) {
   page.querySelector("[data-new]").onclick = () => openNewDotModal(win, token, ctx, (agent) => {
     agents = mergeDots(agents, [agent]);
   });
+  page.querySelector("[data-hub-activity-open]").onclick = () => showHubActivity(win, token);
+  refreshHubActivityBadge(win, token);
   let held = false, holdTimer = 0;
   page.onclick = (e) => {
     if (held) { held = false; return; }
