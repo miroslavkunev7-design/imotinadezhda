@@ -1,0 +1,56 @@
+# Onyx — Stage 1 foundation
+
+Onyx е 100% локалният оперативен мозък на Миро. Работи на Contabo Cloud VPS 12 (`169.58.15.6`, Ubuntu 24.04, 12 vCPU, 48 GB RAM, 400 GB SSD, без GPU).
+
+Този етап **не пипа** живия сайт `imotinadezhda`, CRM, PR #44 или продукционни workflow-и. Всичко живее само в `onyx/`.
+
+Няма n8n, Zapier/Make, Supabase Cloud и няма външни AI API (OpenAI / Anthropic / xAI). Инсталацията тегли само официални пакети (Ubuntu, Docker, Ollama) и локални модели. След това inference е локален.
+
+## Какво включва Stage 1
+
+| Файл | Роля |
+| --- | --- |
+| `onyx/modelfiles/onyx-core.Modelfile` | Локален модел `onyx:core` върху `qwen2.5:7b`, `num_ctx 8192` |
+| `onyx/scripts/stage1-bootstrap.sh` | Идемпотентна подготовка на Ubuntu 24.04 |
+| `onyx/scripts/stage1-verify.sh` | Проверка на услуги, модели и реален тест |
+| `onyx/README.md` | Тези инструкции |
+
+Bootstrap прави следното:
+
+- обновява пакетите и слага `curl`, `git`, `ufw`, `fail2ban`, `htop`, `ca-certificates`, `gnupg`, `jq` (`iproute2` се добавя само за локалната проверка със `ss`)
+- пуска UFW с 22/tcp, 80/tcp, 443/tcp, без да спира SSH преди правилото за порт 22
+- включва fail2ban за SSH
+- инсталира официален Docker Engine и Compose plugin
+- инсталира Ollama и го връзва само на `127.0.0.1:11434` (`OLLAMA_NUM_PARALLEL=2`, `OLLAMA_MAX_LOADED_MODELS=2`)
+- тегли `qwen2.5:7b` и `bge-m3`
+- създава `onyx:core` от Modelfile спрямо мястото на скрипта в checkout-а
+
+## Команда на сървъра `169.58.15.6`
+
+След като клонът `onyx/stage-1-foundation` е на сървъра, от корена на checkout-а:
+
+```bash
+sudo bash onyx/scripts/stage1-bootstrap.sh
+sudo bash onyx/scripts/stage1-verify.sh
+```
+
+Същият bootstrap може да се пусне и с абсолютен път; Modelfile се намира спрямо скрипта, не спрямо текущата директория.
+
+Очакван край на verify: `RESULT: PASS`.
+
+Локални проверки след успех:
+
+```bash
+curl -s http://127.0.0.1:11434/api/tags | jq '.models[].name'
+ollama run onyx:core "Какъв е следващият безопасен етап след Stage 1?"
+```
+
+Порт `11434` не трябва да е отворен в UFW и не трябва да слуша на `0.0.0.0`.
+
+## Преди да пуснеш bootstrap
+
+- Ползвай SSH сесия и root/`sudo`. Не затваряй сесията, докато UFW не покаже `22/tcp ALLOW`.
+- Ако SSH не е на порт 22, спри и коригирай правилото преди `ufw enable`.
+- `apt upgrade` може да поиска рестарт на услуги. Предвиди прозорец.
+- Първото теглене на моделите е няколко гигабайта и на CPU без GPU генерирането е по-бавно.
+- Не сливай този клон в `live-site` и не пускай Stage 2, докато Миро не прегледа Stage 1.
