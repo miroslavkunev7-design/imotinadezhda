@@ -1,7 +1,7 @@
 /* Тед · ChatGPT Pro 2026 обвивка + плъгини през /api/assistant (ключът на Onyx остава на сървъра). */
-import { mountAppsHub, showPluginsDirectory, renderPluginsDirectory, openConnectModal as hubConnectModal } from "/mobile/ted-hub.mjs?v=27chatgpt27-lg40";
-import { mountDot3D, mountDotList } from "/mobile/crm/dot-3d-avatar.mjs?v=27chatgpt27-lg40";
-import { workspaceTabsHtml, bindWorkspaceTabs, showWorkspaceTab, loadDotHistory, refreshHubActivityBadge, showHubActivity, dotApiId } from "/mobile/ted-dot-workspace.mjs?v=27chatgpt27-lg40";
+import { mountAppsHub, showPluginsDirectory, renderPluginsDirectory, openConnectModal as hubConnectModal } from "/mobile/ted-hub.mjs?v=27chatgpt27-lg41";
+import { mountDot3D, mountDotList, colorFilter as driveColorFilter, avatarSrc as driveAvatarSrc } from "/mobile/crm/dot-3d-avatar.mjs?v=27chatgpt27-lg41";
+import { workspaceTabsHtml, bindWorkspaceTabs, showWorkspaceTab, loadDotHistory, refreshHubActivityBadge, showHubActivity, dotApiId } from "/mobile/ted-dot-workspace.mjs?v=27chatgpt27-lg41";
 const DEFAULT_PLUGINS = [
   { id: "gmail", name: "Gmail", subtitle: "Писма и чернови от вашата поща", fields: [{ id: "email", label: "Имейл", type: "email" }, { id: "password", label: "Парола за приложение", type: "password" }] },
   { id: "drive", name: "Google Drive", subtitle: "Файлове и папки", fields: [{ id: "email", label: "Имейл", type: "email" }, { id: "password", label: "Парола или токен", type: "password" }] },
@@ -447,7 +447,7 @@ export function mountShell(ctx) {
       if (a === "new") { const list = win.querySelector(".nda-list"); if (list) list.innerHTML = ""; paintHome(win); hidePage(win); }
       if (a === "hub") {
         if (typeof win._hubCtx === "object") {
-          import("/mobile/ted-hub.mjs?v=27chatgpt27-lg40").then((hub) => hub.showHub(win, win._hubCtx)).catch(() => showPluginsDirectory(win, token, win._hubCtx));
+          import("/mobile/ted-hub.mjs?v=27chatgpt27-lg41").then((hub) => hub.showHub(win, win._hubCtx)).catch(() => showPluginsDirectory(win, token, win._hubCtx));
         } else showPluginsDirectory(win, token, win._hubCtx);
       }
       if (a === "plugins") showPluginsDirectory(win, token, win._hubCtx);
@@ -1077,7 +1077,8 @@ function resolveColor(raw) {
     return v.toUpperCase();
   }
   const key = v.toLowerCase();
-  return BLOB_COLORS[key] || BLOB_COLORS.yellow;
+  if (!key) return "#0C48FF";
+  return BLOB_COLORS[key] || "#0C48FF";
 }
 function resolveShape(raw, color) {
   const s = String(raw || "").toLowerCase();
@@ -1191,13 +1192,13 @@ function stamp(at) {
 
 const DOT_SHAPES = ["robot", "star", "orb", "droplet", "crystal", "cloud"];
 const DOT_PALETTE = [
-  { id: "blue", hex: "#0C48FF" },
-  { id: "cyan", hex: "#00E2F3" },
-  { id: "green", hex: "#08D543" },
-  { id: "orange", hex: "#FF9309" },
-  { id: "magenta", hex: "#F700C8" },
-  { id: "violet", hex: "#7336EE" },
-  { id: "pearl", hex: "#E7F1FF" }
+  { id: "blue", hex: "#0C48FF", orb: "/mobile/assets/dot/panel/color-blue-selected.webp" },
+  { id: "cyan", hex: "#00E2F3", orb: "/mobile/assets/dot/panel/color-cyan.webp" },
+  { id: "green", hex: "#08D543", orb: "/mobile/assets/dot/panel/color-green.webp" },
+  { id: "orange", hex: "#FF9309", orb: "/mobile/assets/dot/panel/color-orange.webp" },
+  { id: "magenta", hex: "#F700C8", orb: "/mobile/assets/dot/panel/color-magenta.webp" },
+  { id: "violet", hex: "#7336EE", orb: "/mobile/assets/dot/panel/color-violet.webp" },
+  { id: "pearl", hex: "#E7F1FF", orb: "/mobile/assets/dot/panel/color-pearl-white.webp" }
 ];
 const DOT_SHAPE_CYCLE = ["robot", "star", "orb", "droplet", "crystal", "cloud"];
 const LOCAL_DOTS_KEY = "deepshark-local-dots";
@@ -1228,6 +1229,9 @@ function colorFilter(hex) {
   if (color === "#E7F1FF") return "saturate(0.18) brightness(1.42) contrast(1.05)";
   const delta = hexHue(color) - hexHue("#0C48FF");
   return "hue-rotate(" + delta.toFixed(1) + "deg) saturate(1.12)";
+}
+function driveFilter(hex) {
+  return typeof driveColorFilter === "function" ? driveColorFilter(hex) : colorFilter(hex);
 }
 function namedListAvatar(shape, color) {
   const hex = resolveColor(color);
@@ -1262,7 +1266,7 @@ function readHandoffs() { return readJson(DOT_HANDOFF_KEY, {}) || {}; }
 function writeHandoffs(map) { writeJson(DOT_HANDOFF_KEY, map); }
 
 function normalizeAgent(a, index) {
-  const color = a.avatar_color || a.color || "yellow";
+  const color = a.custom_color || a.avatar_color || a.color || "#0C48FF";
   const uuid = String(a.uuid || a.dot_uuid || a.dot_id || "");
   return {
     id: String(a.id || a.agent_id || uuid || ""),
@@ -1271,6 +1275,7 @@ function normalizeAgent(a, index) {
     description: a.description || a.subtitle || "",
     last_message: a.last_message || a.preview || a.last || "",
     avatar_color: resolveColor(color),
+    custom_color: resolveColor(a.custom_color || color),
     avatar_shape: resolveDotShape(a.avatar_shape || a.shape || a.dot_shape, index),
     avatar_icon: mascotFile(a),
     avatar: mascotFile(a),
@@ -1308,6 +1313,7 @@ function mergeDots(live, local) {
       name: a.name || prev.name,
       avatar_shape: a.avatar_shape || prev.avatar_shape,
       avatar_color: a.avatar_color || prev.avatar_color,
+      custom_color: a.custom_color || prev.custom_color || a.avatar_color || prev.avatar_color,
       last_message: a.last_message || prev.last_message,
       uuid: prev.uuid || a.uuid,
       hidden: prev.hiddenSet ? isHiddenFlag(prev.hidden) : (a.hiddenLocal === true && isHiddenFlag(a.hidden)),
@@ -1374,14 +1380,19 @@ function stampDot(at) {
 }
 function dotAvatarHtml(agent, size) {
   const shape = resolveDotShape(agent && agent.avatar_shape, 0);
-  const color = resolveColor(agent && agent.avatar_color);
-  return '<canvas class="nda-mydot-avatar" data-dot-thumb data-shape="' + escapeHtml(shape) + '" data-color="' + escapeHtml(color) + '" width="' + (size || 64) + '" height="' + (size || 64) + '" aria-hidden="true"></canvas>';
+  const color = resolveColor((agent && (agent.custom_color || agent.avatar_color)) || "#0C48FF");
+  const src = (typeof driveAvatarSrc === "function" ? driveAvatarSrc(shape, color, size || 256) : namedListAvatar(shape, color) || dotShapeSrc(shape, size));
+  const named = namedListAvatar(shape, color);
+  return '<img class="nda-mydot-avatar" data-dot-thumb data-shape="' + escapeHtml(shape) + '" data-color="' + escapeHtml(color) + '" src="' + src + '" alt="" aria-hidden="true" style="--dot-accent:' + escapeHtml(color) + ";filter:" + (named ? "drop-shadow(0 0 10px " + color + "88)" : driveFilter(color)) + '">';
 }
 function mountHeroDot(win, agent) {
   const btn = win.querySelector("[data-dot-avatar]");
   if (!btn) return;
   if (win._dotHero3d && win._dotHero3d.destroy) win._dotHero3d.destroy();
-  win._dotHero3d = mountDot3D(btn, { shape: resolveDotShape(agent && agent.avatar_shape, 0), color: resolveColor(agent && agent.avatar_color), hero: true, className: "nda-dot-3d nda-dot-hero-canvas" });
+  const color = resolveColor((agent && (agent.custom_color || agent.avatar_color)) || "#0C48FF");
+  win._dotHero3d = mountDot3D(btn, { shape: resolveDotShape(agent && agent.avatar_shape, 0), color, hero: true, className: "nda-dot-3d nda-dot-hero-canvas" });
+  const chat = win.querySelector(".nda-dot-chat");
+  if (chat) chat.style.setProperty("--dot-accent", color);
 }
 function paintDotPanel(win) {
   const panel = win.querySelector("[data-dot-panel]");
@@ -1690,14 +1701,15 @@ function openNewDotModal(win, token, ctx, onCreated) {
     '<input class="nda-newdot-name" name="name" maxlength="80" placeholder="Въведете име" aria-label="Име на DOT" autocomplete="off">' +
     '<p class="nda-newdot-label">Форма</p>' +
     '<div class="nda-newdot-shapes">' + DOT_SHAPES.map((shape) =>
-      '<button type="button" class="nda-newdot-shape' + (shape === "robot" ? " on" : "") + '" data-shape="' + shape + '" aria-pressed="' + (shape === "robot" ? "true" : "false") + '"><img src="/mobile/assets/dot/trim/' + shape + '.webp" alt="' + shape + '"></button>'
+      '<button type="button" class="nda-newdot-shape' + (shape === "robot" ? " on" : "") + '" data-shape="' + shape + '" aria-pressed="' + (shape === "robot" ? "true" : "false") + '"><img src="/mobile/assets/dot/shapes/' + shape + '-256.webp" alt="' + shape + '"></button>'
     ).join("") + "</div>" +
     '<p class="nda-newdot-label">Цвят</p>' +
     '<div class="nda-newdot-colors">' + DOT_PALETTE.map((c) =>
       '<button type="button" class="nda-newdot-swatch' + (c.hex === "#0C48FF" ? " on" : "") + '" data-color="' + c.hex + '" aria-label="' + c.id + '" aria-pressed="' + (c.hex === "#0C48FF" ? "true" : "false") + '" style="--swatch:' + c.hex + '">' +
-      (c.hex === "#0C48FF" ? '<img src="/mobile/assets/dot/panel/selected-check-glyph.png" alt="">' : "") + "</button>"
+      '<img class="nda-newdot-orb" src="' + c.orb + '" alt="">' +
+      (c.hex === "#0C48FF" ? '<img class="nda-newdot-check" src="/mobile/assets/dot/panel/selected-check-glyph.png" alt="">' : "") + "</button>"
     ).join("") + "</div>" +
-    '<button type="button" class="nda-newdot-custom" data-custom><img src="/mobile/assets/dot/panel/custom-color-wheel.webp" alt=""><i></i><span>Персонализиран цвят</span></button>' +
+    '<button type="button" class="nda-newdot-custom" data-custom><img src="/mobile/assets/dot/panel/custom-color-wheel.webp" alt=""><i></i><span>Персонализиран цвят</span><b data-hex-preview>#0C48FF</b></button>' +
     '<input class="nda-newdot-picker" data-color-input type="color" value="#0C48FF" aria-label="Персонализиран цвят">' +
     '<button type="submit" class="nda-newdot-create">Създай DOT</button>' +
     '<p class="nda-newdot-status" data-status></p></form>';
@@ -1712,14 +1724,18 @@ function openNewDotModal(win, token, ctx, onCreated) {
       b.classList.toggle("on", on);
       b.setAttribute("aria-pressed", on ? "true" : "false");
       const img = b.querySelector("img");
-      if (img) img.style.filter = colorFilter(state.color);
+      if (img) img.style.filter = driveFilter(state.color);
     });
     box.querySelectorAll(".nda-newdot-swatch").forEach((b) => {
       const on = !state.custom && b.getAttribute("data-color") === state.color;
       b.classList.toggle("on", on);
       b.setAttribute("aria-pressed", on ? "true" : "false");
-      b.innerHTML = on ? '<img src="/mobile/assets/dot/panel/selected-check-glyph.png" alt="">' : "";
+      const check = b.querySelector(".nda-newdot-check");
+      if (on && !check) b.insertAdjacentHTML("beforeend", '<img class="nda-newdot-check" src="/mobile/assets/dot/panel/selected-check-glyph.png" alt="">');
+      if (!on && check) check.remove();
     });
+    const hexPreview = box.querySelector("[data-hex-preview]");
+    if (hexPreview) hexPreview.textContent = state.color;
   };
   const close = () => { box.hidden = true; if (win._dotPreview3d && win._dotPreview3d.destroy) { win._dotPreview3d.destroy(); win._dotPreview3d = null; } };
   box.onclick = (e) => { if (e.target === box) close(); };
@@ -1739,7 +1755,7 @@ function openNewDotModal(win, token, ctx, onCreated) {
     const st = box.querySelector("[data-status]");
     if (!name) { st.textContent = "Въведете име."; return; }
     st.textContent = "Създаване…";
-    const body = { name, avatar_shape: state.shape, avatar_color: state.color, shape: state.shape, color: state.color, description: name };
+    const body = { name, avatar_shape: state.shape, avatar_color: state.color, custom_color: state.color, shape: state.shape, color: state.color, description: name };
     let created = null;
     const rest = await agentsRest(token, "POST", "/api/agents", body).catch(() => null);
     created = rest && (rest.agent || rest.item || (rest.id ? rest : null));
@@ -1752,6 +1768,7 @@ function openNewDotModal(win, token, ctx, onCreated) {
       name,
       avatar_shape: state.shape,
       avatar_color: state.color,
+      custom_color: state.color,
       last_message: "Нов DOT",
       updated_at: Date.now(),
       hidden: false
@@ -1985,19 +2002,46 @@ function openEditAgent(win, token, agent, onDone) {
   let box = win.querySelector(".nda-modal");
   if (!box) { box = document.createElement("div"); box.className = "nda-modal"; box.setAttribute("data-ted-modal", "1"); win.appendChild(box); }
   box.hidden = false;
-  box.innerHTML = '<form class="nda-card nda-lux-sheet"><h3>Редактирай агент</h3><label>Име</label><input name="name" maxlength="80" value="' + escapeHtml(agent.name) + '">' +
+  const currentColor = resolveColor(agent.custom_color || agent.avatar_color);
+  box.innerHTML = '<form class="nda-card nda-lux-sheet nda-newdot-card nda-editdot-card"><h3>Редактирай агент</h3><label>Име</label><input name="name" maxlength="80" value="' + escapeHtml(agent.name) + '">' +
     '<label>Описание</label><input name="description" maxlength="400" value="' + escapeHtml(agent.description || "") + '">' +
-    '<label>Аватар</label>' + mascotPicker(agent.avatar_icon || agent.avatar) +
-    '<label>Цвят</label><select name="avatar_color">' + Object.keys(BLOB_COLORS).map((c) => '<option' + (resolveColor(c) === resolveColor(agent.avatar_color) ? " selected" : "") + ">" + c + "</option>").join("") + "</select>" +
+    '<label>Форма</label><div class="nda-newdot-shapes">' + DOT_SHAPES.map((shape) =>
+      '<button type="button" class="nda-newdot-shape' + (shape === resolveDotShape(agent.avatar_shape, 0) ? " on" : "") + '" data-shape="' + shape + '"><img src="/mobile/assets/dot/shapes/' + shape + '-256.webp" alt="' + shape + '"></button>'
+    ).join("") + "</div>" +
+    '<label>Цвят</label><div class="nda-newdot-colors">' + DOT_PALETTE.map((c) =>
+      '<button type="button" class="nda-newdot-swatch' + (c.hex === currentColor ? " on" : "") + '" data-color="' + c.hex + '" style="--swatch:' + c.hex + '"><img class="nda-newdot-orb" src="' + c.orb + '" alt=""></button>'
+    ).join("") + "</div>" +
+    '<button type="button" class="nda-newdot-custom" data-custom><img src="/mobile/assets/dot/panel/custom-color-wheel.webp" alt=""><i></i><span>Персонализиран цвят</span><b data-hex-preview>' + escapeHtml(currentColor) + "</b></button>" +
+    '<input class="nda-newdot-picker" data-color-input type="color" value="' + escapeHtml(currentColor) + '" aria-label="Персонализиран цвят">' +
+    '<input type="hidden" name="avatar_color" value="' + escapeHtml(currentColor) + '">' +
+    '<input type="hidden" name="avatar_shape" value="' + escapeHtml(resolveDotShape(agent.avatar_shape, 0)) + '">' +
     '<label>Системен промпт</label><textarea name="system_prompt" rows="4">' + escapeHtml(agent.system_prompt || "") + "</textarea><p class=\"nda-st\"></p>" +
-    '<button type="submit" class="go">Запази</button><button type="button" class="go" data-close style="background:#efefef;color:#0d0d0d;margin-top:8px">Затвори</button></form>';
+    '<button type="submit" class="go nda-newdot-create">Запази</button><button type="button" class="go" data-close>Затвори</button></form>';
+  const form = box.querySelector("form");
+  const picker = form.querySelector("[data-color-input]");
+  const paintEdit = () => {
+    form.querySelectorAll(".nda-newdot-shape").forEach((b) => b.classList.toggle("on", b.getAttribute("data-shape") === form.avatar_shape.value));
+    form.querySelectorAll(".nda-newdot-swatch").forEach((b) => b.classList.toggle("on", b.getAttribute("data-color") === form.avatar_color.value));
+    const hexPreview = form.querySelector("[data-hex-preview]");
+    if (hexPreview) hexPreview.textContent = form.avatar_color.value;
+    form.querySelectorAll(".nda-newdot-shape img").forEach((img) => { img.style.filter = driveFilter(form.avatar_color.value); });
+  };
   box.querySelector("[data-close]").onclick = () => { box.hidden = true; };
-  bindMascotPicker(box.querySelector("form"));
-  box.querySelector("form").onsubmit = async (e) => {
+  form.querySelectorAll(".nda-newdot-shape").forEach((b) => { b.onclick = () => { form.avatar_shape.value = b.getAttribute("data-shape"); paintEdit(); }; });
+  form.querySelectorAll(".nda-newdot-swatch").forEach((b) => { b.onclick = () => { form.avatar_color.value = b.getAttribute("data-color"); picker.value = form.avatar_color.value; paintEdit(); }; });
+  form.querySelector("[data-custom]").onclick = () => picker.click();
+  picker.oninput = () => { form.avatar_color.value = resolveColor(picker.value); paintEdit(); };
+  paintEdit();
+  form.onsubmit = async (e) => {
     e.preventDefault();
     const f = e.target;
-    agent.name = f.name.value; agent.description = f.description.value; agent.avatar_color = resolveColor(f.avatar_color.value); agent.avatar_icon = f.avatar_icon.value; agent.avatar = f.avatar_icon.value; agent.system_prompt = f.system_prompt.value;
-    await api(token, { action: "agents_update", id: agent.id, name: agent.name, description: agent.description, avatar_color: agent.avatar_color, avatar_icon: agent.avatar_icon, avatar: agent.avatar_icon, system_prompt: agent.system_prompt });
+    agent.name = f.name.value; agent.description = f.description.value; agent.avatar_color = resolveColor(f.avatar_color.value); agent.custom_color = agent.avatar_color; agent.avatar_shape = resolveDotShape(f.avatar_shape.value, 0); agent.system_prompt = f.system_prompt.value;
+    await api(token, { action: "agents_update", id: agent.id, name: agent.name, description: agent.description, avatar_color: agent.avatar_color, custom_color: agent.custom_color, avatar_shape: agent.avatar_shape, system_prompt: agent.system_prompt });
+    agentsRest(token, "POST", "/api/agents", { action: "update", id: agent.id, name: agent.name, avatar_color: agent.avatar_color, custom_color: agent.custom_color, avatar_shape: agent.avatar_shape }).catch(() => null);
+    const local = readLocalDots();
+    const hit = local.find((a) => a.id === agent.id);
+    if (hit) { Object.assign(hit, { name: agent.name, description: agent.description, avatar_color: agent.avatar_color, custom_color: agent.custom_color, avatar_shape: agent.avatar_shape }); writeLocalDots(local); }
+    else { local.unshift(agent); writeLocalDots(local); }
     box.hidden = true; if (onDone) onDone();
   };
 }

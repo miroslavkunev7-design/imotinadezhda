@@ -13807,3 +13807,306 @@ html body .nda-win .nda-dot-more { display: block !important; margin: 0 auto 12p
   html body .nda-win .nda-dot-modal-card { width: min(520px, 92%) !important; }
   html body .nda-win .nda-dot-workspace { padding-left: 28px !important; padding-right: 28px !important; }
 }
+
+/* v=27chatgpt27-lg41 — Drive liquid-glass drop-in: Нов DOT card style, Drive WebP avatars, text scrim, any-color */
+:root {
+  --dot-lg-text: #f7fbff;
+  --dot-lg-line: rgba(224, 240, 255, 0.60);
+  --dot-lg-glass: linear-gradient(155deg, rgba(102, 144, 230, 0.32), rgba(33, 75, 171, 0.26) 44%, rgba(147, 176, 227, 0.20));
+  --dot-lg-shadow: inset 0 1px 5px rgba(255, 255, 255, 0.28), 0 18px 30px rgba(0, 0, 45, 0.28);
+}
+@keyframes nda-dot-float {
+  0%, 100% { transform: perspective(720px) rotateY(-9deg) translateY(0); }
+  50% { transform: perspective(720px) rotateY(9deg) translateY(-7px); }
+}
+
+html body .nda-win .nda-dot-glass-avatar,
+html body .nda-win .nda-dot-hero-btn img,
+html body .nda-win .nda-newdot-preview img,
+html body .nda-win .nda-mydot-avatar {
+  object-fit: contain !important;
+  display: block !important;
+  background: transparent !important;
+  image-rendering: auto;
+}
+html body .nda-win .nda-dot-hero-btn img,
+html body .nda-win .nda-newdot-preview img {
+  width: 100% !important;
+  height: 100% !important;
+  animation: nda-dot-float 5.6s ease-in-out infinite;
+  transform-style: preserve-3d;
+  filter: drop-shadow(0 0 18px color-mix(in srgb, var(--dot-accent, #0C48FF) 62%, transparent));
+}
+html body .nda-win .nda-newdot-preview {
+  width: min(42%, 168px);
+  height: 132px;
+  margin: 4px auto 8px;
+}
+html body .nda-win .nda-newdot-preview img,
+html body .nda-win .nda-newdot-preview canvas {
+  width: 100% !important;
+  height: 100% !important;
+  margin: 0 !important;
+}
+html body .nda-win .nda-mydot-avatar {
+  width: 47px !important;
+  height: 47px !important;
+}
+
+html body .nda-win.nda-gpt .nda-side,
+html body .nda-win.tg-app .nda-side,
+html body .nda-win .nda-newdot-card,
+html body .nda-win .nda-plug-sheet,
+html body .nda-win .nda-connect-modal,
+html body .nda-win .nda-site-login-card,
+html body .nda-win .nda-more,
+html body .nda-win .nda-plus,
+html body .nda-win .nda-lux-sheet,
+html body .nda-win .nda-lvs,
+html body .nda-win .nda-modelpop,
+html body .nda-win .nda-dot-picker-card,
+html body .nda-win .nda-dot-handoff-card,
+html body .nda-win .nda-dot-plus-card,
+html body .nda-win .nda-dot-modal-card,
+html body .nda-win .nda-dot-card,
+html body .nda-win .nda-page.nda-plugins-dir .nda-plug-sheet,
+html body .nda-win .nda-hub-tile,
+html body .nda-win .nda-plug-tile,
+html body .nda-win .nda-set,
+html body .nda-win .nda-page.nda-set-open,
+html body .nda-win .nda-dot-mention {
+  color: var(--dot-lg-text) !important;
+  border: 1.5px solid var(--dot-lg-line) !important;
+  background: var(--dot-lg-glass) !important;
+  background-image: var(--dot-lg-glass) !important;
+  background-color: transparent !important;
+  box-shadow: var(--dot-lg-shadow) !important;
+  backdrop-filter: blur(12px) saturate(128%) !important;
+  -webkit-backdrop-filter: blur(12px) saturate(128%) !important;
+}
+
+html body .nda-win.nda-gpt .nda-side,
+html body .nda-win.tg-app .nda-side {
+  background:
+    linear-gradient(180deg, rgba(102, 144, 230, 0.28), rgba(33, 75, 171, 0.22) 48%, rgba(147, 176, 227, 0.16)),
+    transparent !important;
+  background-image:
+    linear-gradient(180deg, rgba(102, 144, 230, 0.28), rgba(33, 75, 171, 0.22) 48%, rgba(147, 176, 227, 0.16)) !important;
+  border-right: 1.5px solid rgba(224, 240, 255, 0.62) !important;
+  box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.28), 18px 0 40px rgba(0, 0, 45, 0.22) !important;
+  backdrop-filter: blur(14px) saturate(132%) !important;
+  -webkit-backdrop-filter: blur(14px) saturate(132%) !important;
+}
+html body .nda-win.nda-gpt .nda-side::before,
+html body .nda-win.tg-app .nda-side::before,
+html body .nda-win.nda-gpt .nda-side::after,
+html body .nda-win.tg-app .nda-side::after {
+  background: transparent !important;
+  background-image: none !important;
+  opacity: 0 !important;
+}
+html body .nda-win .nda-side-search,
+html body .nda-win .nda-side-dock .nda-glass-split,
+html body .nda-win .nda-glass-split {
+  background: linear-gradient(180deg, rgba(164, 193, 245, 0.29), rgba(84, 118, 200, 0.29)) !important;
+  border: 1.5px solid var(--dot-lg-line) !important;
+  box-shadow: inset 0 0 8px rgba(255, 255, 255, 0.12) !important;
+  backdrop-filter: blur(12px) saturate(128%) !important;
+  -webkit-backdrop-filter: blur(12px) saturate(128%) !important;
+}
+html body .nda-win .nda-side-f.nda-side-dock {
+  background: transparent !important;
+}
+
+html body .nda-win .nda-page.nda-hub-page,
+html body .nda-win .nda-page.nda-plugins-dir,
+html body .nda-win.nda-hub-open .nda-page,
+html body .nda-win.nda-gpt .nda-main:has(.nda-hub-page),
+html body .nda-win.nda-gpt .nda-main:has(.nda-plugins-dir) {
+  background: transparent !important;
+  background-color: transparent !important;
+  background-image: none !important;
+}
+html body .nda-win .nda-plug-sheet {
+  border-radius: 32px !important;
+}
+html body .nda-win .nda-plug-hero::before {
+  background:
+    linear-gradient(90deg, rgba(33, 75, 171, 0.28) 0%, rgba(33, 75, 171, 0.08) 48%, transparent 100%),
+    url("/mobile/assets/twilight-villa-pool-desktop.webp") 92% 72% / 148% auto no-repeat !important;
+  opacity: 0.92;
+}
+html body .nda-win .nda-plug-tile,
+html body .nda-win .nda-hub-tile {
+  border-radius: 22px !important;
+}
+html body .nda-win .nda-modal {
+  background: rgba(7, 18, 56, 0.28) !important;
+  backdrop-filter: blur(10px) saturate(120%) !important;
+  -webkit-backdrop-filter: blur(10px) saturate(120%) !important;
+}
+html body .nda-win .nda-connect-modal,
+html body .nda-win .nda-modal .nda-card,
+html body .nda-win .nda-modal .nda-lux-sheet {
+  border-radius: 28px !important;
+  color: #f7fbff !important;
+  background: linear-gradient(155deg, rgba(102, 144, 230, 0.32), rgba(33, 75, 171, 0.26) 44%, rgba(147, 176, 227, 0.20)) !important;
+  background-image: linear-gradient(155deg, rgba(102, 144, 230, 0.32), rgba(33, 75, 171, 0.26) 44%, rgba(147, 176, 227, 0.20)) !important;
+  border: 1.5px solid rgba(224, 240, 255, 0.60) !important;
+  box-shadow: inset 0 1px 5px rgba(255, 255, 255, 0.28), 0 18px 30px rgba(0, 0, 45, 0.28) !important;
+  backdrop-filter: blur(12px) saturate(128%) !important;
+  -webkit-backdrop-filter: blur(12px) saturate(128%) !important;
+}
+html body .nda-win .nda-connect-modal h3,
+html body .nda-win .nda-connect-modal label,
+html body .nda-win .nda-connect-modal p,
+html body .nda-win .nda-lux-sheet h3,
+html body .nda-win .nda-lux-sheet label,
+html body .nda-win .nda-more button,
+html body .nda-win .nda-more button span,
+html body .nda-win .nda-more button small {
+  color: #f7fbff !important;
+  -webkit-text-fill-color: #f7fbff !important;
+}
+html body .nda-win .nda-connect-modal input,
+html body .nda-win .nda-lux-sheet input,
+html body .nda-win .nda-lux-sheet textarea,
+html body .nda-win .nda-lux-sheet select {
+  background: linear-gradient(180deg, rgba(164, 193, 245, 0.29), rgba(84, 118, 200, 0.29)) !important;
+  border: 1.5px solid var(--dot-lg-line) !important;
+  color: #f7fbff !important;
+  -webkit-text-fill-color: #f7fbff !important;
+}
+html body .nda-win .nda-newdot-create,
+html body .nda-win .nda-connect-modal .go,
+html body .nda-win .nda-site-login-go {
+  border: 2px solid rgba(215, 247, 255, 0.90) !important;
+  background: linear-gradient(#1b61d6, #05359b 60%, #0f54bf) !important;
+  border-radius: 999px !important;
+  box-shadow: inset 0 -3px 14px #46baff80, 0 0 13px #49b0ff55 !important;
+  color: #fff !important;
+}
+html body .nda-win .nda-connect-modal .go[data-close] {
+  background: transparent !important;
+  background-image: none !important;
+  border: 1.5px solid rgba(224, 240, 255, 0.55) !important;
+  box-shadow: none !important;
+}
+
+html body .nda-win .nda-newdot-swatch {
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  overflow: visible !important;
+  position: relative;
+}
+html body .nda-win .nda-newdot-orb {
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: contain !important;
+  display: block !important;
+}
+html body .nda-win .nda-newdot-check {
+  position: absolute !important;
+  inset: 22% !important;
+  width: 56% !important;
+  height: 56% !important;
+  margin: auto !important;
+}
+html body .nda-win .nda-newdot-swatch.on {
+  outline: 3px solid #fff;
+  outline-offset: 1px;
+  border-radius: 50%;
+}
+html body .nda-win .nda-newdot-custom {
+  position: relative !important;
+}
+html body .nda-win .nda-newdot-picker {
+  position: absolute !important;
+  left: 0 !important;
+  top: 50% !important;
+  transform: translateY(-50%) !important;
+  width: 32px !important;
+  height: 32px !important;
+  opacity: 0.01 !important;
+  pointer-events: auto !important;
+  border: 0 !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  cursor: pointer !important;
+}
+html body .nda-win .nda-newdot-custom b {
+  margin-left: auto;
+  font: 700 13px/1 system-ui, sans-serif;
+  color: #c8d6fa !important;
+  -webkit-text-fill-color: #c8d6fa !important;
+}
+html body .nda-win .nda-newdot-shape img {
+  filter: drop-shadow(0 0 10px rgba(80, 180, 255, 0.35));
+}
+
+html body .nda-win.nda-gpt .nda-list .nda-m.a,
+html body .nda-win.nda-gpt .nda-m.a,
+html body .nda-win .nda-m.a,
+html body .nda-win .nda-who,
+html body .nda-win .nda-who b,
+html body .nda-win .nda-m.a > :is(p, li, h1, h2, h3, h4, span, .ted-h),
+html body .nda-win .nda-dot-bubble,
+html body .nda-win .nda-dot-namepill,
+html body .nda-win .nda-mydots h1,
+html body .nda-win .nda-dot-welcome {
+  text-shadow:
+    0 1px 2px rgba(2, 8, 28, 0.72),
+    0 0 16px rgba(4, 10, 28, 0.78),
+    0 8px 22px rgba(4, 10, 28, 0.42) !important;
+}
+html body .nda-win .nda-m.a,
+html body .nda-win .nda-who,
+html body .nda-win .nda-dot-turn.a,
+html body .nda-win .nda-dot-namepill {
+  position: relative;
+  isolation: isolate;
+}
+html body .nda-win .nda-m.a::before,
+html body .nda-win .nda-who::before,
+html body .nda-win .nda-dot-turn.a::before,
+html body .nda-win .nda-dot-namepill::before {
+  content: "";
+  position: absolute;
+  inset: -10px -14px -12px -10px;
+  z-index: -1;
+  pointer-events: none;
+  background: radial-gradient(ellipse at 18% 42%, rgba(4, 10, 28, 0.46) 0%, rgba(4, 10, 28, 0.22) 46%, transparent 74%);
+  filter: blur(2px);
+}
+html body .nda-win .nda-dot-turn.u .nda-dot-bubble {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--dot-accent, #3d86ff) 78%, #fff) 0%, var(--dot-accent, #0c48ff) 58%, #0836c7 100%) !important;
+}
+html body .nda-win .nda-dot-tab.on {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--dot-accent, #4d86ff) 70%, #fff), var(--dot-accent, #0c48ff)) !important;
+}
+
+@media (min-width: 900px) {
+  html body .nda-win .nda-newdot-card {
+    width: min(520px, 86%) !important;
+    max-width: 520px !important;
+    padding: 22px 24px 18px !important;
+    border-radius: 36px !important;
+  }
+  html body .nda-win .nda-plug-sheet {
+    max-width: 720px !important;
+  }
+  html body .nda-win .nda-connect-modal,
+  html body .nda-win .nda-modal .nda-card {
+    width: min(480px, 86vw) !important;
+  }
+  html body .nda-win .nda-mydots,
+  html body .nda-win .nda-dot-sapphire {
+    max-width: 520px !important;
+  }
+  html body .nda-win .nda-dot-hero-btn,
+  html body .nda-win .nda-dot-hero-btn img {
+    width: 188px !important;
+    height: 164px !important;
+  }
+}
