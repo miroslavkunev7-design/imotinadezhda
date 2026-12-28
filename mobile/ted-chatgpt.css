@@ -12317,7 +12317,7 @@ html body .nda-win .nda-c .nda-lv span {
   }
 }
 
-/* v=27chatgpt27-lg39 — Dot sapphire page + 3-slot liquid-glass bottom dock */
+/* v=27chatgpt27-lg40 — Dot sapphire page + 3-slot liquid-glass bottom dock */
 html body .nda-win .nda-tabdock.nda-sapphire-dock,
 html body .nda-win .nda-tabdock {
   position: absolute !important;
@@ -12747,7 +12747,7 @@ html body .nda-win .nda-dot-sapphire {
   z-index: 2;
 }
 
-/* v=27chatgpt27-lg39 — Моите DOT + Нов DOT */
+/* v=27chatgpt27-lg40 — Моите DOT + Нов DOT */
 html body .nda-win .nda-mydots {
   position: relative;
   width: 100%;
@@ -13154,7 +13154,7 @@ html body .nda-win .nda-dot-mention button {
 }
 
 
-/* v=27chatgpt27-lg39 — left sidebar: ChatGPT hierarchy in twilight-villa royal-blue sapphire liquid glass */
+/* v=27chatgpt27-lg40 — left sidebar: ChatGPT hierarchy in twilight-villa royal-blue sapphire liquid glass */
 html body .nda-win.nda-gpt .nda-side,
 html body .nda-win.tg-app .nda-side {
   display: flex !important;
@@ -13415,7 +13415,7 @@ html body .nda-win .nda-plug-close {
   color: #ffffff !important;
 }
 
-/* v=27chatgpt27-lg39 — Dot bubbles, iPhone keyboard lock, full-bleed chat, glass effort pill */
+/* v=27chatgpt27-lg40 — Dot bubbles, iPhone keyboard lock, full-bleed chat, glass effort pill */
 html.nda-gpt-open,
 html.nda-gpt-open body {
   overflow: hidden !important;
@@ -13592,4 +13592,218 @@ html body .nda-win .nda-dot-handoff {
   html body .nda-win.nda-keyboard-open .nda-page {
     bottom: 0 !important;
   }
+}
+
+/* v=27chatgpt27-lg40 — Stage 2–4 workspace, sidebar pill, connect note, hub activity */
+html body .nda-win .nda-side-dock-r {
+  border: none !important;
+  outline: none !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  padding: 0 !important;
+}
+html body .nda-win .nda-connect-modal .nda-connect-note,
+html body .nda-win .nda-connect-modal p {
+  color: rgba(255, 255, 255, 0.80) !important;
+  -webkit-text-fill-color: rgba(255, 255, 255, 0.80) !important;
+}
+html body .nda-win .nda-dot-sapphire {
+  overflow-x: hidden !important;
+}
+html body .nda-win .nda-dot-tabs {
+  display: flex !important;
+  gap: 6px !important;
+  overflow-x: auto !important;
+  padding: 8px 16px 4px !important;
+  scrollbar-width: none !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  align-self: stretch !important;
+  box-sizing: border-box !important;
+}
+html body .nda-win .nda-dot-tab {
+  flex: 0 0 auto !important;
+  min-height: 34px !important;
+  padding: 0 12px !important;
+  border-radius: 999px !important;
+  border: 1px solid rgba(255, 255, 255, 0.28) !important;
+  background: rgba(255, 255, 255, 0.10) !important;
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+  font: 700 13px/1 system-ui, sans-serif !important;
+}
+html body .nda-win .nda-dot-tab.on {
+  background: linear-gradient(180deg, #4d86ff, #0c48ff) !important;
+  border-color: rgba(186, 214, 255, 0.7) !important;
+}
+html body .nda-win .nda-dot-workspace,
+html body .nda-win .nda-dot-hub-activity {
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  min-width: 0 !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  align-self: stretch !important;
+  overflow: auto !important;
+  overflow-x: hidden !important;
+  padding: 8px 16px 108px !important;
+  box-sizing: border-box !important;
+}
+html body .nda-win .nda-dot-work-head b,
+html body .nda-win .nda-dot-card,
+html body .nda-win .nda-dot-card p,
+html body .nda-win .nda-dot-card b,
+html body .nda-win .nda-dot-form,
+html body .nda-win .nda-dot-form label,
+html body .nda-win .nda-dot-empty,
+html body .nda-win .nda-dot-note,
+html body .nda-win .nda-dot-stats {
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+}
+html body .nda-win .nda-dot-stats {
+  display: flex !important;
+  gap: 8px !important;
+  flex-wrap: wrap !important;
+  margin-bottom: 10px !important;
+}
+html body .nda-win .nda-dot-stats span,
+html body .nda-win .nda-dot-card,
+html body .nda-win .nda-dot-modal-card {
+  background: linear-gradient(180deg, rgba(28, 62, 168, 0.72), rgba(8, 28, 92, 0.82)) !important;
+  border: 1px solid rgba(255, 255, 255, 0.34) !important;
+  border-radius: 18px !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24) !important;
+  backdrop-filter: blur(22px) saturate(160%) !important;
+}
+html body .nda-win .nda-dot-stats span { padding: 8px 10px !important; }
+html body .nda-win .nda-dot-card { padding: 12px !important; margin: 0 0 10px !important; }
+html body .nda-win .nda-dot-card.unread { box-shadow: 0 0 0 1px rgba(125, 180, 255, 0.7), inset 0 1px 0 rgba(255,255,255,0.24) !important; }
+html body .nda-win .nda-dot-form,
+html body .nda-win .nda-dot-form-col {
+  display: flex !important;
+  gap: 8px !important;
+  margin: 0 0 10px !important;
+}
+html body .nda-win .nda-dot-form-col { flex-direction: column !important; width: 100% !important; }
+html body .nda-win .nda-dot-form-col label {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: stretch !important;
+  gap: 6px !important;
+  width: 100% !important;
+}
+html body .nda-win .nda-dot-form input:not([type="checkbox"]),
+html body .nda-win .nda-dot-form textarea,
+html body .nda-win .nda-dot-form select,
+html body .nda-win .nda-dot-modal-card input:not([type="checkbox"]),
+html body .nda-win .nda-dot-modal-card textarea,
+html body .nda-win .nda-dot-modal-card select {
+  width: 100% !important;
+  min-height: 42px !important;
+  border-radius: 12px !important;
+  border: 1px solid rgba(255, 255, 255, 0.34) !important;
+  background: rgba(255, 255, 255, 0.12) !important;
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+  padding: 8px 10px !important;
+}
+html body .nda-win .nda-dot-form input::placeholder,
+html body .nda-win .nda-dot-form textarea::placeholder,
+html body .nda-win .nda-dot-modal-card input::placeholder,
+html body .nda-win .nda-dot-modal-card textarea::placeholder {
+  color: rgba(255, 255, 255, 0.72) !important;
+  -webkit-text-fill-color: rgba(255, 255, 255, 0.72) !important;
+  opacity: 1 !important;
+}
+html body .nda-win .nda-dot-form input[type="checkbox"],
+html body .nda-win .nda-dot-modal-card input[type="checkbox"],
+html body .nda-win .nda-dot-item input[type="checkbox"],
+html body .nda-win .nda-dot-check input[type="checkbox"] {
+  width: 18px !important;
+  height: 18px !important;
+  min-height: 18px !important;
+  min-width: 18px !important;
+  margin: 0 8px 0 0 !important;
+  accent-color: #4d86ff !important;
+  flex: 0 0 18px !important;
+}
+html body .nda-win .nda-dot-form label,
+html body .nda-win .nda-dot-check,
+html body .nda-win .nda-dot-card small,
+html body .nda-win .nda-dot-work-body,
+html body .nda-win .nda-dot-work-body h3,
+html body .nda-win .nda-dot-item span,
+html body .nda-win .nda-dot-item small,
+html body .nda-win .nda-dot-note {
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+}
+html body .nda-win .nda-dot-check,
+html body .nda-win .nda-dot-form-col label.nda-dot-check {
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  gap: 8px !important;
+}
+html body .nda-win .nda-dot-work-btn,
+html body .nda-win .nda-dot-form button,
+html body .nda-win .nda-dot-modal-card button,
+html body .nda-win .nda-dot-more,
+html body .nda-win .nda-dot-hub-activity-btn {
+  min-height: 40px !important;
+  border-radius: 12px !important;
+  border: 1px solid rgba(186, 214, 255, 0.5) !important;
+  background: linear-gradient(180deg, #4d86ff, #0c48ff) !important;
+  color: #ffffff !important;
+  font-weight: 800 !important;
+  padding: 0 12px !important;
+}
+html body .nda-win .nda-dot-card-actions { display: flex !important; flex-wrap: wrap !important; gap: 6px !important; margin-top: 8px !important; }
+html body .nda-win .nda-dot-badge {
+  display: inline-flex !important;
+  padding: 3px 8px !important;
+  border-radius: 999px !important;
+  background: rgba(255,255,255,0.14) !important;
+  color: #fff !important;
+  font-size: 12px !important;
+}
+html body .nda-win .nda-dot-badge.ok { background: rgba(16, 185, 129, 0.35) !important; }
+html body .nda-win .nda-dot-badge.no { background: rgba(244, 63, 94, 0.35) !important; }
+html body .nda-win .nda-dot-item { display: flex !important; gap: 8px !important; align-items: flex-start !important; color: #fff !important; margin: 6px 0 !important; }
+html body .nda-win .nda-dot-item.on span { text-decoration: line-through !important; opacity: 0.75 !important; }
+html body .nda-win .nda-dot-modal {
+  position: absolute !important;
+  inset: 0 !important;
+  z-index: 90 !important;
+  display: grid !important;
+  place-items: center !important;
+  padding: 18px !important;
+  background: rgba(4, 16, 56, 0.46) !important;
+}
+html body .nda-win .nda-dot-modal[hidden] { display: none !important; }
+html body .nda-win .nda-dot-modal-card { width: min(440px, 100%) !important; padding: 18px !important; display: flex !important; flex-direction: column !important; gap: 8px !important; }
+html body .nda-win .nda-mydots-top .nda-dot-hub-activity-btn {
+  margin: 0 !important;
+  min-height: 36px !important;
+  padding: 0 12px !important;
+  border-radius: 999px !important;
+}
+html body .nda-win .nda-dot-hub-activity-btn b {
+  display: inline-flex !important;
+  min-width: 18px !important;
+  justify-content: center !important;
+  margin-left: 6px !important;
+  border-radius: 999px !important;
+  background: #fff !important;
+  color: #0c48ff !important;
+  -webkit-text-fill-color: #0c48ff !important;
+  padding: 0 6px !important;
+}
+html body .nda-win .nda-dot-more { display: block !important; margin: 0 auto 12px !important; }
+@media (min-width: 900px) {
+  html body .nda-win .nda-dot-modal-card { width: min(520px, 92%) !important; }
+  html body .nda-win .nda-dot-workspace { padding-left: 28px !important; padding-right: 28px !important; }
 }

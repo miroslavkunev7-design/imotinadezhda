@@ -2679,6 +2679,22 @@ function privateThread(root,ctx,thread,temporary) {
     notice.textContent=msg;notice.hidden=false;clearTimeout(notifyTimer);notifyTimer=setTimeout(()=>notice.hidden=true,4200);
   }
   function cleanMessages(messages){return messages.map(m=>({role:m.role,text:String(m.text||''),at:m.at||Date.now(),ui_blocks:m.ui_blocks,files:(m.files||[]).filter(f=>/^data:image\/(?:jpeg|png|webp);base64,/.test(f.preview||'')).slice(0,3)}))}
+  function threadPreview(t){const last=(t&&t.messages||[]).slice(-1)[0];return String(last&&last.text||'')}
+  function sameThreadEntry(a,b){
+    if(!a||!b)return false;
+    if(String(a.id)===String(b.id))return true;
+    return String(a.title||'')===String(b.title||'')&&threadPreview(a)===threadPreview(b)&&Number(a.at||0)===Number(b.at||0);
+  }
+  function dedupeThreads(threads){
+    const seen=new Set(), out=[];
+    for(const t of Array.isArray(threads)?threads:[]){
+      if(!t||!t.id||seen.has(String(t.id)))continue;
+      const prev=out[out.length-1];
+      if(prev&&sameThreadEntry(prev,t))continue;
+      seen.add(String(t.id)); out.push(t);
+    }
+    return out;
+  }
   async function loadSpace(k){
     if(!principal())throw Error('auth');
     if(stores[k]?.loading)return stores[k].loading;
@@ -2690,6 +2706,7 @@ function privateThread(root,ctx,thread,temporary) {
         if(!principal()||error||r&&(r.owner_id!==owner||r.space!==k))throw Error('load');
         const d=r?.payload||{};
         if(!Array.isArray(d.threads))d.threads=[];
+        d.threads=dedupeThreads(d.threads);
         if(!Array.isArray(d.projects))d.projects=[];
         if(!Array.isArray(d.tasks))d.tasks=[];
         d.custom=d.custom||{};
@@ -3309,7 +3326,7 @@ function privateThread(root,ctx,thread,temporary) {
     page.hidden=false;
     page.innerHTML='<div class="nda-setnav"><button type="button" class="tg-row" data-back>← Назад към чата</button></div><div data-plug style="flex:1;overflow:auto"></div>';
     el(page,'[data-back]').onclick=()=>{page.hidden=true;};
-    try{const gpt=await import('/mobile/ted-chatgpt.mjs?v=27chatgpt27-lg39');gpt.renderPluginsPage(el(page,'[data-plug]'),token,win);}
+    try{const gpt=await import('/mobile/ted-chatgpt.mjs?v=27chatgpt27-lg40');gpt.renderPluginsPage(el(page,'[data-plug]'),token,win);}
     catch{toast('Плъгините не се заредиха.');}
   }
   async function settingsPage(){
@@ -3318,7 +3335,7 @@ function privateThread(root,ctx,thread,temporary) {
     if(!page){page=node(win,'div','nda-page');}
     page.hidden=false;
     try{
-      const gpt=await import('/mobile/ted-chatgpt.mjs?v=27chatgpt27-lg39');
+      const gpt=await import('/mobile/ted-chatgpt.mjs?v=27chatgpt27-lg40');
       gpt.mountShell({win,token,prefs,savePrefs,closeChat:bridge.close,openTedTool,draft});
       const side=el(win,'.nda-side [data-act="settings"]');
       if(side)side.click();
@@ -3330,8 +3347,10 @@ function privateThread(root,ctx,thread,temporary) {
     if(!rail)return;
     for(const b of rail.querySelectorAll('[data-ted-thread]'))b.remove();
     if(channel!=='chat'||!principal()||!chat())return;
-    const rows=chat().threads.filter(t=>!t.archived&&(t.pinned||t.messages.length||t.id===chat().current));
-    for(const t of rows.sort((a,b)=>a.at-b.at)){
+    const rows=dedupeThreads(chat().threads.filter(t=>!t.archived&&(t.pinned||t.messages.length||t.id===chat().current))).sort((a,b)=>a.at-b.at);
+    const tidy=[];
+    for(const t of rows){if(!tidy.length||!sameThreadEntry(tidy[tidy.length-1],t))tidy.push(t)}
+    for(const t of tidy){
       const anchor=el(rail,t.pinned?'[data-thread-group="pinned"]':'[data-thread-group="recent"]');
       if(!anchor)continue;
       const project=chat().projects.find(p=>p.id===t.projectId);
@@ -3468,7 +3487,7 @@ function privateThread(root,ctx,thread,temporary) {
   function init(){
     if(win.classList.contains('tg-app'))return;
     win.classList.add('tg-app','tg-full','nda-gpt');
-    if(!document.querySelector('link[href*="ted-chatgpt.css"]')){const gpt=document.createElement('link');gpt.rel='stylesheet';gpt.href='/mobile/ted-chatgpt.css?v=27chatgpt27-lg39';document.head.append(gpt);}
+    if(!document.querySelector('link[href*="ted-chatgpt.css"]')){const gpt=document.createElement('link');gpt.rel='stylesheet';gpt.href='/mobile/ted-chatgpt.css?v=27chatgpt27-lg40';document.head.append(gpt);}
     side=node(win,'aside','tg-side');side.setAttribute('aria-label','История и проекти');
     shade=btn(win,null,'Скрий менюто',()=>drawer(false),'tg-shade');
     pane=node(win,'div','tg-pane');
@@ -3548,7 +3567,7 @@ function privateThread(root,ctx,thread,temporary) {
       }else if(hash==='#ted-dot')enterDot();else connect().then(()=>switchTo('chat'));
     }
     addEventListener('hashchange',linked);linked(true);size();changed();
-    import('/mobile/ted-chatgpt.mjs?v=27chatgpt27-lg39').then(function(gpt){ if(gpt.unifyShell) gpt.unifyShell(win); }).catch(function(){});
+    import('/mobile/ted-chatgpt.mjs?v=27chatgpt27-lg40').then(function(gpt){ if(gpt.unifyShell) gpt.unifyShell(win); }).catch(function(){});
   }
   function usePrivateCommand(text,attachments=false){
     const property=ownerCommand(text);

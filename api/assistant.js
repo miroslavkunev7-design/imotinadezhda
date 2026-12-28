@@ -536,6 +536,10 @@ module.exports = async (req, res) => {
     if (siteGet === "site_chat_plugins" || siteGet === "agents_list") {
       return siteChatProxy(req, res, { action: siteGet === "site_chat_plugins" ? "plugins_list" : siteGet });
     }
+    if (siteGet === "dot_api") {
+      const DOTSTAGE = require("./_dot-stage-http.js");
+      return DOTSTAGE.handle(req, res, DOTSTAGE.specFromUrl(req));
+    }
     if (req.method === "GET") return RUNTIME.handleGet(req, res);
     return send(res, 405, { ok: false, error: "POST only" });
   }
@@ -1440,6 +1444,10 @@ module.exports = async (req, res) => {
   }
   if (b.action === "plugins_list") return listDotPlugins(req, res, { token, tenant });
   if (isDotPluginAction(b.action)) return dotPluginProxy(req, res, b, { token, tenant });
+  if (b.action === "dot_api") {
+    const DOTSTAGE = require("./_dot-stage-http.js");
+    return DOTSTAGE.handle(req, res, DOTSTAGE.specFromBody(b));
+  }
   if (isSiteChatAction(b.action)) return siteChatProxy(req, res, b, { token, tenant });
   if (b.action === "voice_token") {
     if (!tenant.staff) return send(res, 403, { ok: false, error: "Гласовият разговор е само за служители." });

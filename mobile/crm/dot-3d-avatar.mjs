@@ -152,11 +152,11 @@ void main(){
   vec3 v = normalize(uEye - vP);
   vec3 l = normalize(vec3(0.45, 0.85, 0.55));
   float fres = pow(1.0 - max(dot(n, v), 0.0), 2.4);
-  float spec = pow(max(dot(reflect(-l, n), v), 0.0), 48.0);
+  float spec = pow(max(dot(reflect(-l, n), v), 0.0), 36.0);
   float diff = max(dot(n, l), 0.0);
-  vec3 ice = mix(uColor, vec3(0.86, 0.94, 1.0), 0.28);
-  vec3 col = ice * (0.28 + 0.55 * diff) + vec3(1.0) * spec * 0.95 + ice * fres * 0.85;
-  float alpha = 0.42 + fres * 0.5 + spec * 0.2;
+  vec3 ice = mix(uColor, vec3(0.90, 0.96, 1.0), 0.34);
+  vec3 col = ice * (0.30 + 0.55 * diff) + vec3(1.0) * spec * 1.28 + ice * fres * 1.18 + vec3(0.92, 0.97, 1.0) * fres * 0.42;
+  float alpha = 0.44 + fres * 0.54 + spec * 0.26;
   outColor = vec4(col, clamp(alpha, 0.28, 0.92));
 }`;
 
@@ -272,7 +272,7 @@ function draw2D(canvas, shape, color, rx, ry) {
   ctx.translate(cx, cy);
   ctx.rotate(ry);
   const g = ctx.createRadialGradient(-rad * 0.3, -rad * 0.35, rad * 0.1, 0, 0, rad);
-  g.addColorStop(0, "rgba(255,255,255,0.92)");
+  g.addColorStop(0, "rgba(255,255,255,0.98)");
   g.addColorStop(0.35, "rgba(" + Math.round(rgb[0] * 255) + "," + Math.round(rgb[1] * 255) + "," + Math.round(rgb[2] * 255) + ",0.78)");
   g.addColorStop(1, "rgba(" + Math.round(rgb[0] * 180) + "," + Math.round(rgb[1] * 180) + "," + Math.round(rgb[2] * 220) + ",0.18)");
   ctx.fillStyle = g;
@@ -281,7 +281,7 @@ function draw2D(canvas, shape, color, rx, ry) {
   else if (shape === "star") { ctx.moveTo(0, -rad); ctx.lineTo(rad * 0.7, 0); ctx.lineTo(0, rad); ctx.lineTo(-rad * 0.7, 0); ctx.closePath(); }
   else ctx.ellipse(0, 0, rad * (shape === "droplet" ? 0.78 : 1), rad * (shape === "droplet" ? 1.05 : 0.92), 0, 0, Math.PI * 2);
   ctx.fill();
-  ctx.strokeStyle = "rgba(255,255,255,0.7)";
+  ctx.strokeStyle = "rgba(255,255,255,0.88)";
   ctx.lineWidth = Math.max(1, dpr);
   ctx.stroke();
   ctx.restore();
