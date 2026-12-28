@@ -330,6 +330,8 @@ class ChatEngine:
         self.projects = projects
         self.surfaces = SurfaceDesk(self)
         self.safety = safety
+        # Per-Dot infinite chat and memory. create_app puts the real store here.
+        self.dot_memory: Any = None
         # Задачите, които агентите вършат сами (core/agent_tasks). Слага ги create_app.
         self.tasks: Any = None
         self._warm: tuple[str, float] = ("", 0.0)
@@ -604,7 +606,7 @@ class ChatEngine:
             self._save(turn, "assistant", turn.reply)
             return
         turn.history = self.memory.session_history(turn.session_id)
-        turn.summary = self.memory.session_summary(turn.session_id)
+        turn.summary = self._dot_summary(turn)
         if self._standing(turn, emit):
             self._save(turn, "assistant", turn.reply)
             return
@@ -1380,8 +1382,12 @@ class ChatEngine:
     def _messages(self, turn: Turn) -> list[dict[str, str]]:
         # Описанието на инструментите остава и когато не бива да се викат: така моделът не чете всичко отначало.
         # Самите извиквания се спират в _write и _think_deep.
+        memory_block = self.memory.memory_context(turn.memories)
+        infinite = self._dot_prompt_block(turn)
+        if infinite:
+            memory_block = "\n\n".join(part for part in (memory_block, infinite) if part)
         messages = build_messages(
-            self.memory.memory_context(turn.memories),
+            memory_block,
             turn.history,
             mode=turn.mode,
             skills_block=skills_prompt(turn.skills) if turn.skills else "",
@@ -1721,6 +1727,36 @@ class ChatEngine:
         turn.saved.add(role)
         if role == "assistant":
             turn.answer_id = (row or {}).get("id")
+        self._remember_dot(turn, role, text)
+
+    def _remember_dot(self, turn: Turn, role: str, text: str) -> None:
+        store = getattr(self, "dot_memory", None)
+        if store is None or not turn.agent_id or turn.routine:
+            return
+        try:
+            store.append_message(turn.agent_id, role, text, session_id=turn.session_id)
+        except Exception:  # noqa: BLE001 - the live reply must not fail because infinite memory hiccuped
+            log.warning("ходът не се записа в непрекъснатата памет на точката", exc_info=True)
+
+    def _dot_summary(self, turn: Turn) -> str:
+        session = self.memory.session_summary(turn.session_id)
+        store = getattr(self, "dot_memory", None)
+        if store is None or not turn.agent_id:
+            return session
+        try:
+            rolling = store.latest_summary(turn.agent_id)
+        except Exception:  # noqa: BLE001
+            return session
+        return rolling or session
+
+    def _dot_prompt_block(self, turn: Turn) -> str:
+        store = getattr(self, "dot_memory", None)
+        if store is None or not turn.agent_id:
+            return ""
+        try:
+            return store.prompt_block(turn.agent_id, turn.message)
+        except Exception:  # noqa: BLE001
+            return ""
 
     def _keep_partial(self, turn: Turn, why: str) -> None:
         """What the person already saw stays in the conversation. The mark is only for a text that was cut off."""
