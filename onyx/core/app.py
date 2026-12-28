@@ -65,6 +65,7 @@ from core.skills.proposals import ProposalError, ProposalStore, decline_proposal
 from core.visual_cards import VisualCardError, VisualCardStore, card_from, toggle_subtask
 from core.canvas import CanvasConflict, CanvasError, CanvasStore, move_old_files
 from core.crypto import CryptoError
+from core.dot_activity import DotActivity, bind_activity
 from core.dot_memory import DotMemory
 from core.dot_tasks import DotTaskScheduler, DotWorkspace
 from core.forms import FormStore
@@ -589,6 +590,8 @@ def create_app(
     dot_workspace = DotWorkspace(settings, db=db, agents=agent_store, memory=dot_memory, llm=llm)
     dot_scheduler = DotTaskScheduler(dot_workspace)
     engine.dot_workspace = dot_workspace
+    dot_activity = DotActivity(settings, db=db, agents=agent_store, workspace=dot_workspace)
+    bind_activity(dot_activity)
     profiles = AgentProfiles(
         db=db,
         agents=agent_store,
@@ -702,6 +705,9 @@ def create_app(
                 dot_memory.close()
             if hasattr(dot_workspace, "close"):
                 dot_workspace.close()
+            if hasattr(dot_activity, "close"):
+                dot_activity.close()
+            bind_activity(None)
         if hasattr(db, "close"):
             db.close()
 
@@ -748,6 +754,7 @@ def create_app(
     app.state.dot_memory = dot_memory
     app.state.dot_workspace = dot_workspace
     app.state.dot_scheduler = dot_scheduler
+    app.state.dot_activity = dot_activity
     app.state.projects = projects
     app.state.library = library
     app.state.agent_tasks = agent_tasks
@@ -2321,11 +2328,13 @@ def create_app(
     app.state.site_chat = site_chat
     app.include_router(build_router(settings, site_chat))
     app.include_router(files_router(library, files_for, require_auth))
+    from api.routes.dot_activity import build_dot_activity_router
     from api.routes.dot_memory import build_dot_memory_router
     from api.routes.dot_workspace import build_dot_workspace_router
 
     app.include_router(build_dot_memory_router(dot_memory, require_auth, need_agent))
     app.include_router(build_dot_workspace_router(dot_workspace, require_auth, need_agent))
+    app.include_router(build_dot_activity_router(dot_activity, require_auth, need_agent))
     return app
 
 

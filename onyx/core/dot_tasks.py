@@ -19,6 +19,7 @@ from typing import Any
 from uuid import uuid4
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
+from core.dot_activity import record_dot_activity
 from core.dot_memory import DEFAULT_TENANT, redact_secrets
 
 log = logging.getLogger("onyx.dot_tasks")
@@ -716,6 +717,15 @@ class DotWorkspace:
                     "UPDATE dot_recurring_tasks SET last_status = 'failed', last_summary = ?, updated_at = ? WHERE id = ?",
                     ("изпълнението беше прекъснато от рестарт", now, str(row["task_id"])),
                 )
+            record_dot_activity(
+                str(row.get("tenant_id") or DEFAULT_TENANT),
+                str(row["dot_id"]),
+                "system",
+                "warning",
+                "Прекъснато изпълнение",
+                "изпълнението беше прекъснато от рестарт",
+                {"task_id": str(row.get("task_id")), "run_id": str(row.get("id"))},
+            )
         return len(rows)
 
     # ------------------------------------------------------------------ execution context
@@ -1132,7 +1142,17 @@ class DotWorkspace:
                             (skipped_id, key, str(dot_id), tenant, started, started, str(task["criteria"]), "предишното изпълнение още върви"),
                         )
                     row = self._row(f"SELECT * FROM dot_task_runs WHERE id = {self._ph()}", (skipped_id,))
-                    return {"ok": True, "skipped": True, "run": self._public_run(row or {"id": skipped_id, "task_id": key, "dot_id": dot_id, "status": "skipped", "criteria_snapshot": task["criteria"]})}
+                    skipped = self._public_run(row or {"id": skipped_id, "task_id": key, "dot_id": dot_id, "status": "skipped", "criteria_snapshot": task["criteria"]})
+                    record_dot_activity(
+                        tenant,
+                        str(dot_id),
+                        "task_run",
+                        "warning",
+                        f"Пропусната задача: {task.get('title')}",
+                        "предишното изпълнение още върви",
+                        {"task_id": key, "run_id": skipped_id, "status": "skipped", "trigger": trigger},
+                    )
+                    return {"ok": True, "skipped": True, "run": skipped}
                 raise DotWorkspaceError(409, "задачата вече се изпълнява")
             self._running.add(key)
         try:
@@ -1168,6 +1188,7 @@ class DotWorkspace:
                 error=None if status == "succeeded" else "критериите не бяха потвърдени",
             )
             self._append_thread(dot_id, task, run, tenant)
+            self._record_task_activity(dot_id, task, run, tenant, trigger)
             return {"ok": True, "run": run, "task": self._public_task(self._owned_task(dot_id, task_id, tenant)), "context": {"criteria": context["criteria"], "prompt": context["prompt"]}}
         except DotWorkspaceError:
             raise
@@ -1182,10 +1203,36 @@ class DotWorkspace:
                 error=str(exc),
             )
             self._append_thread(dot_id, task, run, tenant)
+            self._record_task_activity(dot_id, task, run, tenant, trigger)
             return {"ok": False, "run": run, "task": self._public_task(self._owned_task(dot_id, task_id, tenant))}
         finally:
             with self._lock:
                 self._running.discard(key)
+
+    def _record_task_activity(
+        self,
+        dot_id: str,
+        task: dict[str, Any],
+        run: dict[str, Any],
+        tenant: str,
+        trigger: str,
+    ) -> None:
+        status = str(run.get("status") or "")
+        severity = "success" if status == "succeeded" else ("warning" if status == "skipped" else "error")
+        record_dot_activity(
+            tenant,
+            str(dot_id),
+            "task_run",
+            severity,
+            f"Задача: {task.get('title')}",
+            str(run.get("result_text") or run.get("error") or status)[:500],
+            {
+                "task_id": str(task.get("id")),
+                "run_id": str(run.get("id")),
+                "status": status,
+                "trigger": trigger,
+            },
+        )
 
     # ------------------------------------------------------------------ lists
 
