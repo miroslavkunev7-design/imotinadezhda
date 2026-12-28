@@ -174,7 +174,27 @@ async function auditSubpage(page, size, act) {
   });
   assert.equal(info.pageHidden, false, size.join("x") + " " + act + " page hidden");
   assert.match(String(info.pageParent), /nda-main/, size.join("x") + " " + act + " page not in main: " + info.pageParent);
-  if (act === "plugins") {
+  if (act === "dot") {
+    const dot = await page.evaluate(() => {
+      const pageEl = document.querySelector(".nda-page");
+      const hero = pageEl && pageEl.querySelector("[data-dot-hero]");
+      const pill = pageEl && pageEl.querySelector(".nda-dot-namepill");
+      const panel = pageEl && pageEl.querySelector("[data-dot-panel]");
+      const input = pageEl && pageEl.querySelector("[data-dot-input]");
+      return {
+        hero: hero && hero.getAttribute("src"),
+        pill: pill && pill.textContent,
+        panel: !!panel,
+        placeholder: input && input.getAttribute("placeholder"),
+        sapphire: pageEl && pageEl.classList.contains("nda-dot-sapphire-page")
+      };
+    });
+    assert.ok(dot.sapphire, size.join("x") + " dot sapphire page missing");
+    assert.match(String(dot.hero), /robot-head-640-alpha\.webp/, size.join("x") + " sapphire robot missing");
+    assert.match(String(dot.pill), /Miro/, size.join("x") + " Miro bot pill missing");
+    assert.ok(dot.panel, size.join("x") + " dot message panel missing");
+    assert.equal(dot.placeholder, "Съобщение до Miro…", size.join("x") + " dot composer placeholder");
+  } else if (act === "plugins") {
     assert.ok(info.backColor && nearRgb(info.backColor, [255, 255, 255], 20), size.join("x") + " plugins close color " + info.backColor);
   } else {
     assert.ok(nearRgb(info.pageBg, [251, 246, 236], 8), size.join("x") + " " + act + " opaque ivory " + info.pageBg);
@@ -192,7 +212,7 @@ async function auditSubpage(page, size, act) {
     assert.match(String(info.sideBg), /twilight-villa-(?:pool(?:-desktop)?|sidebar)\.webp/, size.join("x") + " " + act + " ivory sidebar " + info.sideBg);
     assert.ok(nearRgb(info.navColor, [255, 255, 255], 20) || nearRgb(info.navColor, [38, 22, 18], 8) || nearRgb(info.navColor, [107, 13, 40], 12), size.join("x") + " " + act + " nav color " + info.navColor);
   }
-  if (act === "dot" || act === "agents") {
+  if (act === "agents") {
     assert.ok(info.imgs.length >= 5, size.join("x") + " " + act + " avatars missing");
     info.imgs.forEach((img) => {
       assert.ok(img.naturalWidth > 0, size.join("x") + " avatar failed " + img.src);
@@ -273,7 +293,12 @@ async function runSize(browser, size) {
         assert.notEqual(foot, "none", size.join("x") + " " + act + " composer hidden on chat");
       }
       if (SUBPAGES.has(act)) {
-        await page.locator(".nda-page [data-back]").click();
+        if (act === "dot") {
+          if (size[0] < 900) await page.locator('.nda-tabdock [data-tab="home"]').click();
+          else await page.locator('.nda-side [data-act="new"]:not(.nda-glass-pill)').first().click({ force: true });
+        } else {
+          await page.locator(".nda-page [data-back]").click();
+        }
         await page.waitForTimeout(200);
         const foot = await page.evaluate(() => getComputedStyle(document.querySelector(".nda-foot")).display);
         assert.notEqual(foot, "none", size.join("x") + " composer not restored after " + act);
@@ -302,7 +327,8 @@ async function runSize(browser, size) {
       await page.locator(".nda-c").screenshot({ path: path.join(process.env.TED_SHOTS, "ted-chatgpt9-composer-" + size[0] + ".png") });
       await openSection(page, size, "dot");
       await page.screenshot({ path: path.join(process.env.TED_SHOTS, "ted-chatgpt9-dot-" + size[0] + ".png") });
-      await page.locator(".nda-page [data-back]").click();
+      if (size[0] < 900) await page.locator('.nda-tabdock [data-tab="home"]').click();
+      else await page.locator('.nda-side [data-act="new"]:not(.nda-glass-pill)').first().click({ force: true });
     }
   } finally {
     await ctx.close();

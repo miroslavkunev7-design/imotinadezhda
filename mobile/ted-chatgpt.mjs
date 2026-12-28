@@ -1,5 +1,5 @@
 /* Тед · ChatGPT Pro 2026 обвивка + плъгини през /api/assistant (ключът на Onyx остава на сървъра). */
-import { mountAppsHub, showPluginsDirectory, renderPluginsDirectory } from "/mobile/ted-hub.mjs?v=27chatgpt27-lg37";
+import { mountAppsHub, showPluginsDirectory, renderPluginsDirectory } from "/mobile/ted-hub.mjs?v=27chatgpt27-lg38";
 const DEFAULT_PLUGINS = [
   { id: "gmail", name: "Gmail", subtitle: "Писма и чернови от вашата поща", fields: [{ id: "email", label: "Имейл", type: "email" }, { id: "password", label: "Парола за приложение", type: "password" }] },
   { id: "drive", name: "Google Drive", subtitle: "Файлове и папки", fields: [{ id: "email", label: "Имейл", type: "email" }, { id: "password", label: "Парола или токен", type: "password" }] },
@@ -218,6 +218,7 @@ function syncSubpage(win) {
   const page = win.querySelector(".nda-page");
   const open = !!(page && !page.hidden);
   win.classList.toggle("nda-subpage", open);
+  win.classList.toggle("nda-dot-open", !!(page && !page.hidden && page.classList.contains("nda-dot-sapphire-page")));
   const list = win.querySelector(".nda-list");
   const home = win.querySelector(".nda-home");
   const foot = win.querySelector(".nda-foot");
@@ -355,7 +356,7 @@ export function mountShell(ctx) {
       const b = e.target.closest("[data-act]"); if (!b) return;
       const a = b.getAttribute("data-act");
       if ((a === "new" || a === "search") && ctx.historyAction) {
-        if (a === "new") clearActiveProject(win);
+        if (a === "new") { clearActiveProject(win); hidePage(win); }
         win.classList.remove("nda-drawer");
         ctx.historyAction(a);
         return;
@@ -715,8 +716,11 @@ function wireComposer(win, ctx) {
 
 function hidePage(win) {
   const page = win.querySelector(".nda-page");
-  if (page) page.hidden = true;
-  win.classList.remove("nda-hub-open");
+  if (page) {
+    page.hidden = true;
+    page.classList.remove("nda-dot-sapphire-page", "nda-dot-page");
+  }
+  win.classList.remove("nda-hub-open", "nda-dot-open");
   syncSubpage(win);
   paintHome(win);
   if (win._hubCtx) mountAppsHub(win, win._hubCtx);
@@ -735,7 +739,7 @@ function openSiteMode(win, draft) {
 
 function showCodePage(win, draft) {
   const page = pageRoot(win);
-  page.classList.remove("nda-dot-page");
+  page.classList.remove("nda-dot-page", "nda-dot-sapphire-page");
   const presets = [
     ["Basic", "Бърз код и кратки поправки"],
     ["Pro", "По-дълбока проверка и структура"],
@@ -837,7 +841,7 @@ async function deleteUserProject(win, token, id, title) {
 
 function showProjectsPage(win, draft, token) {
   const page = pageRoot(win);
-  page.classList.remove("nda-dot-page");
+  page.classList.remove("nda-dot-page", "nda-dot-sapphire-page");
   page.classList.add("nda-sub-ivory");
   page.innerHTML = '<div class="nda-proj-page"><header class="nda-sub-top">' + backBtnHtml() + '</header><h2>📁 Проекти</h2><p>Всеки проект пази отделна памет и правила.</p><button type="button" class="nda-nav" data-new-proj><span>📁 Нов проект...</span></button><div class="nda-proj-grid" data-proj-page-list><p>Зареждане…</p></div></div>';
   page.querySelector("[data-back]").onclick = () => { hidePage(win); };
@@ -855,8 +859,9 @@ function showProjectsPage(win, draft, token) {
 function showPage(win, kind, token, prefs, savePrefs) {
   const page = ensurePage(win);
   page.hidden = false;
-  page.classList.remove("nda-dot-page");
+  page.classList.remove("nda-dot-page", "nda-dot-sapphire-page");
   page.classList.add("nda-sub-ivory");
+  win.classList.remove("nda-dot-open");
   if (kind === "plugins") {
     showPluginsDirectory(win, token, win._hubCtx);
     return;
@@ -905,7 +910,7 @@ export function attachPlusMenu(win, token, pickChat) {
     if (menu) { menu.remove(); return; }
     menu = document.createElement("div");
     menu.className = "nda-plus nda-lux-sheet";
-    foot.appendChild(menu);
+    (win.querySelector(".nda-main") || win).appendChild(menu);
     menu.innerHTML = '<input type="search" placeholder="Търси плъгини..." aria-label="Търси плъгини">';
     const plugins = await loadPlugins(token);
     menu.innerHTML = '<input type="search" placeholder="Търси плъгини...">' +
@@ -1130,14 +1135,155 @@ export async function loadAgents(token) {
 function pageRoot(win) {
   const page = ensurePage(win);
   page.hidden = false;
+  page.classList.remove("nda-dot-sapphire-page");
   page.classList.add("nda-dot-page", "nda-sub-ivory");
+  win.classList.remove("nda-dot-open");
   const home = win.querySelector(".nda-home");
   if (home) home.hidden = true;
   syncSubpage(win);
   return page;
 }
 
+const DOT_AVATAR_KEY = "deepshark-dot-avatar";
+const DOT_NAME_KEY = "deepshark-dot-name";
+const DOT_SAPPHIRE = "sapphire-robot";
+const DOT_DEFAULT_NAME = "Miro’s bot";
+
+function readDotPref(key, fallback) {
+  try { return localStorage.getItem(key) || fallback; } catch (e) { return fallback; }
+}
+function writeDotPref(key, value) {
+  try { localStorage.setItem(key, value); } catch (e) {}
+}
+function dotHeroSrc(avatar) {
+  if (!avatar || avatar === DOT_SAPPHIRE) return "/mobile/assets/dot/robot-head-640-alpha.webp";
+  return mascotSrc(avatar);
+}
+function collectDotMessages(win) {
+  const list = win.querySelector(".nda-list");
+  if (!list) return [];
+  return [...list.querySelectorAll(".nda-m")].filter((el) => !el.classList.contains("wait")).map((el) => {
+    const clone = el.cloneNode(true);
+    clone.querySelectorAll(".nda-who, .nda-reacts, .nda-stamp, .acts, .nda-say").forEach((n) => n.remove());
+    return { role: el.classList.contains("u") ? "u" : "a", text: (clone.innerText || "").replace(/\s+/g, " ").trim() };
+  }).filter((m) => m.text && !/^С какво да помогна|^Здравейте! Аз съм/.test(m.text));
+}
+function paintDotPanel(win) {
+  const panel = win.querySelector("[data-dot-panel]");
+  if (!panel) return;
+  const rows = collectDotMessages(win);
+  if (!rows.length) {
+    panel.innerHTML = '<p class="nda-dot-welcome">DeepShark · Onyx 7.3 е на линия. Напишете съобщение до Miro.</p>';
+    return;
+  }
+  panel.innerHTML = rows.map((m) => '<p class="nda-dot-msg' + (m.role === "u" ? " u" : "") + '">' + escapeHtml(m.text) + "</p>").join("");
+  panel.scrollTop = panel.scrollHeight;
+}
+function sendDotComposer(win) {
+  const input = win.querySelector("[data-dot-input]");
+  const ta = win.querySelector(".nda-c textarea");
+  const snd = win.querySelector(".nda-c .snd");
+  const text = input ? String(input.value || "").trim() : "";
+  if (!text || !ta) return;
+  ta.value = text;
+  ta.dispatchEvent(new Event("input", { bubbles: true }));
+  if (snd) { snd.hidden = false; snd.click(); }
+  else ta.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+  if (input) input.value = "";
+  const mic = win.querySelector("[data-dot-mic]");
+  const send = win.querySelector("[data-dot-send]");
+  if (mic) mic.hidden = false;
+  if (send) send.hidden = true;
+  setTimeout(() => paintDotPanel(win), 80);
+}
+function openDotAvatarPicker(win) {
+  let box = win.querySelector(".nda-dot-picker");
+  if (!box) {
+    box = document.createElement("div");
+    box.className = "nda-dot-picker";
+    win.appendChild(box);
+  }
+  const cur = readDotPref(DOT_AVATAR_KEY, DOT_SAPPHIRE);
+  box.hidden = false;
+  box.innerHTML = '<div class="nda-dot-picker-card" role="dialog" aria-modal="true" aria-label="Избери аватар на Dot">' +
+    '<header><b>Аватар на Dot</b><button type="button" data-close aria-label="Затвори">×</button></header>' +
+    '<div class="nda-dot-picker-grid">' +
+    '<button type="button" class="nda-dot-pick' + (cur === DOT_SAPPHIRE ? " on" : "") + '" data-avatar="' + DOT_SAPPHIRE + '"><img src="/mobile/assets/dot/robot-head-256-alpha.webp" alt="Сапфирен робот"><span>Сапфир</span></button>' +
+    MASCOTS.map((file) => '<button type="button" class="nda-dot-pick' + (cur === file ? " on" : "") + '" data-avatar="' + file + '"><img class="nda-mascot" src="' + mascotSrc(file) + '" alt=""><span>' + file.replace(/^dot-\d+-/, "").replace(/\.webp$/, "") + "</span></button>").join("") +
+    "</div></div>";
+  const close = () => { box.hidden = true; };
+  box.onclick = (e) => { if (e.target === box) close(); };
+  box.querySelector("[data-close]").onclick = close;
+  box.querySelectorAll("[data-avatar]").forEach((b) => {
+    b.onclick = () => {
+      writeDotPref(DOT_AVATAR_KEY, b.getAttribute("data-avatar"));
+      const img = win.querySelector("[data-dot-hero]");
+      if (img) img.src = dotHeroSrc(b.getAttribute("data-avatar"));
+      close();
+    };
+  });
+}
+
 function showDotHub(win, token, ctx) {
+  const page = ensurePage(win);
+  page.hidden = false;
+  page.className = "nda-page nda-dot-page nda-dot-sapphire-page";
+  const home = win.querySelector(".nda-home");
+  if (home) home.hidden = true;
+  win.classList.add("nda-dot-open");
+  win.classList.remove("nda-hub-open");
+  syncSubpage(win);
+  const avatar = readDotPref(DOT_AVATAR_KEY, DOT_SAPPHIRE);
+  const botName = readDotPref(DOT_NAME_KEY, DOT_DEFAULT_NAME);
+  page.innerHTML = '<div class="nda-dot-sapphire">' +
+    '<header class="nda-dot-topbar">' +
+    '<button type="button" class="nda-dot-glass-btn" data-dot-menu aria-label="Меню"><img src="/mobile/assets/dot/top-menu-icon.png" alt=""></button>' +
+    '<button type="button" class="nda-dot-hero-btn" data-dot-avatar aria-label="Смени аватара на Dot"><img data-dot-hero src="' + dotHeroSrc(avatar) + '" alt="Dot"></button>' +
+    '<button type="button" class="nda-dot-glass-btn" data-dot-call aria-label="Гласов разговор"><img src="/mobile/assets/dot/top-call-icon.png" alt=""></button>' +
+    "</header>" +
+    '<div class="nda-dot-namepill">' + escapeHtml(botName) + "</div>" +
+    '<section class="nda-dot-panel" data-dot-panel aria-live="polite"></section>' +
+    '<form class="nda-dot-composer" data-dot-composer>' +
+    '<button type="button" class="nda-dot-plusglass" data-dot-plus aria-label="Прикачи"><img src="/mobile/assets/dot/composer-plus-icon.png" alt=""></button>' +
+    '<i class="nda-dot-composer-div" aria-hidden="true"></i>' +
+    '<input data-dot-input type="text" maxlength="4000" placeholder="Съобщение до Miro…" aria-label="Съобщение до Miro" autocomplete="off">' +
+    '<button type="button" class="nda-dot-mic" data-dot-mic aria-label="Гласово съобщение"><img src="/mobile/assets/dot/composer-mic-icon.png" alt=""></button>' +
+    '<button type="submit" class="nda-dot-send" data-dot-send aria-label="Изпрати" hidden>↑</button>' +
+    "</form></div>";
+  paintDotPanel(win);
+  const list = win.querySelector(".nda-list");
+  if (list && !list._dotPanelObs) {
+    list._dotPanelObs = true;
+    new MutationObserver(() => paintDotPanel(win)).observe(list, { childList: true, subtree: true, characterData: true });
+  }
+  page.querySelector("[data-dot-menu]").onclick = () => toggleDrawer(win);
+  page.querySelector("[data-dot-call]").onclick = () => {
+    const openCall = (ctx && ctx.openDotCall) || (win._gptCtx && win._gptCtx.openDotCall);
+    if (typeof openCall === "function") openCall();
+  };
+  page.querySelector("[data-dot-avatar]").onclick = () => openDotAvatarPicker(win);
+  page.querySelector("[data-dot-plus]").onclick = () => {
+    const att = win.querySelector(".nda-c .att");
+    if (att) att.click();
+  };
+  page.querySelector("[data-dot-mic]").onclick = () => {
+    const mic = win.querySelector(".nda-c .mic");
+    if (mic) mic.click();
+  };
+  const input = page.querySelector("[data-dot-input]");
+  const micBtn = page.querySelector("[data-dot-mic]");
+  const sendBtn = page.querySelector("[data-dot-send]");
+  const syncSend = () => {
+    const has = !!(input.value || "").trim();
+    if (micBtn) micBtn.hidden = has;
+    if (sendBtn) sendBtn.hidden = !has;
+  };
+  input.addEventListener("input", syncSend);
+  page.querySelector("[data-dot-composer]").onsubmit = (e) => { e.preventDefault(); sendDotComposer(win); };
+  if (win._hubCtx) mountAppsHub(win, win._hubCtx);
+}
+
+function showDotAgentsHub(win, token, ctx) {
   const page = pageRoot(win);
   page.innerHTML = '<div class="nda-dot-hub"><header class="nda-sub-top">' + backBtnHtml() + '</header><header class="nda-dot-top"><span class="nda-dot-me">MK</span><h1>Dot Агенти</h1><button type="button" class="nda-dot-plus" data-new aria-label="Създай нов агент">+</button></header>' +
     '<div class="nda-dot-list" data-list></div>' +
@@ -1183,7 +1329,7 @@ function showDotHub(win, token, ctx) {
 
 function showAgentsPage(win, token, ctx) {
   const page = pageRoot(win);
-  page.classList.remove("nda-dot-page");
+  page.classList.remove("nda-dot-page", "nda-dot-sapphire-page");
   page.innerHTML = '<div class="nda-agents-page"><header class="nda-sub-top">' + backBtnHtml() + '</header><h1>Агенти</h1><p>Избери агент и виж ледената 3D фигурка.</p><div class="nda-agent-grid" data-grid></div></div>';
   page.querySelector("[data-back]").onclick = () => { hidePage(win); };
   const grid = page.querySelector("[data-grid]");
