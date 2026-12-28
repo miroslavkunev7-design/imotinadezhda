@@ -1,4 +1,4 @@
-/* DeepShark Apps Hub + Plugins directory + Connect sheet. v=27chatgpt20 */
+/* DeepShark Apps Hub + Plugins directory + Connect sheet. v=27chatgpt27-lg38 */
 const PIN_KEY = "deepshark-hub-pins";
 const CONN_KEY = "deepshark-plugin-connected";
 const HUB_TILES = [
@@ -93,9 +93,9 @@ function orderedCatalog() {
   return featured.concat(CATALOG.filter((p) => GRID_ORDER.indexOf(p.id) < 0));
 }
 function dockIcon(kind) {
-  if (kind === "home") return svg('<path d="M8 22L24 8l16 14v16a3 3 0 0 1-3 3H11a3 3 0 0 1-3-3V22z" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/><path d="M18 41V27h12v14" fill="none" stroke="currentColor" stroke-width="2.4"/>', "0 0 48 48");
-  if (kind === "dot") return svg('<ellipse cx="24" cy="26" rx="13" ry="11" fill="currentColor"/><circle cx="19" cy="24" r="1.8" fill="#111"/><circle cx="29" cy="24" r="1.8" fill="#111"/><path d="M20 30c1.4 1.6 6.6 1.6 8 0" fill="none" stroke="#111" stroke-width="1.6" stroke-linecap="round"/>');
-  return svg('<circle cx="16" cy="16" r="4.2" fill="currentColor"/><circle cx="32" cy="16" r="4.2" fill="currentColor"/><circle cx="16" cy="32" r="4.2" fill="currentColor"/><circle cx="32" cy="32" r="4.2" fill="currentColor"/>');
+  if (kind === "home") return '<img class="nda-tabdock-ico" src="/mobile/assets/dot/dock-home-icon.png" alt="" width="26" height="26">';
+  if (kind === "dot") return '<img class="nda-tabdock-robot" src="/mobile/assets/dot/robot-head-128-alpha.webp" alt="" width="46" height="46">';
+  return '<img class="nda-tabdock-ico" src="/mobile/assets/dot/dock-more-icon.png" alt="" width="26" height="26">';
 }
 
 async function tokenOf(token) {
@@ -143,6 +143,7 @@ function ensurePage(win) {
   return page;
 }
 function hideComposer(win) {
+  win.classList.remove("nda-dot-open");
   win.classList.add("nda-subpage", "nda-hub-open");
   const list = win.querySelector(".nda-list");
   const home = win.querySelector(".nda-home");
@@ -184,28 +185,24 @@ function paintDock(win, ctx) {
     dock.setAttribute("aria-label", "Долно меню");
     (win.querySelector(".nda-main") || win).appendChild(dock);
   }
-  const pinned = pins();
+  dock.classList.add("nda-sapphire-dock");
   dock.innerHTML =
-    '<button type="button" data-tab="home" aria-label="Начало">' + dockIcon("home") + "<span>Начало</span></button>" +
-    '<button type="button" data-tab="dot" aria-label="Dot">' + dockIcon("dot") + "<span>Dot</span></button>" +
-    pinned.map((id) => {
-      const t = HUB_TILES.find((x) => x.id === id);
-      return '<button type="button" data-tab="pin-' + id + '" data-pin="' + id + '" aria-label="' + esc(t.title) + '">' + hubIcon(t.icon) + "<span>" + esc(t.title) + "</span></button>";
-    }).join("") +
-    '<button type="button" data-tab="hub" aria-label="Приложения">' + dockIcon("hub") + "<span>Hub</span></button>";
+    '<button type="button" data-tab="home" aria-label="Начало"><span class="nda-tabdock-cap">' + dockIcon("home") + "</span></button>" +
+    '<i class="nda-tabdock-div" aria-hidden="true"></i>' +
+    '<button type="button" data-tab="dot" aria-label="Dot"><span class="nda-tabdock-cap">' + dockIcon("dot") + "</span></button>" +
+    '<i class="nda-tabdock-div" aria-hidden="true"></i>' +
+    '<button type="button" data-tab="hub" aria-label="Още"><span class="nda-tabdock-cap">' + dockIcon("hub") + "</span></button>";
   dock.onclick = (e) => {
     const b = e.target.closest("[data-tab]"); if (!b) return;
     const tab = b.getAttribute("data-tab");
-    if (tab === "home") { setTab(win, "home"); if (ctx.hidePage) ctx.hidePage(win); win.classList.remove("nda-hub-open"); return; }
+    if (tab === "home") { setTab(win, "home"); if (ctx.hidePage) ctx.hidePage(win); win.classList.remove("nda-hub-open", "nda-dot-open"); return; }
     if (tab === "dot") { setTab(win, "dot"); if (ctx.showDot) ctx.showDot(); return; }
     if (tab === "hub") { showHub(win, ctx); return; }
-    const pin = b.getAttribute("data-pin");
-    if (pin) openTile(win, ctx, pin);
   };
   const page = win.querySelector(".nda-page");
   const open = page && !page.hidden;
   if (!open) setTab(win, "home");
-  else if (page.classList.contains("nda-dot-page")) setTab(win, "dot");
+  else if (page.classList.contains("nda-dot-page") || page.classList.contains("nda-dot-sapphire-page")) setTab(win, "dot");
   else setTab(win, "hub");
 }
 

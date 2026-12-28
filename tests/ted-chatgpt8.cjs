@@ -62,6 +62,15 @@ async function openPage(browser, size) {
   await ctx.route("**/*", (route) => {
     const req = route.request(), url = new URL(req.url());
     if (url.origin !== host) return route.abort();
+    if (url.pathname === "/api/agents" || url.pathname.startsWith("/api/agents/")) {
+      if (req.method() === "GET") return route.fulfill({ json: { ok: true, agents: LIVE_AGENTS } });
+      let body = {};
+      try { body = req.postDataJSON() || {}; } catch (e) {}
+      if (url.pathname.endsWith("/message") || url.searchParams.get("op") === "message") {
+        return route.fulfill({ json: { ok: true, reply: "Получено.", text: "Получено." } });
+      }
+      return route.fulfill({ json: { ok: true, agent: Object.assign({ id: body.id || "new-dot", name: body.name || "DOT", avatar_shape: body.avatar_shape, avatar_color: body.avatar_color, hidden: !!body.hidden }, body) } });
+    }
     if (url.pathname === "/api/assistant") {
       let body = {};
       try { body = req.postDataJSON() || {}; } catch (e) {}
@@ -170,7 +179,27 @@ async function auditSubpage(page, size, act) {
   });
   assert.equal(info.pageHidden, false, size.join("x") + " " + act + " page hidden");
   assert.match(String(info.pageParent), /nda-main/, size.join("x") + " " + act + " page not in main: " + info.pageParent);
-  if (act === "plugins") {
+  if (act === "dot") {
+    const dot = await page.evaluate(() => {
+      const pageEl = document.querySelector(".nda-page");
+      const title = pageEl && pageEl.querySelector(".nda-mydots h1");
+      const list = pageEl && pageEl.querySelector("[data-list]");
+      const search = pageEl && pageEl.querySelector("[data-dots-search]");
+      const plus = pageEl && pageEl.querySelector("[data-new] img");
+      return {
+        title: title && title.textContent,
+        list: !!list,
+        search: search && search.getAttribute("placeholder"),
+        plus: plus && plus.getAttribute("src"),
+        sapphire: pageEl && pageEl.classList.contains("nda-dot-sapphire-page")
+      };
+    });
+    assert.ok(dot.sapphire, size.join("x") + " dot sapphire page missing");
+    assert.equal(dot.title, "Моите DOT", size.join("x") + " Моите DOT title missing");
+    assert.ok(dot.list, size.join("x") + " Моите DOT list missing");
+    assert.ok(dot.search, size.join("x") + " Моите DOT search missing");
+    assert.match(String(dot.plus), /add-icon\.png/, size.join("x") + " plus button missing");
+  } else if (act === "plugins") {
     assert.ok(info.backColor && nearRgb(info.backColor, [255, 255, 255], 20), size.join("x") + " plugins close color " + info.backColor);
   } else {
     assert.ok(nearRgb(info.pageBg, [251, 246, 236], 8), size.join("x") + " " + act + " opaque ivory " + info.pageBg);
@@ -185,7 +214,7 @@ async function auditSubpage(page, size, act) {
     assert.match(String(info.sideBg), /twilight-villa-(?:pool(?:-desktop)?|sidebar)\.webp/, size.join("x") + " " + act + " ivory sidebar " + info.sideBg);
     assert.ok(nearRgb(info.navColor, [255, 255, 255], 20) || nearRgb(info.navColor, [38, 22, 18], 8) || nearRgb(info.navColor, [107, 13, 40], 12), size.join("x") + " " + act + " nav color " + info.navColor);
   }
-  if (act === "dot" || act === "agents") {
+  if (act === "agents") {
     assert.ok(info.imgs.length >= 5, size.join("x") + " " + act + " avatars missing");
     info.imgs.forEach((img) => {
       assert.ok(img.naturalWidth > 0, size.join("x") + " avatar failed " + img.src);
@@ -241,7 +270,12 @@ async function runSize(browser, size) {
         assert.notEqual(foot, "none", size.join("x") + " " + act + " composer hidden on chat");
       }
       if (SUBPAGES.has(act)) {
-        await page.locator(".nda-page [data-back]").click();
+        if (act === "dot") {
+          if (size[0] < 900) await page.locator('.nda-tabdock [data-tab="home"]').click();
+          else await page.locator('.nda-side [data-act="new"]:not(.nda-glass-pill)').first().click({ force: true });
+        } else {
+          await page.locator(".nda-page [data-back]").click();
+        }
         await page.waitForTimeout(200);
         const foot = await page.evaluate(() => getComputedStyle(document.querySelector(".nda-foot")).display);
         assert.notEqual(foot, "none", size.join("x") + " composer not restored after " + act);

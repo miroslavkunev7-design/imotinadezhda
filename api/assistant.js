@@ -383,6 +383,10 @@ module.exports = async (req, res) => {
       }
     }
   } catch (e) { rateUnavailable = true; /* Preserve ordinary CRM chat availability. */ }
+  if (req.method === "GET" || req.method === "DELETE" || req.method === "POST") {
+    const agentsUrl = new URL(req.url, "https://imotinadezhda.bg");
+    if (agentsUrl.searchParams.get("agents_rest") === "1") return require("./_agents-http.js").handleAgents(req, res);
+  }
   if (req.method === "GET" || req.method === "DELETE") {
     const memUrl = new URL(req.url, "https://imotinadezhda.bg");
     if ((memUrl.searchParams.get("action") || "") === "memories") return require("./_memories-http.js").handle(req, res);

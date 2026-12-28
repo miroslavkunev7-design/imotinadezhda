@@ -12316,3 +12316,832 @@ html body .nda-win .nda-c .nda-lv span {
     grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
   }
 }
+
+/* v=27chatgpt27-lg38 — Dot sapphire page + 3-slot liquid-glass bottom dock */
+html body .nda-win .nda-tabdock.nda-sapphire-dock,
+html body .nda-win .nda-tabdock {
+  position: absolute !important;
+  left: 50% !important;
+  right: auto !important;
+  bottom: calc(10px + env(safe-area-inset-bottom, 0px)) !important;
+  transform: translateX(-50%) !important;
+  z-index: 36 !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-evenly !important;
+  gap: 0 !important;
+  width: min(68%, 280px) !important;
+  max-width: 280px !important;
+  min-height: 60px !important;
+  height: 60px !important;
+  padding: 4px 10px !important;
+  border-radius: 999px !important;
+  border: 1px solid rgba(232, 244, 255, 0.55) !important;
+  background: linear-gradient(160deg, rgba(225, 237, 255, 0.28), rgba(96, 122, 200, 0.16) 55%, rgba(201, 218, 255, 0.22)) !important;
+  box-shadow: inset 0 1px 5px rgba(255, 255, 255, 0.28), 0 4px 16px rgba(4, 17, 51, 0.28) !important;
+  backdrop-filter: blur(16px) saturate(140%) !important;
+  -webkit-backdrop-filter: blur(16px) saturate(140%) !important;
+  overflow: visible !important;
+  box-sizing: border-box !important;
+}
+html body .nda-win .nda-tabdock button {
+  flex: 1 1 0 !important;
+  min-width: 0 !important;
+  height: 52px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+  color: #fff !important;
+  display: grid !important;
+  place-items: center !important;
+  border-radius: 999px !important;
+}
+html body .nda-win .nda-tabdock button span:not(.nda-tabdock-cap) {
+  display: none !important;
+}
+html body .nda-win .nda-tabdock .nda-tabdock-cap {
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+}
+html body .nda-win .nda-tabdock button svg,
+html body .nda-win .nda-tabdock .nda-tabdock-ico {
+  width: 26px !important;
+  height: 26px !important;
+  object-fit: contain;
+  display: block;
+}
+html body .nda-win .nda-tabdock .nda-tabdock-robot {
+  width: 46px;
+  height: 46px;
+  object-fit: contain;
+  display: block;
+  filter: drop-shadow(0 0 8px rgba(80, 190, 255, 0.55));
+}
+html body .nda-win .nda-tabdock .nda-tabdock-div {
+  width: 1px;
+  height: 28px;
+  flex: 0 0 1px;
+  background: rgba(225, 237, 255, 0.45);
+}
+html body .nda-win .nda-tabdock button.on {
+  background: transparent !important;
+  color: #fff !important;
+}
+html body .nda-win .nda-tabdock button.on .nda-tabdock-cap {
+  width: 62px;
+  height: 50px;
+  background: radial-gradient(ellipse at 50% 80%, rgba(0, 191, 255, 0.42), rgba(21, 83, 170, 0.45) 65%, rgba(7, 40, 113, 0.65));
+  border: 1px solid rgba(75, 211, 255, 0.65);
+  box-shadow: inset 0 0 12px rgba(45, 180, 255, 0.25), 0 0 16px rgba(20, 136, 255, 0.45);
+}
+@media (max-width: 899px) {
+  html body .nda-win .nda-tabdock,
+  html body .nda-win .nda-tabdock.nda-sapphire-dock {
+    display: flex !important;
+  }
+  html body .nda-win.nda-gpt .nda-foot,
+  html body .nda-win.tg-app .nda-foot {
+    padding: 4px 0 calc(92px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+  html body .nda-win .nda-disclaimer {
+    margin: 6px auto 0 !important;
+    padding-bottom: 2px !important;
+  }
+  html body .nda-win .nda-page {
+    bottom: calc(78px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+  html body .nda-win .nda-plus {
+    bottom: calc(148px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+}
+@media (min-width: 900px) {
+  html body .nda-win .nda-tabdock,
+  html body .nda-win .nda-tabdock.nda-sapphire-dock {
+    display: none !important;
+  }
+  html body .nda-win .nda-main > .nda-plus {
+    left: auto !important;
+    right: max(24px, calc((100% - 820px) / 2)) !important;
+    bottom: 92px !important;
+    top: auto !important;
+    width: min(360px, calc(100% - 48px)) !important;
+  }
+}
+
+html body .nda-win.nda-dot-open .nda-h,
+html body .nda-win.nda-dot-open .nda-home,
+html body .nda-win.nda-dot-open .nda-list,
+html body .nda-win.nda-dot-open .nda-foot,
+html body .nda-win.nda-dot-open .nda-jump,
+html body .nda-win.nda-dot-open .nda-disclaimer {
+  display: none !important;
+}
+html body .nda-win.nda-gpt.nda-dot-open,
+html body .nda-win.nda-dot-open .nda-main,
+html body .nda-win .nda-page.nda-dot-sapphire-page,
+html body .nda-win.nda-gpt .nda-main:has(.nda-dot-sapphire-page:not([hidden])) {
+  background-color: #071748 !important;
+  background-image: url("/mobile/assets/dot/wallpaper-clean-852x1846.webp") !important;
+  background-size: cover !important;
+  background-position: center center !important;
+  background-repeat: no-repeat !important;
+  color: #f9fbff !important;
+}
+html body .nda-win .nda-page.nda-dot-sapphire-page {
+  top: 0 !important;
+  bottom: 0 !important;
+  left: 0 !important;
+  right: 0 !important;
+  padding: 0 !important;
+  overflow: hidden !important;
+  opacity: 1 !important;
+  background-color: transparent !important;
+}
+html body .nda-win .nda-dot-sapphire {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: calc(10px + env(safe-area-inset-top, 0px)) 0 calc(82px + env(safe-area-inset-bottom, 0px));
+  box-sizing: border-box;
+  color: #f9fbff;
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+html body .nda-win .nda-dot-topbar {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 54px 1fr 54px;
+  align-items: start;
+  justify-items: center;
+  padding: calc(8px + env(safe-area-inset-top, 0px)) 16px 0;
+  box-sizing: border-box;
+}
+html body .nda-win .nda-dot-topbar .nda-dot-glass-btn:first-child { justify-self: start; }
+html body .nda-win .nda-dot-topbar .nda-dot-glass-btn:last-child { justify-self: end; }
+html body .nda-win .nda-dot-glass-btn,
+html body .nda-win .nda-dot-plusglass {
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  border: 1px solid rgba(232, 244, 255, 0.6);
+  background: linear-gradient(160deg, rgba(225, 237, 255, 0.22), rgba(96, 122, 200, 0.11) 55%, rgba(201, 218, 255, 0.17));
+  box-shadow: inset 0 1px 5px rgba(255, 255, 255, 0.25), 0 4px 14px rgba(4, 17, 51, 0.24);
+  backdrop-filter: blur(15px) saturate(135%);
+  -webkit-backdrop-filter: blur(15px) saturate(135%);
+  display: grid;
+  place-items: center;
+  padding: 0;
+  color: #fff;
+}
+html body .nda-win .nda-dot-glass-btn svg,
+html body .nda-win .nda-dot-plusglass svg,
+html body .nda-win .nda-dot-mic svg,
+html body .nda-win .nda-dot-glass-btn img,
+html body .nda-win .nda-dot-plusglass img,
+html body .nda-win .nda-dot-mic img {
+  width: 24px;
+  height: 24px;
+  object-fit: contain;
+  display: block;
+}
+html body .nda-win .nda-dot-hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-top: 2px;
+}
+html body .nda-win .nda-dot-hero-btn {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  width: 168px;
+  height: 148px;
+  margin-top: -10px;
+}
+html body .nda-win .nda-dot-hero-btn img {
+  width: 168px;
+  height: 148px;
+  object-fit: contain;
+  display: block;
+  filter: drop-shadow(0 0 18px rgba(70, 170, 255, 0.62));
+}
+html body .nda-win .nda-dot-namepill {
+  margin-top: 2px;
+  min-width: 148px;
+  padding: 8px 22px;
+  border-radius: 999px;
+  border: 1px solid rgba(232, 244, 255, 0.55);
+  background: linear-gradient(160deg, rgba(225, 237, 255, 0.22), rgba(96, 122, 200, 0.11) 55%, rgba(201, 218, 255, 0.17));
+  box-shadow: inset 0 1px 5px rgba(255, 255, 255, 0.25), 0 4px 14px rgba(4, 17, 51, 0.24);
+  backdrop-filter: blur(14px) saturate(135%);
+  -webkit-backdrop-filter: blur(14px) saturate(135%);
+  color: #f9fbff;
+  font: 600 18px/1.2 system-ui, -apple-system, "Segoe UI", sans-serif;
+  text-align: center;
+}
+html body .nda-win .nda-dot-panel {
+  width: 87%;
+  max-width: 420px;
+  margin: 12px auto 0;
+  min-height: 248px;
+  max-height: min(42vh, 292px);
+  overflow: auto;
+  padding: 20px 22px;
+  box-sizing: border-box;
+  border-radius: 22px;
+  border: 1px solid rgba(232, 244, 255, 0.55);
+  background: linear-gradient(140deg, rgba(186, 214, 255, 0.22), rgba(18, 42, 110, 0.34));
+  box-shadow: inset 0 1px 5px rgba(255, 255, 255, 0.25), 0 4px 14px rgba(4, 17, 51, 0.24);
+  backdrop-filter: blur(14px) saturate(135%);
+  -webkit-backdrop-filter: blur(14px) saturate(135%);
+  color: #f9fbff;
+}
+html body .nda-win .nda-dot-panel p {
+  margin: 0 0 14px;
+  color: #f9fbff !important;
+  font: 400 19px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+html body .nda-win .nda-dot-panel p:last-child { margin-bottom: 0; }
+html body .nda-win .nda-dot-panel p.u { opacity: 0.92; }
+html body .nda-win .nda-dot-composer {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: calc(80px + env(safe-area-inset-bottom, 0px));
+  width: 94%;
+  max-width: 430px;
+  min-height: 56px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px 6px 6px;
+  box-sizing: border-box;
+  border-radius: 999px;
+  border: 1px solid rgba(232, 244, 255, 0.55);
+  background: linear-gradient(160deg, rgba(225, 237, 255, 0.22), rgba(96, 122, 200, 0.11) 55%, rgba(201, 218, 255, 0.17));
+  box-shadow: inset 0 1px 5px rgba(255, 255, 255, 0.25), 0 4px 14px rgba(4, 17, 51, 0.24);
+  backdrop-filter: blur(14px) saturate(135%);
+  -webkit-backdrop-filter: blur(14px) saturate(135%);
+}
+html body .nda-win .nda-dot-plusglass {
+  width: 42px;
+  height: 42px;
+  flex: 0 0 42px;
+}
+html body .nda-win .nda-dot-composer-div {
+  width: 1px;
+  height: 26px;
+  background: rgba(225, 237, 255, 0.5);
+  flex: 0 0 1px;
+}
+html body .nda-win .nda-dot-composer input {
+  flex: 1 1 auto;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: #f9fbff;
+  font: 500 18px/1.3 system-ui, -apple-system, "Segoe UI", sans-serif;
+  outline: none;
+}
+html body .nda-win .nda-dot-composer input::placeholder {
+  color: rgba(249, 251, 255, 0.78);
+}
+html body .nda-win .nda-dot-mic,
+html body .nda-win .nda-dot-send {
+  width: 40px;
+  height: 40px;
+  border: 0;
+  background: transparent;
+  color: #fff;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  font: 700 20px/1 system-ui, sans-serif;
+}
+html body .nda-win .nda-dot-picker {
+  position: absolute;
+  inset: 0;
+  z-index: 90;
+  background: rgba(7, 18, 46, 0.46);
+  display: grid;
+  place-items: end center;
+  padding: 16px 12px calc(88px + env(safe-area-inset-bottom, 0px));
+}
+html body .nda-win .nda-dot-picker[hidden] { display: none !important; }
+html body .nda-win .nda-dot-picker-card {
+  width: min(420px, 100%);
+  max-height: 62vh;
+  overflow: auto;
+  border-radius: 22px;
+  border: 1px solid rgba(232, 244, 255, 0.55);
+  background: linear-gradient(160deg, rgba(18, 36, 86, 0.82), rgba(8, 18, 52, 0.9));
+  backdrop-filter: blur(16px) saturate(135%);
+  padding: 14px;
+  color: #f9fbff;
+}
+html body .nda-win .nda-dot-picker-card header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+html body .nda-win .nda-dot-picker-card header button {
+  border: 0;
+  background: transparent;
+  color: #fff;
+  font-size: 24px;
+}
+html body .nda-win .nda-dot-picker-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+html body .nda-win .nda-dot-pick {
+  border: 1px solid rgba(232, 244, 255, 0.28);
+  background: rgba(255, 255, 255, 0.08);
+  border-radius: 14px;
+  color: #f9fbff;
+  padding: 8px 4px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  font: 600 11px/1.2 system-ui, sans-serif;
+}
+html body .nda-win .nda-dot-pick.on {
+  border-color: rgba(75, 211, 255, 0.75);
+  box-shadow: 0 0 12px rgba(20, 136, 255, 0.38);
+}
+html body .nda-win .nda-dot-pick img {
+  width: 48px;
+  height: 48px;
+  object-fit: contain;
+}
+@media (min-width: 900px) {
+  html body .nda-win.nda-gpt.nda-dot-open,
+  html body .nda-win.nda-dot-open .nda-main,
+  html body .nda-win .nda-page.nda-dot-sapphire-page,
+  html body .nda-win.nda-gpt .nda-main:has(.nda-dot-sapphire-page:not([hidden])) {
+    background-image: url("/mobile/assets/twilight-villa-pool-desktop.webp") !important;
+  }
+  html body .nda-win .nda-dot-sapphire {
+    max-width: 430px;
+    margin: 0 auto;
+    padding-bottom: 28px;
+  }
+  html body .nda-win .nda-dot-composer {
+    bottom: 24px;
+  }
+  html body .nda-win .nda-page.nda-dot-sapphire-page {
+    bottom: 0 !important;
+  }
+}
+html body .nda-win .nda-page.nda-dot-sapphire-page::before,
+html body .nda-win .nda-page.nda-dot-sapphire-page::after {
+  content: none !important;
+  display: none !important;
+  background: none !important;
+  background-image: none !important;
+}
+html body .nda-win .nda-page.nda-dot-sapphire-page,
+html body .nda-win .nda-page.nda-dot-sapphire-page p,
+html body .nda-win .nda-page.nda-dot-sapphire-page .nda-dot-namepill,
+html body .nda-win .nda-page.nda-dot-sapphire-page input,
+html body .nda-win .nda-page.nda-dot-sapphire-page button {
+  color: #f9fbff !important;
+  -webkit-text-fill-color: #f9fbff !important;
+}
+html body .nda-win .nda-page.nda-dot-sapphire-page input,
+html body .nda-win .nda-page.nda-dot-sapphire-page input[data-dot-input] {
+  background: transparent !important;
+  background-color: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  color: #f9fbff !important;
+  -webkit-text-fill-color: #f9fbff !important;
+}
+html body .nda-win .nda-page.nda-dot-sapphire-page input::placeholder {
+  color: rgba(249, 251, 255, 0.92) !important;
+  -webkit-text-fill-color: rgba(249, 251, 255, 0.92) !important;
+  opacity: 1 !important;
+  font-size: 18px !important;
+  font-weight: 500 !important;
+}
+html body .nda-win .nda-dot-hero-btn,
+html body .nda-win .nda-dot-hero-btn img {
+  width: 168px !important;
+  height: 148px !important;
+}
+html body .nda-win .nda-dot-panel {
+  min-height: 248px !important;
+  max-height: min(42vh, 292px) !important;
+}
+html body .nda-win .nda-dot-sapphire {
+  z-index: 2;
+}
+
+/* v=27chatgpt27-lg38 — Моите DOT + Нов DOT */
+html body .nda-win .nda-mydots {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  padding: calc(6px + env(safe-area-inset-top, 0px)) 16px calc(86px + env(safe-area-inset-bottom, 0px));
+  box-sizing: border-box;
+  color: #f9fbff;
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+html body .nda-win .nda-mydots-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+html body .nda-win .nda-mydots-mk,
+html body .nda-win .nda-mydots-add,
+html body .nda-win .nda-newdot-close {
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  border: 1px solid rgba(232, 244, 255, 0.6);
+  background: linear-gradient(160deg, rgba(225, 237, 255, 0.22), rgba(96, 122, 200, 0.11) 55%, rgba(201, 218, 255, 0.17));
+  box-shadow: inset 0 1px 5px rgba(255, 255, 255, 0.25), 0 4px 14px rgba(4, 17, 51, 0.24);
+  backdrop-filter: blur(15px) saturate(135%);
+  -webkit-backdrop-filter: blur(15px) saturate(135%);
+  color: #f9fbff !important;
+  -webkit-text-fill-color: #f9fbff !important;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  font: 700 18px/1 system-ui, sans-serif;
+}
+html body .nda-win .nda-mydots-add img,
+html body .nda-win .nda-newdot-close img {
+  width: 22px;
+  height: 22px;
+  object-fit: contain;
+}
+html body .nda-win .nda-mydots h1 {
+  margin: 8px 4px 8px;
+  font: 750 27px/1.05 system-ui, -apple-system, "Segoe UI", sans-serif;
+  letter-spacing: -0.03em;
+  color: #f9fbff !important;
+  -webkit-text-fill-color: #f9fbff !important;
+}
+html body .nda-win .nda-mydots-card,
+html body .nda-win .nda-mydots-hidden-list {
+  border-radius: 24px;
+  border: 1px solid rgba(232, 244, 255, 0.55);
+  background: linear-gradient(145deg, rgba(86, 132, 230, 0.28), rgba(12, 42, 128, 0.62));
+  backdrop-filter: blur(16px) saturate(135%);
+  -webkit-backdrop-filter: blur(16px) saturate(135%);
+  box-shadow: inset 0 1px 5px rgba(255, 255, 255, 0.22), 0 8px 22px rgba(4, 17, 51, 0.28);
+  overflow: hidden;
+  max-height: none;
+}
+html body .nda-win .nda-mydots-row {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 52px 1fr auto;
+  align-items: center;
+  gap: 10px;
+  min-height: 63px;
+  height: 63px;
+  padding: 8px 14px;
+  border: 0;
+  border-bottom: 1px solid rgba(218, 231, 255, 0.42);
+  background: transparent !important;
+  color: #f9fbff !important;
+  text-align: left;
+}
+html body .nda-win .nda-mydots-row:last-child { border-bottom: 0; }
+html body .nda-win .nda-mydot-avatar {
+  width: 47px;
+  height: 47px;
+  object-fit: contain;
+  display: block;
+  filter: drop-shadow(0 0 8px rgba(80, 180, 255, 0.35));
+}
+html body .nda-win .nda-mydots-meta {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+html body .nda-win .nda-mydots-meta b {
+  font: 700 16px/1.15 system-ui, sans-serif;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: #f9fbff !important;
+  -webkit-text-fill-color: #f9fbff !important;
+}
+html body .nda-win .nda-mydots-meta small,
+html body .nda-win .nda-mydots-row time {
+  color: #d3ddf2 !important;
+  -webkit-text-fill-color: #d3ddf2 !important;
+  font: 500 13px/1.2 system-ui, sans-serif;
+}
+html body .nda-win .nda-mydots-meta small {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+html body .nda-win .nda-mydots-row time { align-self: start; padding-top: 2px; }
+html body .nda-win .nda-mydots-empty {
+  margin: 18px;
+  color: #d3ddf2 !important;
+}
+html body .nda-win .nda-mydots-hidden {
+  align-self: flex-start;
+  margin: 8px 6px 0;
+  border: 0;
+  background: transparent !important;
+  color: #f9fbff !important;
+  -webkit-text-fill-color: #f9fbff !important;
+  font: 600 16px/1.2 system-ui, sans-serif;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0;
+}
+html body .nda-win .nda-mydots-hidden img { width: 12px; height: 16px; object-fit: contain; }
+html body .nda-win .nda-mydots-hidden-list { margin-top: 8px; max-height: 160px; }
+html body .nda-win .nda-mydots-search {
+  margin-top: auto;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 52px;
+  padding: 0 16px;
+  border-radius: 999px;
+  border: 1px solid rgba(232, 244, 255, 0.55);
+  background: linear-gradient(160deg, rgba(225, 237, 255, 0.22), rgba(96, 122, 200, 0.11) 55%, rgba(201, 218, 255, 0.17));
+  box-shadow: inset 0 1px 5px rgba(255, 255, 255, 0.25), 0 4px 14px rgba(4, 17, 51, 0.24);
+  backdrop-filter: blur(14px) saturate(135%);
+}
+html body .nda-win .nda-mydots-search img { width: 22px; height: 22px; object-fit: contain; }
+html body .nda-win .nda-mydots-search i {
+  width: 1px;
+  height: 24px;
+  background: rgba(225, 237, 255, 0.5);
+}
+html body .nda-win .nda-page.nda-dot-sapphire-page input[data-dots-search],
+html body .nda-win .nda-mydots-search input {
+  flex: 1;
+  min-width: 0;
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: #f9fbff !important;
+  -webkit-text-fill-color: #f9fbff !important;
+  font: 500 16px/1.3 system-ui, sans-serif !important;
+  outline: none;
+}
+html body .nda-win .nda-page.nda-dot-sapphire-page input[data-dots-search]::placeholder {
+  color: rgba(249, 251, 255, 0.78) !important;
+  -webkit-text-fill-color: rgba(249, 251, 255, 0.78) !important;
+  font-size: 16px !important;
+}
+html body .nda-win .nda-dot-chat .nda-dot-glass-btn[data-dot-back] {
+  font: 700 32px/1 system-ui, sans-serif;
+  color: #fff !important;
+}
+html body .nda-win .nda-dot-handoff {
+  display: inline-block;
+  margin: 0 8px 6px 0;
+  padding: 3px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(232, 244, 255, 0.5);
+  background: rgba(255, 255, 255, 0.12);
+  font: 600 12px/1.3 system-ui, sans-serif;
+}
+html body .nda-win .nda-newdot-modal,
+html body .nda-win .nda-dot-handoff-sheet,
+html body .nda-win .nda-dot-plus-menu {
+  position: absolute;
+  inset: 0;
+  z-index: 80;
+  display: grid;
+  place-items: center;
+  padding: 10px 12px calc(78px + env(safe-area-inset-bottom, 0px));
+  background: rgba(7, 18, 56, 0.28);
+  backdrop-filter: blur(10px) saturate(120%);
+  -webkit-backdrop-filter: blur(10px) saturate(120%);
+}
+html body .nda-win .nda-newdot-modal[hidden],
+html body .nda-win .nda-dot-handoff-sheet[hidden],
+html body .nda-win .nda-dot-plus-menu[hidden] { display: none !important; }
+html body .nda-win .nda-newdot-card {
+  width: min(94%, 390px);
+  max-height: calc(100% - 8px);
+  overflow: auto;
+  box-sizing: border-box;
+  padding: 12px 14px 10px;
+  color: #f7fbff;
+  border-radius: 32px;
+  border: 1.5px solid rgba(224, 240, 255, 0.6);
+  background: linear-gradient(155deg, rgba(102, 144, 230, 0.38), rgba(33, 75, 171, 0.32) 44%, rgba(147, 176, 227, 0.24));
+  backdrop-filter: blur(16px) saturate(135%);
+  box-shadow: inset 0 1px 5px rgba(255, 255, 255, 0.28), 0 18px 30px rgba(0, 0, 45, 0.28);
+}
+html body .nda-win .nda-newdot-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+html body .nda-win .nda-newdot-head h2 {
+  margin: 0;
+  font: 750 32px/1 system-ui, sans-serif;
+  color: #f7fbff !important;
+  -webkit-text-fill-color: #f7fbff !important;
+}
+html body .nda-win .nda-newdot-preview {
+  display: block;
+  width: 118px;
+  height: 118px;
+  object-fit: contain;
+  margin: 2px auto 0;
+  filter: drop-shadow(0 0 16px rgba(70, 170, 255, 0.55));
+}
+html body .nda-win .nda-newdot-label {
+  display: block;
+  margin: 4px 2px 4px;
+  font: 650 16px/1.2 system-ui, sans-serif;
+  color: #f7fbff !important;
+  -webkit-text-fill-color: #f7fbff !important;
+}
+html body .nda-win .nda-newdot-name {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 42px;
+  border: 1.5px solid rgba(224, 240, 255, 0.6) !important;
+  border-radius: 999px !important;
+  color: #f7fbff !important;
+  -webkit-text-fill-color: #f7fbff !important;
+  background: linear-gradient(180deg, rgba(164, 193, 245, 0.29), rgba(84, 118, 200, 0.29)) !important;
+  font: 500 16px/1.2 system-ui, sans-serif !important;
+  padding: 0 16px !important;
+}
+html body .nda-win .nda-newdot-name::placeholder {
+  color: #c8d6fa !important;
+  -webkit-text-fill-color: #c8d6fa !important;
+}
+html body .nda-win .nda-newdot-shapes {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+html body .nda-win .nda-newdot-shape {
+  position: relative;
+  aspect-ratio: 1.25 / 1;
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  min-height: 0;
+  height: auto;
+  padding: 0;
+  overflow: hidden;
+  border-radius: 20%;
+  border: 1.4px solid rgba(208, 229, 255, 0.44);
+  background: linear-gradient(150deg, rgba(153, 177, 232, 0.23), rgba(43, 76, 151, 0.27));
+}
+html body .nda-win .nda-newdot-shape.on {
+  border: 3px solid #fff;
+}
+html body .nda-win .nda-newdot-shape img {
+  position: absolute;
+  inset: 3%;
+  width: 94%;
+  height: 94%;
+  margin: auto;
+  object-fit: contain;
+}
+html body .nda-win .nda-newdot-colors {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+}
+html body .nda-win .nda-newdot-swatch {
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.72);
+  background: radial-gradient(ellipse at 29% 14%, #fff9 0%, transparent 25%), radial-gradient(ellipse at 40% 42%, var(--swatch), color-mix(in srgb, var(--swatch), #06165f 33%));
+  display: grid;
+  place-items: center;
+  padding: 0;
+}
+html body .nda-win .nda-newdot-swatch.on { border: 3px solid #fff; }
+html body .nda-win .nda-newdot-swatch img { width: 16px; height: 16px; }
+html body .nda-win .nda-newdot-custom {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 10px 0 6px;
+  border: 0;
+  background: transparent !important;
+  color: #f7fbff !important;
+  -webkit-text-fill-color: #f7fbff !important;
+  font: 600 16px/1.2 system-ui, sans-serif;
+  padding: 0;
+}
+html body .nda-win .nda-newdot-custom img { width: 32px; height: 32px; object-fit: contain; }
+html body .nda-win .nda-newdot-custom i {
+  width: 1px;
+  height: 28px;
+  background: rgba(255, 255, 255, 0.7);
+}
+html body .nda-win .nda-newdot-picker {
+  position: absolute !important;
+  width: 1px !important;
+  height: 1px !important;
+  opacity: 0 !important;
+  pointer-events: none;
+}
+html body .nda-win .nda-newdot-create {
+  width: 100%;
+  margin-top: 8px;
+  border: 2px solid rgba(215, 247, 255, 0.9);
+  background: linear-gradient(#1b61d6, #05359b 60%, #0f54bf) !important;
+  border-radius: 999px;
+  font: 700 20px/1.2 system-ui, sans-serif;
+  color: #fff !important;
+  -webkit-text-fill-color: #fff !important;
+  padding: 12px 16px;
+  box-shadow: inset 0 -3px 14px #46baff80, 0 0 13px #49b0ff55;
+}
+html body .nda-win .nda-newdot-status {
+  min-height: 16px;
+  margin: 6px 0 0;
+  font-size: 13px;
+  color: #d3ddf2 !important;
+}
+html body .nda-win .nda-dot-handoff-card,
+html body .nda-win .nda-dot-plus-card {
+  width: min(92%, 360px);
+  border-radius: 22px;
+  border: 1px solid rgba(232, 244, 255, 0.55);
+  background: linear-gradient(160deg, rgba(18, 36, 86, 0.88), rgba(8, 18, 52, 0.92));
+  padding: 14px;
+  color: #f9fbff;
+}
+html body .nda-win .nda-dot-handoff-card header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+}
+html body .nda-win .nda-dot-handoff-card header button,
+html body .nda-win .nda-dot-plus-card button,
+html body .nda-win .nda-dot-handoff-list button {
+  width: 100%;
+  border: 0;
+  background: transparent !important;
+  color: #f9fbff !important;
+  text-align: left;
+  padding: 10px 6px;
+  font: 600 16px/1.2 system-ui, sans-serif;
+}
+html body .nda-win .nda-dot-handoff-list button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+html body .nda-win .nda-dot-mention {
+  position: absolute;
+  left: 48px;
+  right: 48px;
+  bottom: 58px;
+  z-index: 5;
+  border-radius: 14px;
+  border: 1px solid rgba(232, 244, 255, 0.45);
+  background: rgba(8, 22, 64, 0.92);
+  padding: 6px;
+}
+html body .nda-win .nda-dot-mention button {
+  display: block;
+  width: 100%;
+  border: 0;
+  background: transparent !important;
+  color: #fff !important;
+  text-align: left;
+  padding: 8px;
+}
+@media (min-width: 900px) {
+  html body .nda-win .nda-mydots {
+    max-width: 430px;
+    margin: 0 auto;
+    padding-bottom: 28px;
+  }
+  html body .nda-win .nda-newdot-modal,
+  html body .nda-win .nda-dot-handoff-sheet,
+  html body .nda-win .nda-dot-plus-menu {
+    padding-bottom: 24px;
+  }
+}
