@@ -146,7 +146,7 @@ async function sideBySide(leftPath, rightPath, outPath, width, height) {
     const title = document.querySelector(".nda-mydots h1");
     const rows = [...document.querySelectorAll(".nda-mydots-card .nda-mydots-row")].map((el) => {
       const r = el.getBoundingClientRect();
-      const av = el.querySelector("img").getBoundingClientRect();
+      const av = el.querySelector(".nda-mydot-avatar").getBoundingClientRect();
       return { h: r.height, bottom: r.bottom, av: av.width };
     });
     return {
@@ -183,18 +183,18 @@ async function sideBySide(leftPath, rightPath, outPath, width, height) {
   await page.waitForSelector(".nda-newdot-card");
   const modal = await page.evaluate(() => ({
     title: document.querySelector(".nda-newdot-head h2") && document.querySelector(".nda-newdot-head h2").textContent,
-    shapes: document.querySelectorAll("[data-shape]").length,
-    colors: document.querySelectorAll("[data-color]").length,
-    preview: document.querySelector("[data-preview]") && document.querySelector("[data-preview]").getAttribute("src"),
+    shapes: document.querySelectorAll(".nda-newdot-shape").length,
+    colors: document.querySelectorAll(".nda-newdot-swatch").length,
+    preview: document.querySelector("[data-preview]") && (document.querySelector("[data-preview]").getAttribute("data-shape") || document.querySelector("[data-preview]").getAttribute("src")),
     create: document.querySelector(".nda-newdot-create") && document.querySelector(".nda-newdot-create").textContent.trim()
   }));
   assert.equal(modal.title, "Нов DOT");
   assert.equal(modal.shapes, 6);
   assert.equal(modal.colors, 7);
-  assert.match(modal.preview, /trim\/robot\.webp/);
+  assert.match(String(modal.preview), /robot|trim\/robot\.webp/);
   assert.equal(modal.create, "Създай DOT");
   const modalLayout = await page.evaluate(() => {
-    const preview = document.querySelector("[data-preview]").getBoundingClientRect();
+    const preview = document.querySelector("[data-preview], [data-preview-host]").getBoundingClientRect();
     const label = document.querySelector(".nda-newdot-label").getBoundingClientRect();
     const tile = document.querySelector(".nda-newdot-shape").getBoundingClientRect();
     const icon = document.querySelector(".nda-newdot-shape img").getBoundingClientRect();
@@ -221,14 +221,14 @@ async function sideBySide(leftPath, rightPath, outPath, width, height) {
     { input: liveModal, left: 376, top: 0 }
   ]).png().toFile(path.join(OUT, "compare-new-dot-modal-side-by-side.png"));
 
-  await page.locator('[data-shape="star"]').click();
-  await page.locator('[data-color="#FF9309"]').click();
+  await page.locator('.nda-newdot-shape[data-shape="star"]').click();
+  await page.locator('.nda-newdot-swatch[data-color="#FF9309"]').click();
   const preview = await page.evaluate(() => ({
-    src: document.querySelector("[data-preview]").getAttribute("src"),
-    filter: document.querySelector("[data-preview]").style.filter
+    src: document.querySelector("[data-preview]").getAttribute("data-shape") || document.querySelector("[data-preview]").getAttribute("src"),
+    color: document.querySelector("[data-preview]").getAttribute("data-color") || document.querySelector("[data-preview]").style.filter
   }));
-  assert.match(preview.src, /trim\/star\.webp/);
-  assert.match(preview.filter, /hue-rotate/);
+  assert.match(String(preview.src), /star|trim\/star\.webp/);
+  assert.match(String(preview.color), /#FF9309|hue-rotate/i);
   await page.screenshot({ path: path.join(OUT, "mobile-new-dot-star-orange.png") });
 
   await page.locator(".nda-newdot-name").fill("Нова Звезда");
@@ -236,7 +236,7 @@ async function sideBySide(leftPath, rightPath, outPath, width, height) {
   await page.waitForSelector(".nda-dot-namepill");
   const created = await page.evaluate(() => ({
     pill: document.querySelector(".nda-dot-namepill") && document.querySelector(".nda-dot-namepill").textContent,
-    hero: document.querySelector("[data-dot-hero]") && document.querySelector("[data-dot-hero]").getAttribute("src"),
+    hero: document.querySelector("[data-dot-hero]") && (document.querySelector("[data-dot-hero]").getAttribute("data-shape") || document.querySelector("[data-dot-hero]").getAttribute("src")),
     back: !!document.querySelector("[data-dot-back]")
   }));
   assert.equal(created.pill, "Нова Звезда");

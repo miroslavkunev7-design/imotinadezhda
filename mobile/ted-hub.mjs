@@ -1,6 +1,5 @@
-/* DeepShark Apps Hub + Plugins directory + Connect sheet. v=27chatgpt27-lg38 */
+/* DeepShark Apps Hub + Plugins directory + Connect sheet. v=27chatgpt27-lg39 */
 const PIN_KEY = "deepshark-hub-pins";
-const CONN_KEY = "deepshark-plugin-connected";
 const HUB_TILES = [
   { id: "space", title: "Пространство", icon: "space" },
   { id: "projects", title: "Проекти", icon: "projects" },
@@ -30,7 +29,11 @@ const CATALOG = [
   { id: "hubspot", name: "HubSpot", sheet: "HubSpot", subtitle: "Контакти, сделки и задачи", sheetSub: "Контакти и сделки", group: "biz", color: "#ff7a59", privacy: "DeepShark и Onyx 7.3 четат контакти и сделки, за да помагат в продажбите." },
   { id: "supabase", name: "Supabase CRM", sheet: "Supabase CRM", subtitle: "Клиенти, таблици и записи", sheetSub: "Клиенти и записи", group: "biz", color: "#3ecf8e", privacy: "DeepShark и Onyx 7.3 четат записи от CRM след свързване. Промени се записват само след потвърждение." },
   { id: "vercel", name: "Vercel", sheet: "Vercel", subtitle: "Проекти, деплой и домейни", sheetSub: "Проекти и деплой", group: "biz", color: "#111111", privacy: "DeepShark и Onyx 7.3 преглеждат проекти и деплой статус. Пускане на продукция става само след ваше потвърждение." },
-  { id: "stripe", name: "Stripe", sheet: "Stripe", subtitle: "Плащания, клиенти и фактури", sheetSub: "Плащания и фактури", group: "biz", color: "#635bff", privacy: "DeepShark и Onyx 7.3 преглеждат плащания и фактури. Парични операции не се пускат без ваше потвърждение." }
+  { id: "stripe", name: "Stripe", sheet: "Stripe", subtitle: "Плащания, клиенти и фактури", sheetSub: "Плащания и фактури", group: "biz", color: "#635bff", privacy: "DeepShark и Onyx 7.3 преглеждат плащания и фактури. Парични операции не се пускат без ваше потвърждение." },
+  { id: "imot_bg", name: "imot.bg", sheet: "imot.bg", subtitle: "Обяви и вход в imot.bg", sheetSub: "Вход с потребител и парола", group: "fresh", color: "#e11d48", privacy: "DeepShark пази входа в защитения сейф на Onyx 7.3. Паролата не се показва в чата." },
+  { id: "alo_bg", name: "alo.bg", sheet: "alo.bg", subtitle: "Обяви и вход в alo.bg", sheetSub: "Вход с потребител и парола", group: "fresh", color: "#f97316", privacy: "DeepShark пази входа в защитения сейф на Onyx 7.3. Паролата не се показва в чата." },
+  { id: "olx_bg", name: "OLX", sheet: "OLX", subtitle: "Обяви и вход в OLX", sheetSub: "Вход с потребител и парола", group: "fresh", color: "#002f34", privacy: "DeepShark пази входа в защитения сейф на Onyx 7.3. Паролата не се показва в чата." },
+  { id: "facebook", name: "Facebook", sheet: "Facebook", subtitle: "Страници и съобщения", sheetSub: "Вход с потребител и парола", group: "fresh", color: "#1877f2", privacy: "DeepShark работи с Facebook само след вашето разрешение. Паролата не се показва в чата." }
 ];
 const FALLBACK_INSTALLED = ["gmail", "drive", "calendar", "github", "notion"];
 const GRID_ORDER = ["drive", "gmail", "calendar", "docs", "sheets", "slides", "notion", "github"];
@@ -49,14 +52,21 @@ function pins() {
   return Array.isArray(v) ? v.filter((id) => HUB_TILES.some((t) => t.id === id)).slice(0, 2) : [];
 }
 function savePins(ids) { writeJson(PIN_KEY, ids.slice(0, 2)); }
-function localConnected() {
-  const v = readJson(CONN_KEY, {});
-  return v && typeof v === "object" ? v : {};
+const PERM_OPTS = [["always_allow", "Позволено"], ["ask", "Питай"], ["blocked", "Блокирано"]];
+const ALIAS = { google_drive: "drive", google_calendar: "calendar", google_mail: "gmail", drive: "drive", calendar: "calendar", gmail: "gmail" };
+function pluginKey(id) { return ALIAS[id] || id; }
+function fieldsFor(plugin) {
+  if (plugin && plugin.auth_type === "api_key") return [{ id: "token", label: "Ключ или токен", type: "password" }];
+  if (plugin && (plugin.id === "github" || plugin.provider === "github")) return [{ id: "username", label: "Потребител", type: "text" }, { id: "token", label: "Личен токен", type: "password" }];
+  if (plugin && (plugin.id === "notion" || plugin.provider === "notion")) return [{ id: "token", label: "Вътрешен ключ", type: "password" }];
+  return [{ id: "username", label: "Потребител или имейл", type: "text" }, { id: "password", label: "Парола", type: "password" }];
 }
-function setLocalConnected(id, on) {
-  const map = localConnected();
-  if (on) map[id] = true; else delete map[id];
-  writeJson(CONN_KEY, map);
+function fieldErrors(j) {
+  if (!j) return "Свързването не успя.";
+  if (j.fields && typeof j.fields === "object") {
+    return Object.keys(j.fields).map((k) => j.fields[k]).filter(Boolean).join(" ") || j.error || j.detail || "Проверете въведените данни.";
+  }
+  return j.error || j.detail || "Свързването не успя.";
 }
 
 function svg(inner, vb) {
@@ -104,29 +114,33 @@ async function tokenOf(token) {
 async function fetchJson(url, opts) {
   try {
     const r = await fetch(url, opts);
-    return await r.json().catch(() => ({ ok: false }));
+    const j = await r.json().catch(() => ({ ok: false }));
+    if (j && typeof j === "object") j._http = r.status;
+    return j;
   } catch (e) { return { ok: false }; }
+}
+async function assistantPost(token, body) {
+  const tk = await tokenOf(token);
+  return fetchJson("/api/assistant", { method: "POST", headers: { Authorization: "Bearer " + (tk || ""), "Content-Type": "application/json" }, body: JSON.stringify(body) });
+}
+
+export async function loadPluginRows(token) {
+  const tk = await tokenOf(token);
+  const headers = { Authorization: "Bearer " + (tk || ""), "Content-Type": "application/json" };
+  const plugins = await fetchJson("/api/assistant?action=plugins_list", { method: "GET", headers });
+  const list = (plugins && (plugins.plugins || plugins.items)) || [];
+  return Array.isArray(list) ? list : [];
 }
 
 export async function loadConnectorStatus(token) {
   const connected = new Set();
-  const local = localConnected();
-  Object.keys(local).forEach((id) => { if (local[id]) connected.add(id); });
-  const tk = await tokenOf(token);
-  const headers = { Authorization: "Bearer " + (tk || ""), "Content-Type": "application/json" };
-  const core = await fetchJson("/api/tools?action=core_connectors", { method: "POST", headers, body: JSON.stringify({ action: "core_connectors" }) });
-  const rows = (core && (core.connected || core.items || core.connectors)) || [];
-  if (Array.isArray(rows)) {
-    rows.forEach((row) => {
-      const id = row && (row.provider || row.id || row.plugin_id);
-      if (id && (row.connected === true || row.status === "connected" || row.ok === true)) connected.add(String(id).replace(/^google_/, ""));
-    });
-  }
-  const plugins = await fetchJson("/api/assistant?action=plugins_list", { method: "GET", headers });
-  const list = (plugins && (plugins.plugins || plugins.items)) || [];
-  if (Array.isArray(list)) {
-    list.forEach((p) => { if (p && (p.connected || p.status === "connected")) connected.add(p.id || p.plugin_id); });
-  }
+  const list = await loadPluginRows(token);
+  list.forEach((p) => {
+    if (p && p.connected === true) {
+      connected.add(pluginKey(p.id || p.provider || p.plugin_id));
+      connected.add(p.provider || p.id);
+    }
+  });
   return connected;
 }
 
@@ -295,8 +309,13 @@ export function showHub(win, ctx) {
   paintDock(win, ctx);
 }
 
-function pluginTile(p, connected) {
-  return '<article class="nda-plug-tile" data-id="' + esc(p.id) + '"><span class="nda-plug-tile-ico">' + brandIcon(p.id) + '</span><b>' + esc(p.name) + '</b><button type="button" class="nda-plug-connect' + (connected ? " on" : "") + '" data-connect="' + esc(p.id) + '">' + (connected ? "✓ Свързан" : "🔌 Свържи") + "</button></article>";
+function pluginTile(p, row) {
+  const connected = !!(row && row.connected === true);
+  const perm = (row && row.permission_mode) || "ask";
+  if (!connected) {
+    return '<article class="nda-plug-tile" data-id="' + esc(p.id) + '"><span class="nda-plug-tile-ico">' + brandIcon(p.id) + '</span><b>' + esc(p.name) + '</b><button type="button" class="nda-plug-connect" data-connect="' + esc(p.id) + '">🔌 Свържи</button></article>';
+  }
+  return '<article class="nda-plug-tile on" data-id="' + esc(p.id) + '"><span class="nda-plug-tile-ico">' + brandIcon(p.id) + '</span><b>' + esc(p.name) + '</b><span class="nda-plug-on">✓ Свързан' + (row.account_label ? " · " + esc(row.account_label) : "") + '</span><button type="button" class="nda-plug-connect on" data-disconnect="' + esc(p.id) + '">Прекъсни</button><label class="nda-plug-perm">Права<select data-perm="' + esc(p.id) + '">' + PERM_OPTS.map((o) => '<option value="' + o[0] + '"' + (o[0] === perm ? " selected" : "") + ">" + o[1] + "</option>").join("") + "</select></label></article>";
 }
 
 export async function showPluginsDirectory(win, token, ctx) {
@@ -309,70 +328,90 @@ export async function showPluginsDirectory(win, token, ctx) {
     '<div class="nda-plug-scroll"><div class="nda-plug-grid" data-grid></div></div></div>';
   const close = () => { if (ctx.hidePage) ctx.hidePage(win); else { page.hidden = true; win.classList.remove("nda-hub-open", "nda-subpage"); } };
   page.querySelector("[data-plug-close]").onclick = close;
-  let connected = await loadConnectorStatus(token);
+  let live = await loadPluginRows(token);
+  function rowOf(id) {
+    return live.find((p) => pluginKey(p.id || p.provider) === id || p.provider === id || p.id === id) || null;
+  }
   function paint() {
     const term = ((page.querySelector(".nda-plug-search input") || {}).value || "").toLowerCase().trim();
     const rows = orderedCatalog().filter((p) => !term || (p.name + " " + p.subtitle + " " + p.sheet).toLowerCase().indexOf(term) >= 0);
-    page.querySelector("[data-grid]").innerHTML = rows.map((p) => pluginTile(p, connected.has(p.id))).join("") || '<p class="nda-plug-empty">Няма съвпадения.</p>';
+    page.querySelector("[data-grid]").innerHTML = rows.map((p) => pluginTile(p, rowOf(p.id))).join("") || '<p class="nda-plug-empty">Няма съвпадения.</p>';
   }
+  async function refresh() { live = await loadPluginRows(token); paint(); }
   page.querySelector(".nda-plug-search input").oninput = paint;
-  page.onclick = (e) => {
+  page.onchange = async (e) => {
+    const sel = e.target.closest("[data-perm]");
+    if (!sel) return;
+    await assistantPost(token, { action: "plugins_permission", provider: sel.getAttribute("data-perm"), plugin_id: sel.getAttribute("data-perm"), permission_mode: sel.value });
+    await refresh();
+  };
+  page.onclick = async (e) => {
+    const disc = e.target.closest("[data-disconnect]");
+    if (disc) {
+      e.preventDefault();
+      await assistantPost(token, { action: "plugins_disconnect", provider: disc.getAttribute("data-disconnect"), plugin_id: disc.getAttribute("data-disconnect") });
+      await refresh();
+      return;
+    }
+    if (e.target.closest("[data-perm]")) return;
     const btn = e.target.closest("[data-connect], .nda-plug-tile");
     if (!btn) return;
     const id = btn.getAttribute("data-connect") || btn.getAttribute("data-id");
     const p = CATALOG.find((x) => x.id === id);
     if (!p) return;
-    openPluginConnectSheet(win, p, token, async () => { connected = await loadConnectorStatus(token); paint(); });
+    const row = rowOf(id) || {};
+    if (row.connected === true && !btn.hasAttribute("data-connect")) return;
+    if (row.oauth_url || row.auth_type === "oauth2") {
+      const started = await assistantPost(token, { action: "plugins_oauth_start", provider: row.provider || id, plugin_id: id });
+      const url = started && (started.url || started.auth_url || started.oauth_url);
+      if (url) { try { window.open(url, "_blank", "noopener"); } catch (err) {} await refresh(); return; }
+    }
+    openConnectModal(win, Object.assign({}, p, row, { id: p.id, name: p.name }), token, refresh);
   };
   paint();
   setTab(win, "hub");
 }
 
-export function openPluginConnectSheet(win, plugin, token, onDone) {
-  let box = win.querySelector(".nda-connect-sheet");
+export function openConnectModal(win, plugin, token, onDone) {
+  let box = win.querySelector(".nda-modal");
   if (!box) {
     box = document.createElement("div");
-    box.className = "nda-connect-sheet";
+    box.className = "nda-modal";
+    box.setAttribute("data-ted-modal", "1");
     win.appendChild(box);
   }
-  const connected = !!localConnected()[plugin.id];
+  const fields = fieldsFor(plugin);
   box.hidden = false;
-  box.innerHTML = '<div class="nda-connect-card" role="dialog" aria-modal="true" aria-label="' + esc(plugin.sheet || plugin.name) + '">' +
-    '<div class="nda-connect-ico">' + brandIcon(plugin.id) + "</div>" +
-    "<h2>" + esc(plugin.sheet || plugin.name) + "</h2>" +
-    "<p class=\"nda-connect-sub\">" + esc(plugin.sheetSub || plugin.subtitle) + "</p>" +
-    '<p class="nda-connect-by">От DeepShark · <button type="button" data-learn>Научете повече</button></p>' +
-    '<p class="nda-connect-priv">' + esc(plugin.privacy) + "</p>" +
+  box.innerHTML = '<form class="nda-card nda-lux-sheet nda-connect-modal" autocomplete="off" data-connect-modal="1">' +
+    "<h3>Свързване с " + esc(plugin.name || plugin.id) + "</h3>" +
+    "<p>Данните отиват към Onyx 7.3 и не се записват в браузъра.</p>" +
+    fields.map((f) => "<label>" + esc(f.label) + '</label><input name="' + esc(f.id) + '" type="' + (f.type === "password" ? "password" : "text") + '" autocomplete="' + (f.type === "password" ? "new-password" : "username") + '">').join("") +
     '<p class="nda-st" role="status"></p>' +
-    '<button type="button" class="nda-connect-go" data-connect>' + (connected ? "Свързан · " : "Свържете ") + esc(plugin.sheet || plugin.name) + "</button>" +
-    '<button type="button" class="nda-connect-cancel" data-cancel>Отменете</button></div>';
-  const close = () => { box.hidden = true; };
+    '<button type="submit" class="go">Свържи</button>' +
+    '<button type="button" class="go" data-close>Затвори</button></form>';
+  const form = box.querySelector("form"), st = box.querySelector(".nda-st");
+  const close = () => { box.hidden = true; fields.forEach((f) => { if (form.elements[f.id]) form.elements[f.id].value = ""; }); };
   box.onclick = (e) => { if (e.target === box) close(); };
-  box.querySelector("[data-cancel]").onclick = close;
-  box.querySelector("[data-learn]").onclick = () => {
-    const st = box.querySelector(".nda-st");
-    st.textContent = "DeepShark ползва Onyx 7.3 само за задачите, които вие поискате.";
-  };
-  box.querySelector("[data-connect]").onclick = async () => {
-    const st = box.querySelector(".nda-st");
+  box.querySelector("[data-close]").onclick = close;
+  form.onsubmit = async (e) => {
+    e.preventDefault();
+    const payload = {};
+    fields.forEach((f) => { payload[f.id] = form.elements[f.id] ? form.elements[f.id].value : ""; });
     st.textContent = "Свързване…";
-    const tk = await tokenOf(token);
-    const headers = { Authorization: "Bearer " + (tk || ""), "Content-Type": "application/json" };
-    let ok = false;
-    const oauth = await fetchJson("/api/tools?action=oauth_start", { method: "POST", headers, body: JSON.stringify({ action: "oauth_start", provider: plugin.id }) });
-    if (oauth && (oauth.url || oauth.auth_url)) {
-      try { window.open(oauth.url || oauth.auth_url, "_blank", "noopener"); ok = true; } catch (e) {}
+    const j = await assistantPost(token, { action: "plugins_connect", provider: plugin.provider || plugin.id, plugin_id: plugin.id, auth_type: plugin.auth_type, fields: payload, username: payload.username, password: payload.password, token: payload.token });
+    fields.forEach((f) => { if (form.elements[f.id]) form.elements[f.id].value = ""; });
+    if (!j || j.ok === false || j._http === 400 || j._http === 422) {
+      st.textContent = fieldErrors(j);
+      return;
     }
-    if (!ok) {
-      const saved = await fetchJson("/api/assistant", { method: "POST", headers, body: JSON.stringify({ action: "site_chat_plugins_connect", plugin_id: plugin.id, save_mode: "vault", permission: "ask", fields: {} }) });
-      ok = !!(saved && saved.ok !== false) || !!(saved && saved.fallback);
-    }
-    setLocalConnected(plugin.id, true);
     st.textContent = "Свързан";
-    box.querySelector("[data-connect]").textContent = "Свързан · " + (plugin.sheet || plugin.name);
     if (onDone) onDone(plugin);
     setTimeout(close, 420);
   };
+}
+
+export function openPluginConnectSheet(win, plugin, token, onDone) {
+  openConnectModal(win, plugin, token, onDone);
 }
 
 export function mountAppsHub(win, ctx) {

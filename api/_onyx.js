@@ -299,6 +299,12 @@ async function siteChat(op, body) {
   }
   return scrubSecrets(r.json || {}, 0);
 }
+/* DOT Stage 1: /api/dot/plugins, site-login и take-control. 4xx се връщат към проксито, без да се хвърлят. */
+async function dotRequest(method, path, body, timeoutMs) {
+  const payload = body == null || method === "GET" ? null : JSON.stringify(body && typeof body === "object" ? body : {});
+  const r = await request(method, path, payload, "application/json", timeoutMs || 15000);
+  return { ok: r.ok, status: r.status, json: scrubSecrets(r.json || {}, 0) };
+}
 
 /* LiveKit токен от Onyx: POST, при 404/405 – GET. Ключът на сайта не излиза към браузъра. */
 async function voiceToken(o) {
@@ -484,5 +490,5 @@ async function chat(opts) {
   return null;
 }
 
-module.exports = { media, ID, NAME, PROVIDER, LEVELS, effortOf, limits, effortSlow, same, CONTEXT, ANSWER, CHARS_PER_TOKEN, OnyxError, ready, isConfigured, list, failure, complete, fileText, tokens, fit, result, chat, beginChat, chatTurn, applyCompletion, readCompletion, uiBlocksOf, jobStart, jobStatus, jobCancel, jobIdOf, voiceToken, tts, siteChat, audioFiles, isAudio, videoFiles, isVideo, docFiles, isDoc, chatFiles, livekitUrl };
+module.exports = { media, ID, NAME, PROVIDER, LEVELS, effortOf, limits, effortSlow, same, CONTEXT, ANSWER, CHARS_PER_TOKEN, OnyxError, ready, isConfigured, list, failure, complete, fileText, tokens, fit, result, chat, beginChat, chatTurn, applyCompletion, readCompletion, uiBlocksOf, jobStart, jobStatus, jobCancel, jobIdOf, voiceToken, tts, siteChat, dotRequest, audioFiles, isAudio, videoFiles, isVideo, docFiles, isDoc, chatFiles, livekitUrl };
 module.exports._test = { deps, base };
