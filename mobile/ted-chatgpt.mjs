@@ -1,5 +1,6 @@
 /* Тед · ChatGPT Pro 2026 обвивка + плъгини през /api/assistant (ключът на Onyx остава на сървъра). */
-import { mountAppsHub, showPluginsDirectory, renderPluginsDirectory } from "/mobile/ted-hub.mjs?v=27chatgpt27-lg38";
+import { mountAppsHub, showPluginsDirectory, renderPluginsDirectory, openConnectModal as hubConnectModal } from "/mobile/ted-hub.mjs?v=27chatgpt27-lg39";
+import { mountDot3D, mountDotList } from "/mobile/crm/dot-3d-avatar.mjs?v=27chatgpt27-lg39";
 const DEFAULT_PLUGINS = [
   { id: "gmail", name: "Gmail", subtitle: "Писма и чернови от вашата поща", fields: [{ id: "email", label: "Имейл", type: "email" }, { id: "password", label: "Парола за приложение", type: "password" }] },
   { id: "drive", name: "Google Drive", subtitle: "Файлове и папки", fields: [{ id: "email", label: "Имейл", type: "email" }, { id: "password", label: "Парола или токен", type: "password" }] },
@@ -36,7 +37,7 @@ export function defaultPlugins() { return DEFAULT_PLUGINS.map((p) => Object.assi
 function pluginRows(j) {
   const rows = (j && (j.plugins || j.items || j.data)) || [];
   if (j && j.ok !== false && Array.isArray(rows) && rows.length) {
-    return rows.map((p) => Object.assign({}, DEFAULT_PLUGINS.find((d) => d.id === (p.id || p.plugin_id)) || {}, p, { id: p.id || p.plugin_id, name: p.name || p.title, subtitle: p.subtitle || p.description || "" }));
+    return rows.map((p) => Object.assign({}, DEFAULT_PLUGINS.find((d) => d.id === (p.id || p.plugin_id)) || {}, p, { id: p.id || p.plugin_id, name: p.name || p.title, subtitle: p.subtitle || p.description || "", connected: p.connected === true }));
   }
   return null;
 }
@@ -50,71 +51,7 @@ export async function loadPlugins(token) {
 }
 
 export function openConnectModal(win, plugin, token, onDone) {
-  let box = win.querySelector(".nda-modal");
-  if (!box) {
-    box = document.createElement("div");
-    box.className = "nda-modal";
-    box.setAttribute("data-ted-modal", "1");
-    win.appendChild(box);
-  }
-  const fields = Array.isArray(plugin.fields) && plugin.fields.length ? plugin.fields : DEFAULT_PLUGINS.find((p) => p.id === plugin.id)?.fields || [{ id: "username", label: "Потребител", type: "text" }, { id: "password", label: "Парола", type: "password" }];
-  let saveMode = "vault", perm = plugin.permission || "ask";
-  box.hidden = false;
-  box.innerHTML = '<form class="nda-card nda-lux-sheet" autocomplete="off">' +
-    '<div style="display:flex;gap:8px;align-items:center"><span aria-hidden="true">🔒</span><span class="nda-plug-ico">' + (plugin.icon || "🔌") + "</span></div>" +
-    "<h3>Вписване и свързване с " + escapeHtml(plugin.name || plugin.id) + "</h3>" +
-    "<p>Данните се криптират с Fernet AES на Onyx VPS и никога не се показват в чата.</p>" +
-    fields.map((f) => {
-      const type = f.type === "password" ? "password" : f.type === "email" ? "email" : f.type === "url" ? "url" : "text";
-      return "<label>" + escapeHtml(f.label || f.id) + '</label><div style="position:relative"><input name="' + escapeHtml(f.id) + '" type="' + type + '" autocomplete="' + (type === "password" ? "new-password" : "username") + '">' +
-        (type === "password" ? '<button type="button" data-eye style="position:absolute;right:8px;top:8px;border:0;background:none;cursor:pointer">Покажи</button>' : "") + "</div>";
-    }).join("") +
-    '<div class="nda-save"><button type="button" class="on" data-save="vault">Запази паролата в сейфа</button><button type="button" data-save="once">Използвай само веднъж</button></div>' +
-    "<label>Права</label><select name=\"permission\">" + PERMS.filter((p) => p[0] !== "blocked").map((p) => '<option value="' + p[0] + '"' + (p[0] === perm ? " selected" : "") + ">" + p[1] + "</option>").join("") + "</select>" +
-    '<p class="nda-st" role="status"></p>' +
-    '<button type="submit" class="go">Свържи</button>' +
-    '<button type="button" class="go" data-close style="background:#efefef;color:#0d0d0d;margin-top:8px">Затвори</button></form>';
-  const form = box.querySelector("form"), st = box.querySelector(".nda-st");
-  box.onclick = (e) => { if (e.target === box) box.hidden = true; };
-  box.querySelector("[data-close]").onclick = () => { box.hidden = true; };
-  box.querySelectorAll("[data-save]").forEach((b) => {
-    b.onclick = () => { saveMode = b.getAttribute("data-save"); box.querySelectorAll("[data-save]").forEach((x) => x.classList.toggle("on", x === b)); };
-  });
-  box.querySelectorAll("[data-eye]").forEach((b) => {
-    b.onclick = () => { const i = b.previousElementSibling; i.type = i.type === "password" ? "text" : "password"; b.textContent = i.type === "password" ? "Покажи" : "Скрий"; };
-  });
-  form.onsubmit = async (e) => {
-    e.preventDefault();
-    const payload = {};
-    fields.forEach((f) => { payload[f.id] = form.elements[f.id] ? form.elements[f.id].value : ""; });
-    perm = form.elements.permission.value;
-    st.textContent = "Свързване…";
-    const j = await api(token, { action: "site_chat_plugins_connect", plugin_id: plugin.id, save_mode: saveMode, permission: perm, fields: payload });
-    fields.forEach((f) => { if (form.elements[f.id]) form.elements[f.id].value = ""; });
-    if (!j || j.ok === false) {
-      if (j && j.fallback) {
-        plugin.connected = true;
-        plugin.saved_username_masked = maskUser(payload.email || payload.username || "");
-        st.innerHTML = '<span class="nda-ok">✓ Свързан · ' + escapeHtml(plugin.saved_username_masked || "запазено") + "</span>";
-      } else {
-        st.textContent = (j && j.error) || "Свързването не успя.";
-        return;
-      }
-    } else {
-      plugin.connected = true;
-      plugin.saved_username_masked = j.saved_username_masked || j.username_masked || maskUser(payload.email || payload.username || "");
-      st.innerHTML = '<span class="nda-ok">✓ Свързан · ' + escapeHtml(plugin.saved_username_masked) + "</span>";
-    }
-    const disc = document.createElement("button");
-    disc.type = "button"; disc.className = "go"; disc.style.marginTop = "8px"; disc.textContent = "Прекъсни връзката";
-    disc.onclick = async () => {
-      await api(token, { action: "site_chat_plugins_disconnect", plugin_id: plugin.id });
-      plugin.connected = false; box.hidden = true; if (onDone) onDone(plugin);
-    };
-    form.appendChild(disc);
-    form.elements.permission.onchange = () => api(token, { action: "site_chat_plugins_permission", plugin_id: plugin.id, permission: form.elements.permission.value });
-    if (onDone) onDone(plugin);
-  };
+  if (hubConnectModal) { hubConnectModal(win, plugin, token, onDone); return; }
 }
 
 function maskUser(v) {
@@ -178,6 +115,41 @@ function bindDesktopSidebar(win) {
   win._deskSideBound = true;
   syncDesktopSidebar(win);
   window.addEventListener("resize", () => syncDesktopSidebar(win));
+}
+
+function bindKeyboardViewport(win) {
+  if (!win || win._kbBound) return;
+  win._kbBound = true;
+  const sync = () => {
+    const vv = window.visualViewport;
+    const height = Math.round(vv ? vv.height : window.innerHeight);
+    const top = Math.round(vv ? vv.offsetTop : 0);
+    document.documentElement.style.setProperty("--vvh", height + "px");
+    document.documentElement.style.setProperty("--vv-top", top + "px");
+    if (!win.hidden) {
+      document.documentElement.classList.add("nda-gpt-open");
+      document.documentElement.style.overflow = "hidden";
+      if (document.body) document.body.style.overflow = "hidden";
+    }
+    const active = document.activeElement;
+    const focused = !!(active && win.contains(active) && /^(INPUT|TEXTAREA)$/.test(active.tagName));
+    if (focused) win._kbHoldUntil = Date.now() + 560;
+    const shrunk = height < window.innerHeight * 0.8;
+    const mobile = window.innerWidth < 900;
+    const hold = Date.now() < (win._kbHoldUntil || 0);
+    win.classList.toggle("nda-keyboard-open", mobile && !win.hidden && (shrunk || focused || hold));
+    if (mobile && (window.scrollY || window.scrollX)) window.scrollTo(0, 0);
+  };
+  win._kbSync = sync;
+  window.addEventListener("resize", sync);
+  window.addEventListener("scroll", sync, { passive: true });
+  if (window.visualViewport) {
+    visualViewport.addEventListener("resize", sync);
+    visualViewport.addEventListener("scroll", sync);
+  }
+  win.addEventListener("focusin", sync);
+  win.addEventListener("focusout", () => setTimeout(sync, 420));
+  sync();
 }
 
 function ensureViewportFit() {
@@ -295,6 +267,117 @@ function ensureLuxuryFonts() {
   document.head.append(pre1, pre2, font);
 }
 
+function showSideSearch(win, ctx) {
+  const box = win.querySelector("[data-side-search]");
+  if (!box) return;
+  box.hidden = !box.hidden;
+  const input = box.querySelector("input");
+  const hits = box.querySelector("[data-side-search-hits]");
+  if (box.hidden || !input || !hits) return;
+  const paint = () => {
+    const term = (input.value || "").toLowerCase().trim();
+    const projects = (win._projects || []).filter((p) => !term || String(p.title || "").toLowerCase().includes(term));
+    const chats = [...win.querySelectorAll(".nda-side [data-ted-thread]")].map((el) => ({ el, label: (el.textContent || "").trim() })).filter((c) => !term || c.label.toLowerCase().includes(term));
+    hits.innerHTML = projects.map((p) => '<button type="button" class="nda-nav" data-search-project="' + escapeHtml(p.id) + '"><span>' + escapeHtml(p.title) + "</span></button>").join("") +
+      chats.map((c, i) => '<button type="button" class="nda-nav" data-search-chat="' + i + '"><span>' + escapeHtml(c.label) + "</span></button>").join("") ||
+      "<p>Няма съвпадения.</p>";
+    hits.querySelectorAll("[data-search-project]").forEach((b) => {
+      b.onclick = () => openUserProject(win, win._gptToken, (win._projects || []).find((p) => p.id === b.getAttribute("data-search-project")));
+    });
+    hits.querySelectorAll("[data-search-chat]").forEach((b) => {
+      b.onclick = () => { const hit = chats[Number(b.getAttribute("data-search-chat"))]; if (hit && hit.el) hit.el.click(); };
+    });
+  };
+  input.oninput = paint;
+  paint();
+  input.focus();
+  if (ctx && ctx.historyAction && !(win._projects || []).length && !win.querySelector("[data-ted-thread]")) ctx.historyAction("search");
+}
+
+function challengeOf(payload) {
+  if (!payload || typeof payload !== "object") return null;
+  if (payload.site_login_required) return payload.site_login_required;
+  if (payload.type === "site_login_required" || payload.challenge_id) return payload;
+  if (Array.isArray(payload.events)) return payload.events.find((e) => e && (e.type === "site_login_required" || e.challenge_id)) || null;
+  return null;
+}
+
+export function showSiteLogin(win, challenge, token) {
+  if (!win || !challenge || !challenge.challenge_id) return;
+  let box = win.querySelector(".nda-site-login");
+  if (!box) {
+    box = document.createElement("div");
+    box.className = "nda-site-login";
+    win.appendChild(box);
+  }
+  const otp = challenge.challenge_type === "otp_2fa";
+  const domain = challenge.domain || "";
+  box.hidden = false;
+  box.innerHTML = '<form class="nda-site-login-card" autocomplete="off" data-site-login="1">' +
+    "<h3>" + escapeHtml(challenge.title || ("Вход в " + (domain || "сайта"))) + "</h3>" +
+    (domain ? '<p class="nda-site-login-domain">' + escapeHtml(domain) + (challenge.url ? " · " + escapeHtml(challenge.url) : "") + "</p>" : "") +
+    (otp
+      ? '<label>Код за потвърждение</label><input name="code" type="password" inputmode="numeric" autocomplete="one-time-code">'
+      : '<label>Потребител</label><input name="username" type="text" autocomplete="username"><label>Парола</label><input name="password" type="password" autocomplete="new-password">') +
+    (otp ? "" : '<label class="nda-site-login-save"><input type="checkbox" name="save_to_vault"> Запази в защитения сейф</label>') +
+    '<p class="nda-st" role="status"></p>' +
+    (challenge.has_saved_login ? '<button type="button" class="nda-site-login-saved" data-saved>Използвай запазен вход</button>' : "") +
+    '<button type="submit" class="nda-site-login-go">Продължи</button>' +
+    '<button type="button" class="nda-site-login-take" data-take>Поемете контрола (Облачен компютър)</button>' +
+    '<button type="button" class="nda-site-login-cancel" data-cancel>Отказ</button></form>';
+  const form = box.querySelector("form"), st = box.querySelector(".nda-st");
+  const wipe = () => { form.querySelectorAll("input").forEach((i) => { if (i.type !== "checkbox") i.value = ""; }); };
+  const close = () => { wipe(); box.hidden = true; };
+  const post = (body) => api(token || win._gptToken, body);
+  box.querySelector("[data-cancel]").onclick = async () => {
+    await post({ action: "site_login_cancel", challenge_id: challenge.challenge_id });
+    close();
+  };
+  const take = box.querySelector("[data-take]");
+  if (take) take.onclick = async () => {
+    await post({ action: "computer_take_control", session_id: challenge.session_id });
+    const ctx = win._gptCtx;
+    if (ctx && ctx.openTedTool) ctx.openTedTool("computer");
+  };
+  const saved = box.querySelector("[data-saved]");
+  if (saved) saved.onclick = async () => {
+    st.textContent = "Потвърждаване…";
+    const j = await post({ action: "site_login_submit", challenge_id: challenge.challenge_id, use_saved_login: true, confirm_saved_login: true });
+    wipe();
+    if (j && j.status === "otp_required" && j.site_login_required) { showSiteLogin(win, j.site_login_required, token); return; }
+    if (!j || j.ok === false) { st.textContent = (j && (j.error || j.detail)) || "Входът не успя."; return; }
+    close();
+  };
+  form.onsubmit = async (e) => {
+    e.preventDefault();
+    const body = { action: "site_login_submit", challenge_id: challenge.challenge_id };
+    if (otp) body.code = form.elements.code ? form.elements.code.value : "";
+    else {
+      body.username = form.elements.username ? form.elements.username.value : "";
+      body.password = form.elements.password ? form.elements.password.value : "";
+      body.save_to_vault = !!(form.elements.save_to_vault && form.elements.save_to_vault.checked);
+    }
+    st.textContent = "Изпращане…";
+    const j = await post(body);
+    wipe();
+    if (j && (j.status === "otp_required" || (j.site_login_required && j.site_login_required.challenge_type === "otp_2fa"))) {
+      showSiteLogin(win, j.site_login_required || Object.assign({}, challenge, { challenge_type: "otp_2fa", challenge_id: (j.site_login_required && j.site_login_required.challenge_id) || challenge.challenge_id }), token);
+      return;
+    }
+    if (!j || j.ok === false) { st.textContent = (j && (j.error || j.detail)) || "Входът не успя."; return; }
+    close();
+  };
+}
+
+function bindSiteLogin(win, token) {
+  if (!win || win._siteLoginBound) return;
+  win._siteLoginBound = true;
+  window.addEventListener("deepshark-site-login", (e) => {
+    const challenge = challengeOf(e.detail) || e.detail;
+    if (challenge) showSiteLogin(win, challenge, token);
+  });
+}
+
 export function mountShell(ctx) {
   const { win, token, prefs, savePrefs, closeChat, openDotCall, pickChat, openTedTool, draft } = ctx;
   if (!win) return;
@@ -302,7 +385,7 @@ export function mountShell(ctx) {
   win._gptToken = token;
   ensureLuxuryFonts();
   ensureViewportFit();
-  if (win.classList.contains("nda-gpt-ready") && win.querySelector(".nda-side")) { unifyShell(win); wireMessageChrome(win); hideLegacyPills(); mountHubFromShell(win, ctx); refreshProjects(win, token); paintProjectBar(win); bindDesktopSidebar(win); return; }
+  if (win.classList.contains("nda-gpt-ready") && win.querySelector(".nda-side")) { unifyShell(win); wireMessageChrome(win); hideLegacyPills(); mountHubFromShell(win, ctx); refreshProjects(win, token); paintProjectBar(win); bindDesktopSidebar(win); bindSiteLogin(win, token); bindKeyboardViewport(win); return; }
   win.classList.add("nda-gpt", "nda-gpt-ready");
   if (prefs && prefs.theme === "dark") { win.classList.add("nda-gpt-dark"); document.documentElement.classList.add("nda-gpt-dark"); }
   if (!win.querySelector(".nda-side")) {
@@ -310,14 +393,17 @@ export function mountShell(ctx) {
     side.className = "nda-side";
     side.innerHTML = '<div class="nda-side-h"><button type="button" class="nda-ico nda-side-close" data-act="collapse" aria-label="Прибери менюто">' + (isNarrow() ? "✕" : "⇤") + "</button></div>" +
       '<div class="nda-side-scroll">' +
-      '<h2 class="nda-sec-title">Закачено</h2><i class="nda-sec-bar" aria-hidden="true"></i>' +
+      '<nav class="nda-side-primary" aria-label="Основно меню">' +
+      '<button type="button" class="nda-nav nda-side-primary-item" data-act="new"><span class="nda-side-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 11.2 12 4.5l8 6.7V20H14.2v-5.2H9.8V20H4z"/></svg></span><span>Начало</span></button>' +
+      '<button type="button" class="nda-nav nda-side-primary-item" data-act="dot"><span class="nda-side-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="8"/><circle cx="9.2" cy="11" r="1.1" fill="currentColor"/><circle cx="14.8" cy="11" r="1.1" fill="currentColor"/><path d="M9 14.4c1.2 1.2 4.8 1.2 6 0"/></svg></span><span data-dot-label>Моите DOT</span></button>' +
+      '<button type="button" class="nda-nav nda-side-primary-item" data-act="hub"><span class="nda-side-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="7" cy="7" r="2.3"/><circle cx="17" cy="7" r="2.3"/><circle cx="7" cy="17" r="2.3"/><circle cx="17" cy="17" r="2.3"/></svg></span><span>Повече</span></button>' +
+      "</nav>" +
+      '<h2 class="nda-sec-title">Закачено</h2>' +
       '<div class="nda-kicker" data-thread-group="pinned" hidden>Закачено</div>' +
       '<div class="nda-proj-list" data-proj-list></div>' +
-      '<button type="button" class="nda-nav nda-side-item" data-act="new-project"><span class="nda-side-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path fill="rgba(255,255,255,0.94)" d="M4.1 6.6A2.3 2.3 0 0 1 6.4 4.3h3.05c.5 0 .97.2 1.32.55L12.2 6.3h5.4A2.3 2.3 0 0 1 19.9 8.6v8.7a2.3 2.3 0 0 1-2.3 2.3H6.4A2.3 2.3 0 0 1 4.1 17.3z"/></svg></span><span>Нов проект...</span></button>' +
-      '<button type="button" class="nda-nav nda-side-item nda-see-all" data-act="see-all"><span class="nda-side-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path fill="rgba(255,255,255,0.9)" d="M6.2 9.2 12 15l5.8-5.8 1.4 1.4L12 17.8 4.8 10.6z"/></svg></span><span>Вижте всички</span></button>' +
+      '<button type="button" class="nda-nav nda-side-item nda-see-all" data-act="see-all"><span class="nda-side-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6.2 9.2 12 15l5.8-5.8"/></svg></span><span>Вижте всички</span></button>' +
       '<div class="nda-see-all-panel" hidden>' +
       '<button type="button" class="nda-nav" data-act="projects"><span>📁 Проекти</span></button>' +
-      '<button type="button" class="nda-nav" data-act="dot"><span>🐾 Dot</span></button>' +
       '<button type="button" class="nda-nav" data-act="agents"><span>🤖 Агенти</span></button>' +
       '<button type="button" class="nda-nav" data-act="site"><span>🌐 Сайт</span></button>' +
       '<button type="button" class="nda-nav" data-act="code"><span>💻 Кодекс</span></button>' +
@@ -326,19 +412,14 @@ export function mountShell(ctx) {
       '<button type="button" class="nda-nav" data-act="cards"><span>📊 Карти / Планове</span></button>' +
       '<button type="button" class="nda-nav" data-act="learn"><span>🧠 Научено</span></button>' +
       "</div>" +
-      '<h2 class="nda-sec-title">Чатове</h2><i class="nda-sec-bar" aria-hidden="true"></i>' +
-      '<div class="nda-kicker" data-thread-group="recent" hidden>Чатове</div></div>' +
-      '<nav class="nda-side-tabs" aria-label="Долно меню">' +
-      '<button type="button" class="on" data-act="new"><i aria-hidden="true"><svg viewBox="0 0 24 24"><path fill="#4ea1ff" d="M4 11.2 12 4.5l8 6.7V20H14.2v-5.2H9.8V20H4z"/></svg></i><span>Начало</span></button>' +
-      '<button type="button" data-act="projects"><i aria-hidden="true"><svg viewBox="0 0 24 24"><path fill="#f5c542" d="M3 7.2A2.2 2.2 0 0 1 5.2 5H10l1.8 1.8H18.8A2.2 2.2 0 0 1 21 9v8.8A2.2 2.2 0 0 1 18.8 20H5.2A2.2 2.2 0 0 1 3 17.8z"/></svg></i><span>Проекти</span></button>' +
-      '<button type="button" data-act="hub"><i aria-hidden="true"><svg viewBox="0 0 24 24"><path fill="#c084fc" d="M8 7V5.8A1.8 1.8 0 0 1 9.8 4h4.4A1.8 1.8 0 0 1 16 5.8V7h3.2A1.8 1.8 0 0 1 21 8.8v9.4A1.8 1.8 0 0 1 19.2 20H4.8A1.8 1.8 0 0 1 3 18.2V8.8A1.8 1.8 0 0 1 4.8 7zm2 0h4V6h-4z"/></svg></i><span>Работа</span></button>' +
-      '<button type="button" data-act="see-all"><i aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="7" cy="7" r="2.2" fill="#5eead4"/><circle cx="17" cy="7" r="2.2" fill="#5eead4"/><circle cx="7" cy="17" r="2.2" fill="#5eead4"/><circle cx="17" cy="17" r="2.2" fill="#5eead4"/></svg></i><span>Още</span></button>' +
-      "</nav>" +
+      '<h2 class="nda-sec-title">Чатове</h2>' +
+      '<div class="nda-kicker" data-thread-group="recent" hidden>Чатове</div>' +
+      '<div class="nda-side-search" data-side-search hidden><input type="search" placeholder="Търсене в чатове и проекти" aria-label="Търсене в чатове и проекти"><div data-side-search-hits></div></div>' +
+      "</div>" +
       '<div class="nda-side-f nda-side-dock">' +
-      '<button type="button" class="nda-glass-pill" data-act="new"><span aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 20h4l10-10-4-4L4 16v4z"/></svg></span> Нов</button>' +
+      '<button type="button" class="nda-glass-pill nda-new-sapphire" data-act="new"><span aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 20h4l10-10-4-4L4 16v4z"/></svg></span> Нов</button>' +
       '<div class="nda-side-dock-r">' +
-      '<div class="nda-glass-pill nda-glass-split"><button type="button" data-act="search" aria-label="Търсене"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="6"/><path d="M16 16l4 4"/></svg></button><span class="nda-glass-div" aria-hidden="true"></span><button type="button" data-act="settings" aria-label="Настройки"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M12 3.5v2.2M12 18.3v2.2M4.8 7.2l1.9 1.1M17.3 15.7l1.9 1.1M4.8 16.8l1.9-1.1M17.3 8.3l1.9-1.1"/></svg></button></div>' +
-      '<button type="button" class="nda-glass-pill nda-side-memory" data-act="learn">Памет</button>' +
+      '<div class="nda-glass-pill nda-glass-split"><button type="button" data-act="search" aria-label="Търсене"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="6"/><path d="M16 16l4 4"/></svg></button><span class="nda-glass-div" aria-hidden="true"></span><button type="button" data-act="settings" aria-label="Настройки"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9c.3.6.9 1 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button></div>' +
       "</div></div>";
     win.insertBefore(side, win.firstChild);
     const shade = document.createElement("button");
@@ -355,18 +436,18 @@ export function mountShell(ctx) {
     side.addEventListener("click", (e) => {
       const b = e.target.closest("[data-act]"); if (!b) return;
       const a = b.getAttribute("data-act");
-      if ((a === "new" || a === "search") && ctx.historyAction) {
-        if (a === "new") { clearActiveProject(win); hidePage(win); }
+      if (a === "new" && ctx.historyAction) {
+        clearActiveProject(win); hidePage(win);
         win.classList.remove("nda-drawer");
-        ctx.historyAction(a);
+        ctx.historyAction("new");
         return;
       }
       if (a === "collapse") toggleDrawer(win);
       if (a === "new") { const list = win.querySelector(".nda-list"); if (list) list.innerHTML = ""; paintHome(win); hidePage(win); }
       if (a === "hub") {
-        const hubBtn = win.querySelector('.nda-tabdock [data-tab="hub"]');
-        if (hubBtn) hubBtn.click();
-        else showPluginsDirectory(win, token, win._hubCtx);
+        if (typeof win._hubCtx === "object") {
+          import("/mobile/ted-hub.mjs?v=27chatgpt27-lg39").then((hub) => hub.showHub(win, win._hubCtx)).catch(() => showPluginsDirectory(win, token, win._hubCtx));
+        } else showPluginsDirectory(win, token, win._hubCtx);
       }
       if (a === "plugins") showPluginsDirectory(win, token, win._hubCtx);
       if (a === "settings") showPage(win, "settings", token, prefs, savePrefs);
@@ -378,16 +459,19 @@ export function mountShell(ctx) {
       if (a === "computer" && openTedTool) openTedTool("computer");
       if (a === "learn" && openTedTool) openTedTool("learn");
       if (a === "cards" && draft) draft("/graphic-card ");
+      if (a === "search") { showSideSearch(win, ctx); return; }
       if (a === "see-all") {
+        win._projAll = !win._projAll;
         const panel = side.querySelector(".nda-see-all-panel");
-        if (panel) panel.hidden = !panel.hidden;
-        win._projAll = panel ? !panel.hidden : !win._projAll;
+        if (panel) panel.hidden = true;
         refreshProjects(win, token);
+        const lab = side.querySelector(".nda-see-all span:last-child");
+        if (lab) lab.textContent = win._projAll ? "Покажи по-малко" : "Вижте всички";
         return;
       }
       if (a === "new-project") { createUserProject(win, token); return; }
       if (a === "new") clearActiveProject(win);
-      if (isNarrow() && a !== "collapse") win.classList.remove("nda-drawer");
+      if (isNarrow() && a !== "collapse" && a !== "see-all" && a !== "search") win.classList.remove("nda-drawer");
     });
   }
   const header = win.querySelector(".nda-h");
@@ -430,6 +514,8 @@ export function mountShell(ctx) {
   paintProjectBar(win);
   mountJumpDown(win);
   bindDesktopSidebar(win);
+  bindSiteLogin(win, token);
+  bindKeyboardViewport(win);
 }
 
 function mountJumpDown(win) {
@@ -796,7 +882,7 @@ async function refreshProjects(win, token) {
     items = (j && j.ok && Array.isArray(j.items)) ? j.items : [];
   } catch (e) { items = []; }
   win._projects = items;
-  const shown = win._projAll ? items : items.slice(0, 4);
+  const shown = win._projAll ? items : items.slice(0, 3);
   list.innerHTML = shown.map((p) => {
     const builtin = !!(p && (p.builtin || p.preset || /^preset[-_]/i.test(p.id || "")));
     return '<div class="nda-proj-item"><button type="button" class="nda-nav nda-side-item" data-project-id="' + escapeHtml(p.id) + '"><span class="nda-side-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path fill="rgba(255,255,255,0.94)" d="M4.1 6.6A2.3 2.3 0 0 1 6.4 4.3h3.05c.5 0 .97.2 1.32.55L12.2 6.3h5.4A2.3 2.3 0 0 1 19.9 8.6v8.7a2.3 2.3 0 0 1-2.3 2.3H6.4A2.3 2.3 0 0 1 4.1 17.3z"/></svg></span><span>' + escapeHtml(p.title) + "</span></button>" +
@@ -1277,24 +1363,33 @@ function stampDot(at) {
 function dotAvatarHtml(agent, size) {
   const shape = resolveDotShape(agent && agent.avatar_shape, 0);
   const color = resolveColor(agent && agent.avatar_color);
-  const named = namedListAvatar(shape, color);
-  const src = named || dotShapeSrc(shape, size >= 200 ? 512 : 256);
-  const filter = named ? "" : ' style="filter:' + colorFilter(color) + '"';
-  return '<img class="nda-mydot-avatar" src="' + src + '" alt=""' + filter + ">";
+  return '<canvas class="nda-mydot-avatar" data-dot-thumb data-shape="' + escapeHtml(shape) + '" data-color="' + escapeHtml(color) + '" width="' + (size || 64) + '" height="' + (size || 64) + '" aria-hidden="true"></canvas>';
+}
+function mountHeroDot(win, agent) {
+  const btn = win.querySelector("[data-dot-avatar]");
+  if (!btn) return;
+  if (win._dotHero3d && win._dotHero3d.destroy) win._dotHero3d.destroy();
+  win._dotHero3d = mountDot3D(btn, { shape: resolveDotShape(agent && agent.avatar_shape, 0), color: resolveColor(agent && agent.avatar_color), hero: true, className: "nda-dot-3d nda-dot-hero-canvas" });
 }
 function paintDotPanel(win) {
   const panel = win.querySelector("[data-dot-panel]");
   const agent = win._activeDot;
   if (!panel) return;
   const rows = agent ? threadOf(agent.id) : [];
-  if (!rows.length) {
+  const thinking = !!(win._dotThinking && agent);
+  if (!rows.length && !thinking) {
     panel.innerHTML = '<p class="nda-dot-welcome">DeepShark · Onyx 7.3 е на линия. Напишете съобщение до ' + escapeHtml((agent && agent.name) || "Dot") + ".</p>";
     return;
   }
-  panel.innerHTML = rows.map((m) => {
+  const html = rows.map((m) => {
+    const mine = m.role === "u";
     const badge = m.badge ? '<span class="nda-dot-handoff">' + escapeHtml(m.badge) + "</span>" : "";
-    return '<p class="nda-dot-msg' + (m.role === "u" ? " u" : "") + '">' + badge + escapeHtml(m.text) + "</p>";
+    return '<div class="nda-dot-turn ' + (mine ? "u" : "a") + '"><div class="nda-dot-bubble nda-dot-msg' + (mine ? " u" : "") + '">' + badge + escapeHtml(m.text) + "</div></div>";
   }).join("");
+  const think = thinking
+    ? '<div class="nda-dot-turn a nda-dot-thinking" data-dot-thinking><div class="nda-dot-think-pill"><span class="nda-dot-think-dots" aria-hidden="true"><i></i><i></i><i></i></span><span>' + escapeHtml((agent && agent.name) || "Dot") + " мисли...</span></div></div>"
+    : "";
+  panel.innerHTML = html + think;
   panel.scrollTop = panel.scrollHeight;
 }
 function appendThread(agent, row) {
@@ -1350,8 +1445,11 @@ async function sendDotComposer(win, token) {
   if (mic) mic.hidden = false;
   if (send) send.hidden = true;
   appendThread(agent, { role: "u", text });
+  win._dotThinking = true;
   paintDotPanel(win);
-  const reply = await askDot(token, agent, text);
+  let reply = "Onyx 7.3 получи съобщението.";
+  try { reply = await askDot(token, agent, text); }
+  finally { win._dotThinking = false; }
   appendThread(agent, { role: "a", text: reply });
   paintDotPanel(win);
 }
@@ -1461,7 +1559,7 @@ function openDotAvatarPicker(win) {
     b.onclick = () => {
       writeDotPref(DOT_AVATAR_KEY, b.getAttribute("data-avatar"));
       const img = win.querySelector("[data-dot-hero]");
-      if (img) img.src = dotHeroSrc(b.getAttribute("data-avatar"));
+      if (img && img.tagName === "IMG") img.src = dotHeroSrc(b.getAttribute("data-avatar"));
       close();
     };
   });
@@ -1480,17 +1578,16 @@ function prepareDotPage(win) {
 }
 
 function showDotChat(win, token, ctx, agent) {
+  win._activeDot = agent;
+  const lab = win.querySelector("[data-dot-label]");
+  if (lab) lab.textContent = (agent && agent.name) || "Моите DOT";
   const page = prepareDotPage(win);
   win._activeDot = agent;
   win._activeAgent = agent;
-  const shape = resolveDotShape(agent.avatar_shape, 0);
-  const named = namedListAvatar(shape, agent.avatar_color);
-  const hero = named || (shape === "robot" ? "/mobile/assets/dot/robot-head-640-alpha.webp" : dotShapeSrc(shape, 512));
-  const filter = named || shape === "robot" && resolveColor(agent.avatar_color) === "#0C48FF" ? "" : ' style="filter:' + colorFilter(agent.avatar_color) + '"';
   page.innerHTML = '<div class="nda-dot-sapphire nda-dot-chat">' +
     '<header class="nda-dot-topbar">' +
     '<button type="button" class="nda-dot-glass-btn" data-dot-back aria-label="Към Моите DOT">‹</button>' +
-    '<button type="button" class="nda-dot-hero-btn" data-dot-avatar aria-label="' + escapeHtml(agent.name) + '"><img data-dot-hero src="' + hero + '" alt="' + escapeHtml(agent.name) + '"' + filter + "></button>" +
+    '<button type="button" class="nda-dot-hero-btn" data-dot-avatar aria-label="' + escapeHtml(agent.name) + '"></button>' +
     '<button type="button" class="nda-dot-glass-btn" data-dot-call aria-label="Гласов разговор"><img src="/mobile/assets/dot/top-call-icon.png" alt=""></button>' +
     "</header>" +
     '<div class="nda-dot-namepill">' + escapeHtml(agent.name) + "</div>" +
@@ -1503,6 +1600,7 @@ function showDotChat(win, token, ctx, agent) {
     '<button type="submit" class="nda-dot-send" data-dot-send aria-label="Изпрати" hidden>↑</button>' +
     "</form></div>";
   paintDotPanel(win);
+  mountHeroDot(win, agent);
   page.querySelector("[data-dot-back]").onclick = () => showDotHub(win, token, ctx);
   page.querySelector("[data-dot-call]").onclick = () => {
     const openCall = (ctx && ctx.openDotCall) || (win._gptCtx && win._gptCtx.openDotCall);
@@ -1538,7 +1636,7 @@ function openNewDotModal(win, token, ctx, onCreated) {
   box.hidden = false;
   box.innerHTML = '<form class="nda-newdot-card" data-newdot-form>' +
     '<header class="nda-newdot-head"><h2>Нов DOT</h2><button type="button" class="nda-newdot-close" data-close aria-label="Затвори"><img src="/mobile/assets/dot/panel/close-glyph.png" alt=""></button></header>' +
-    '<img class="nda-newdot-preview" data-preview src="/mobile/assets/dot/trim/robot.webp" alt="Преглед на DOT">' +
+    '<div class="nda-newdot-preview" data-preview-host></div>' +
     '<label class="nda-newdot-label">Име на DOT</label>' +
     '<input class="nda-newdot-name" name="name" maxlength="80" placeholder="Въведете име" aria-label="Име на DOT" autocomplete="off">' +
     '<p class="nda-newdot-label">Форма</p>' +
@@ -1554,31 +1652,33 @@ function openNewDotModal(win, token, ctx, onCreated) {
     '<input class="nda-newdot-picker" data-color-input type="color" value="#0C48FF" aria-label="Персонализиран цвят">' +
     '<button type="submit" class="nda-newdot-create">Създай DOT</button>' +
     '<p class="nda-newdot-status" data-status></p></form>';
-  const preview = box.querySelector("[data-preview]");
+  const previewHost = box.querySelector("[data-preview-host]");
+  if (win._dotPreview3d && win._dotPreview3d.destroy) win._dotPreview3d.destroy();
+  win._dotPreview3d = mountDot3D(previewHost, { shape: state.shape, color: state.color, preview: true, className: "nda-dot-3d nda-newdot-preview-canvas" });
   const picker = box.querySelector("[data-color-input]");
   const paintPreview = () => {
-    preview.src = dotShapeSrc(state.shape, 512);
-    preview.style.filter = colorFilter(state.color);
-    box.querySelectorAll("[data-shape]").forEach((b) => {
+    if (win._dotPreview3d) { win._dotPreview3d.setShape(state.shape); win._dotPreview3d.setColor(state.color); }
+    box.querySelectorAll(".nda-newdot-shape").forEach((b) => {
       const on = b.getAttribute("data-shape") === state.shape;
       b.classList.toggle("on", on);
       b.setAttribute("aria-pressed", on ? "true" : "false");
-      b.querySelector("img").style.filter = colorFilter(state.color);
+      const img = b.querySelector("img");
+      if (img) img.style.filter = colorFilter(state.color);
     });
-    box.querySelectorAll("[data-color]").forEach((b) => {
+    box.querySelectorAll(".nda-newdot-swatch").forEach((b) => {
       const on = !state.custom && b.getAttribute("data-color") === state.color;
       b.classList.toggle("on", on);
       b.setAttribute("aria-pressed", on ? "true" : "false");
       b.innerHTML = on ? '<img src="/mobile/assets/dot/panel/selected-check-glyph.png" alt="">' : "";
     });
   };
-  const close = () => { box.hidden = true; };
+  const close = () => { box.hidden = true; if (win._dotPreview3d && win._dotPreview3d.destroy) { win._dotPreview3d.destroy(); win._dotPreview3d = null; } };
   box.onclick = (e) => { if (e.target === box) close(); };
   box.querySelector("[data-close]").onclick = close;
-  box.querySelectorAll("[data-shape]").forEach((b) => {
+  box.querySelectorAll(".nda-newdot-shape").forEach((b) => {
     b.onclick = () => { state.shape = b.getAttribute("data-shape"); paintPreview(); };
   });
-  box.querySelectorAll("[data-color]").forEach((b) => {
+  box.querySelectorAll(".nda-newdot-swatch").forEach((b) => {
     b.onclick = () => { state.custom = false; state.color = b.getAttribute("data-color"); picker.value = state.color; paintPreview(); };
   });
   box.querySelector("[data-custom]").onclick = () => picker.click();
@@ -1619,6 +1719,8 @@ function openNewDotModal(win, token, ctx, onCreated) {
 function showDotHub(win, token, ctx) {
   const page = prepareDotPage(win);
   win._activeDot = null;
+  const lab = win.querySelector("[data-dot-label]");
+  if (lab) lab.textContent = "Моите DOT";
   page.innerHTML = '<div class="nda-mydots">' +
     '<header class="nda-mydots-top">' +
     '<button type="button" class="nda-mydots-mk" data-profile aria-label="Профил и настройки">MK</button>' +
@@ -1661,6 +1763,8 @@ function showDotHub(win, token, ctx) {
     hiddenList.innerHTML = hid.map(rowHtml).join("");
     hiddenList.hidden = !showHidden;
     hiddenBtn.classList.toggle("on", showHidden);
+    mountDotList(list);
+    mountDotList(hiddenList);
   }
   async function toggleHide(id) {
     const agent = agents.find((a) => a.id === id);

@@ -118,14 +118,23 @@ async function openSection(page, size, act) {
     const drawer = await page.evaluate(() => document.querySelector(".nda-win").classList.contains("nda-drawer"));
     if (!drawer) await page.locator("[data-gpt-menu]").click();
     await page.waitForSelector(".nda-win.nda-drawer .nda-side");
+    await page.waitForFunction(() => {
+      const side = document.querySelector(".nda-win.nda-drawer .nda-side");
+      if (!side) return false;
+      const box = side.getBoundingClientRect();
+      return box.width > 40 && box.left >= -1;
+    });
   }
   const sel = act === "new" ? '.nda-side [data-act="new"]:not(.nda-glass-pill)' : '.nda-side [data-act="' + act + '"]';
   const target = page.locator(sel).first();
   if (!(await target.isVisible().catch(() => false))) {
-    const more = page.locator('.nda-side [data-act="see-all"]').first();
-    if (await more.count()) await more.click({ force: true });
+    await page.evaluate(() => {
+      const panel = document.querySelector(".nda-see-all-panel");
+      if (panel) panel.hidden = false;
+    });
     await page.waitForTimeout(150);
   }
+  await target.evaluate((el) => el.scrollIntoView({ block: "center", inline: "nearest" }));
   await target.click({ force: true });
   await page.waitForTimeout(350);
 }
