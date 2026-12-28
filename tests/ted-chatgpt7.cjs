@@ -122,8 +122,8 @@ async function runSize(browser, size) {
         hidden: (win && win.textContent) || ""
       };
     });
-    assert.match(String(home.winBg), /twilight-villa-(?:pool|sidebar)\.webp/, "villa backdrop missing");
-    assert.match(String(home.sideBg), /twilight-villa-(?:pool|sidebar)\.webp/, "villa sidebar missing: " + home.sideBg);
+    assert.match(String(home.winBg), /twilight-villa-(?:pool(?:-desktop)?|sidebar)\.webp/, "villa backdrop missing");
+    assert.match(String(home.sideBg), /twilight-villa-(?:pool(?:-desktop)?|sidebar)\.webp/, "villa sidebar missing: " + home.sideBg);
     if (home.mkText) {
       assert.equal(home.mkText, "MK");
     }

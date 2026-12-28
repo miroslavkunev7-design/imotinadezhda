@@ -1,5 +1,5 @@
 /* Тед · ChatGPT Pro 2026 обвивка + плъгини през /api/assistant (ключът на Onyx остава на сървъра). */
-import { mountAppsHub, showPluginsDirectory, renderPluginsDirectory } from "/mobile/ted-hub.mjs?v=27chatgpt20";
+import { mountAppsHub, showPluginsDirectory, renderPluginsDirectory } from "/mobile/ted-hub.mjs?v=27chatgpt27-lg36";
 const DEFAULT_PLUGINS = [
   { id: "gmail", name: "Gmail", subtitle: "Писма и чернови от вашата поща", fields: [{ id: "email", label: "Имейл", type: "email" }, { id: "password", label: "Парола за приложение", type: "password" }] },
   { id: "drive", name: "Google Drive", subtitle: "Файлове и папки", fields: [{ id: "email", label: "Имейл", type: "email" }, { id: "password", label: "Парола или токен", type: "password" }] },
@@ -888,6 +888,7 @@ export function attachPlusMenu(win, token, pickChat) {
       '<button type="button" data-tool="computer"><span><span class="nda-opt-title"><i class="nda-emo" aria-hidden="true">🖥️</i> Облачен компютър</span><small>Браузър на Onyx</small></span></button>' +
       '<button type="button" data-tool="card"><span><span class="nda-opt-title"><i class="nda-emo" aria-hidden="true">📊</i> Интерактивна план-карта</span><small>Етапи и прогрес</small></span></button>' +
       '<button type="button" data-tool="research"><span><span class="nda-opt-title"><i class="nda-emo" aria-hidden="true">🧠</i> Дълбоко проучване</span><small>Повече проверка</small></span></button>' +
+      '<button type="button" data-tool="plugins"><span><span class="nda-opt-title"><i class="nda-emo" aria-hidden="true">🔌</i> Плъгини</span><small>Каталог и свързване</small></span></button>' +
       '<div class="nda-kicker"><i class="nda-emo" aria-hidden="true">🔌</i> Плъгини</div>' +
       plugins.map((p) => '<button type="button" data-plug="' + p.id + '"><span><span class="nda-opt-title"><i class="nda-emo" aria-hidden="true">🔌</i> ' + escapeHtml(p.name) + "</span><small>" + escapeHtml(p.connected ? "Свързан · " + (p.saved_username_masked || "") : p.subtitle) + "</small></span></button>").join("");
     menu.onclick = (ev) => {
@@ -901,6 +902,7 @@ export function attachPlusMenu(win, token, pickChat) {
         if (k === "web" && ta) { ta.value = "Търси в интернет: "; ta.focus(); }
         if (k === "research" && ta) { ta.value = "Направи дълбоко проучване: "; ta.focus(); }
         if (k === "image" && ta) { ta.value = "Създай изображение: "; ta.focus(); }
+        if (k === "plugins") showPluginsDirectory(win, token, win._hubCtx);
       }
       if (plug) {
         const p = plugins.find((x) => x.id === plug.getAttribute("data-plug"));
