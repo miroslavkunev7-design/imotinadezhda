@@ -332,6 +332,8 @@ class ChatEngine:
         self.safety = safety
         # Per-Dot infinite chat and memory. create_app puts the real store here.
         self.dot_memory: Any = None
+        # Per-Dot instructions, rules, lists and recurring tasks.
+        self.dot_workspace: Any = None
         # Задачите, които агентите вършат сами (core/agent_tasks). Слага ги create_app.
         self.tasks: Any = None
         self._warm: tuple[str, float] = ("", 0.0)
@@ -1384,8 +1386,9 @@ class ChatEngine:
         # Самите извиквания се спират в _write и _think_deep.
         memory_block = self.memory.memory_context(turn.memories)
         infinite = self._dot_prompt_block(turn)
-        if infinite:
-            memory_block = "\n\n".join(part for part in (memory_block, infinite) if part)
+        guidance = self._dot_workspace_block(turn)
+        if infinite or guidance:
+            memory_block = "\n\n".join(part for part in (memory_block, infinite, guidance) if part)
         messages = build_messages(
             memory_block,
             turn.history,
@@ -1755,6 +1758,15 @@ class ChatEngine:
             return ""
         try:
             return store.prompt_block(turn.agent_id, turn.message)
+        except Exception:  # noqa: BLE001
+            return ""
+
+    def _dot_workspace_block(self, turn: Turn) -> str:
+        store = getattr(self, "dot_workspace", None)
+        if store is None or not turn.agent_id:
+            return ""
+        try:
+            return store.chat_prompt_block(turn.agent_id)
         except Exception:  # noqa: BLE001
             return ""
 

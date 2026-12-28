@@ -66,6 +66,7 @@ from core.visual_cards import VisualCardError, VisualCardStore, card_from, toggl
 from core.canvas import CanvasConflict, CanvasError, CanvasStore, move_old_files
 from core.crypto import CryptoError
 from core.dot_memory import DotMemory
+from core.dot_tasks import DotTaskScheduler, DotWorkspace
 from core.forms import FormStore
 from core.ui_api import brief_versions, build_ui_router
 from core.web_apps import WebAppStore
@@ -585,6 +586,9 @@ def create_app(
     )
     dot_memory = DotMemory(settings, db=db, embeddings=embeddings, agents=agent_store)
     engine.dot_memory = dot_memory
+    dot_workspace = DotWorkspace(settings, db=db, agents=agent_store, memory=dot_memory, llm=llm)
+    dot_scheduler = DotTaskScheduler(dot_workspace)
+    engine.dot_workspace = dot_workspace
     profiles = AgentProfiles(
         db=db,
         agents=agent_store,
@@ -668,6 +672,7 @@ def create_app(
                 sync.restore_schedules([str(agent["id"]) for agent in agent_store.list_agents()] or [None])
         reaper = asyncio.create_task(close_idle_browsers())
         ticker = asyncio.create_task(agent_tasks.forever()) if start_scheduler else None
+        dot_ticker = asyncio.create_task(dot_scheduler.forever()) if start_scheduler else None
         engine.background(engine.warm())
         # Записаното, докато моделът за вграждане не е отговарял, и файлове, чието четене рестартът е прекъснал.
         engine.background(memory.fill_vectors(("memories", "project_chunks")))
@@ -682,6 +687,10 @@ def create_app(
                 ticker.cancel()
                 with suppress(asyncio.CancelledError):
                     await ticker
+            if dot_ticker:
+                dot_ticker.cancel()
+                with suppress(asyncio.CancelledError):
+                    await dot_ticker
             reaper.cancel()
             with suppress(asyncio.CancelledError):
                 await reaper
@@ -691,6 +700,8 @@ def create_app(
             await computer.ashutdown()
             if hasattr(dot_memory, "close"):
                 dot_memory.close()
+            if hasattr(dot_workspace, "close"):
+                dot_workspace.close()
         if hasattr(db, "close"):
             db.close()
 
@@ -735,6 +746,8 @@ def create_app(
     app.state.learner = learner
     app.state.engine = engine
     app.state.dot_memory = dot_memory
+    app.state.dot_workspace = dot_workspace
+    app.state.dot_scheduler = dot_scheduler
     app.state.projects = projects
     app.state.library = library
     app.state.agent_tasks = agent_tasks
@@ -2309,8 +2322,10 @@ def create_app(
     app.include_router(build_router(settings, site_chat))
     app.include_router(files_router(library, files_for, require_auth))
     from api.routes.dot_memory import build_dot_memory_router
+    from api.routes.dot_workspace import build_dot_workspace_router
 
     app.include_router(build_dot_memory_router(dot_memory, require_auth, need_agent))
+    app.include_router(build_dot_workspace_router(dot_workspace, require_auth, need_agent))
     return app
 
 
