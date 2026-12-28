@@ -490,6 +490,29 @@ class PluginHub:
                 seen[provider] = {**seen[provider], **{k: entry[k] for k in entry if k != "provider"}, "connected": True}
         return [seen[name] for name in list(ADAPTERS) + list(SITE_PLUGINS) if name in seen]
 
+    def _note_plugin(self, agent_id: str | None, action: str, provider: str, extra: dict[str, Any] | None = None) -> None:
+        if not agent_id:
+            return
+        try:
+            from core.dot_activity import record_dot_activity
+
+            titles = {
+                "connect": f"Плъгинът {provider} е свързан",
+                "disconnect": f"Плъгинът {provider} е откачен",
+                "login": f"Вход в {provider}",
+            }
+            record_dot_activity(
+                "default",
+                str(agent_id),
+                "plugin_event",
+                "success" if action != "disconnect" else "info",
+                titles.get(action, f"Плъгин {provider}"),
+                action,
+                {"provider": provider, "action": action, **(extra or {})},
+            )
+        except Exception:  # noqa: BLE001
+            log.debug("plugin activity skipped", exc_info=True)
+
     def status_of(self, provider: str, agent_id: str | None = None) -> dict[str, Any]:
         provider = canonical_provider(provider)
         for row in self.list_plugins(agent_id):
@@ -502,8 +525,11 @@ class PluginHub:
         creds = _credentials_from(body)
         auth_type = str(body.get("auth_type") or "").strip().lower()
         if provider in ADAPTERS and self.connectors is not None:
-            return self._connect_adapter(provider, body, creds, auth_type, agent_id)
-        return self._connect_site(provider, creds, auth_type, agent_id, str(body.get("account_label") or "") or None)
+            result = self._connect_adapter(provider, body, creds, auth_type, agent_id)
+        else:
+            result = self._connect_site(provider, creds, auth_type, agent_id, str(body.get("account_label") or "") or None)
+        self._note_plugin(agent_id, "connect", provider)
+        return result
 
     def disconnect(self, provider: str, agent_id: str | None = None) -> dict[str, Any]:
         provider = canonical_provider(provider)
@@ -515,6 +541,7 @@ class PluginHub:
                 pass
         elif self.rows is not None:
             self.rows.drop("agent_connectors", agent_id, provider=provider)
+        self._note_plugin(agent_id, "disconnect", provider)
         return {"ok": True, "provider": provider, "status": "disconnected", "connected": False}
 
     def set_permission(self, provider: str, mode: str, agent_id: str | None = None) -> dict[str, Any]:
@@ -616,13 +643,17 @@ class PluginHub:
         agent_id = row.get("agent_id")
         domain = str(row.get("domain") or "")
         if body.get("use_saved_login"):
-            return self._use_saved(row, body)
+            result = self._use_saved(row, body)
+            self._note_plugin(str(agent_id) if agent_id else None, "login", _provider_for_domain(domain) or domain, {"domain": domain, "saved": True})
+            return result
         if row.get("challenge_type") == "otp_2fa" or body.get("code"):
             code = str(body.get("code") or "").strip()
             if not code:
                 raise VaultError("липсва кодът за потвърждение", 422, {"code": "Въведи кода за потвърждение."})
             self._inject(agent_id, {"code": code})
-            return self._after_submit(row, saved=False)
+            result = self._after_submit(row, saved=False)
+            self._note_plugin(str(agent_id) if agent_id else None, "login", _provider_for_domain(domain) or domain, {"domain": domain, "otp": True})
+            return result
         username = str(body.get("username") or body.get("email") or "").strip()
         password = str(body.get("password") or "")
         missing = {}
@@ -646,7 +677,9 @@ class PluginHub:
                 )
             else:
                 self.vault.save_domain(domain, {"username": username, "password": password}, agent_id=agent_id, account_label=username)
-        return self._after_submit(row, saved=bool(body.get("save_to_vault")))
+        result = self._after_submit(row, saved=bool(body.get("save_to_vault")))
+        self._note_plugin(str(agent_id) if agent_id else None, "login", _provider_for_domain(domain) or domain, {"domain": domain})
+        return result
 
     def cancel(self, challenge_id: str) -> dict[str, Any]:
         row = self.challenges.drop(challenge_id)

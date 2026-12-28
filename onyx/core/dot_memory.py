@@ -664,6 +664,20 @@ class DotMemory:
                 for row in older:
                     self._run("UPDATE dot_messages SET compacted = 1 WHERE id = ?", (str(row["id"]),))
         facts = self._extract_from_rows(dot_id, older, tenant)
+        try:
+            from core.dot_activity import record_dot_activity
+
+            record_dot_activity(
+                tenant,
+                str(dot_id),
+                "memory_compact",
+                "info",
+                "Уплътняване на паметта",
+                f"Обобщени {len(older)} по-ранни съобщения.",
+                {"summary_id": summary_id, "compacted": len(older), "covers_count": covers_count, "facts": len(facts)},
+            )
+        except Exception:  # noqa: BLE001
+            log.debug("memory compact activity skipped", exc_info=True)
         return {
             "ok": True,
             "compacted": len(older),
@@ -868,6 +882,30 @@ class DotMemory:
             tenant_id=tenant,
             compact=False,
         )
+        try:
+            from core.dot_activity import record_dot_activity
+
+            snippet = text[:240]
+            record_dot_activity(
+                tenant,
+                str(from_dot_id),
+                "handoff_out",
+                "info",
+                "Предаване към друга точка",
+                snippet,
+                {"from_dot_id": str(from_dot_id), "to_dot_id": str(to_dot_id), "facts": len(stored_facts)},
+            )
+            record_dot_activity(
+                tenant,
+                str(to_dot_id),
+                "handoff_in",
+                "info",
+                "Получено предаване",
+                snippet,
+                {"from_dot_id": str(from_dot_id), "to_dot_id": str(to_dot_id), "facts": len(stored_facts)},
+            )
+        except Exception:  # noqa: BLE001
+            log.debug("handoff activity skipped", exc_info=True)
         return {"ok": True, "message": recorded, "facts": stored_facts, "from_dot_id": str(from_dot_id), "to_dot_id": str(to_dot_id)}
 
     # ------------------------------------------------------------------ ranking
