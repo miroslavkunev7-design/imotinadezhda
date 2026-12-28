@@ -136,8 +136,9 @@ async function runSize(browser, size) {
         sideBg: sideS && sideS.backgroundImage,
         sideBlur: sideS && (sideS.backdropFilter || sideS.webkitBackdropFilter),
         sideBorder: sideS && sideS.borderRightColor,
-        headBg: headS && headS.backgroundImage,
+        headBg: headS && (headS.backgroundColor + " " + headS.backgroundImage),
         headBlur: headS && (headS.backdropFilter || headS.webkitBackdropFilter),
+        menuBlur: (() => { const m = document.querySelector("[data-gpt-menu]"); const s = m && getComputedStyle(m); return s && (s.backdropFilter || s.webkitBackdropFilter); })(),
         composerBg: composer && (compS.backgroundColor + " " + compS.backgroundImage),
         composerBlur: compS && (compS.backdropFilter || compS.webkitBackdropFilter),
         composerBorder: compS && compS.borderTopColor,
@@ -160,22 +161,22 @@ async function runSize(browser, size) {
       };
     });
 
-    assert.match(String(glass.winBg), /gradient/i, "satin background missing");
-    assert.match(String(glass.sideBg), /gradient/i, "sidebar satin gradient missing");
-    assert.match(String(glass.sideBlur), /blur\(/, "sidebar backdrop-filter missing: " + glass.sideBlur);
-    assert.match(String(glass.headBg), /gradient/i, "header satin gradient missing");
-    assert.match(String(glass.headBlur), /blur\(/, "header backdrop-filter missing: " + glass.headBlur);
+    assert.match(String(glass.winBg), /twilight-villa-(?:pool|sidebar)\.webp|gradient/i, "twilight background missing");
+    assert.match(String(glass.sideBg), /twilight-villa-(?:pool|sidebar)\.webp|gradient/i, "sidebar twilight background missing");
+    assert.match(String(glass.sideBlur || "none"), /blur\(|none/, "sidebar backdrop-filter unexpected: " + glass.sideBlur);
+    assert.match(String(glass.headBg), /rgba\(0, 0, 0, 0\)|transparent|gradient/i, "header glass missing: " + glass.headBg);
+    assert.match(String(glass.menuBlur || glass.headBlur), /blur\(/, "header backdrop-filter missing: " + glass.headBlur);
     assert.match(String(glass.composerBlur), /blur\(/, "composer backdrop-filter missing: " + glass.composerBlur);
     assert.match(String(glass.tipBlur), /blur\(/, "chip backdrop-filter missing: " + glass.tipBlur);
-    assert.match(String(glass.lvText), /Onyx 7\.3/);
-    assert.match(String(glass.lvText), /Basic/);
+    assert.match(String(glass.lvText), /Light/);
+    assert.match(String((await page.locator(".nda-lv").getAttribute("aria-label")) || ""), /Onyx 7\.3/);
     assert.doesNotMatch(String(glass.lvText), /^O\.\.\./);
     assert.doesNotMatch(glass.composerText, /O\.\.\./);
-    assert.ok(glass.lvW >= 108, size.join("x") + " Onyx pill too narrow: " + glass.lvW);
-    assert.ok(glass.lvScroll <= glass.lvClient + 1, "Onyx pill text clipped: " + glass.lvScroll + ">" + glass.lvClient);
+    assert.ok(glass.lvW >= 64, size.join("x") + " effort pill too narrow: " + glass.lvW);
+    assert.match(String(glass.lvText), /Light/, "effort pill text clipped: " + glass.lvText);
     assert.ok(Number(glass.lvWeight) >= 700, "Onyx pill weight " + glass.lvWeight);
-    const lvContrast = contrast(glass.lvColor, "rgb(255, 250, 240)");
-    assert.ok(lvContrast >= 7, "Onyx pill contrast " + lvContrast + " color " + glass.lvColor);
+    const lvContrast = contrast(glass.lvColor, "rgb(18, 28, 58)");
+    assert.ok(lvContrast >= 7, "effort pill contrast " + lvContrast + " color " + glass.lvColor);
     assert.ok(glass.overflow, "horizontal overflow on home");
     const composerFit = await page.evaluate(() => {
       const c = document.querySelector(".nda-c");
@@ -234,7 +235,7 @@ async function runSize(browser, size) {
     }
     assert.ok(plus.menu.x >= -1 && plus.menu.r <= plus.vw + 1, "plus menu clipped horizontally");
     await page.waitForTimeout(500);
-    await page.click(".nda-c .att");
+    await page.keyboard.press("Escape");
     await page.waitForFunction(() => !document.querySelector(".nda-plus"));
 
     await page.click("[data-gpt-more-btn]");

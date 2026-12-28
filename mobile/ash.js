@@ -109,7 +109,7 @@
     ".nda-pic{display:block;max-width:100%}.nda-img{display:block;max-width:100%;max-height:min(70vh,560px);margin:8px 0 2px;border-radius:16px;border:1.5px solid #edc47a;box-shadow:0 8px 18px -10px rgba(94,10,26,.5),0 0 14px rgba(255,214,150,.55);object-fit:cover}.nda-say svg{width:16px;height:16px}.nda-say.on{background:linear-gradient(150deg,#fff0aa,#f3a518);color:#640319;animation:ndaRec 1.2s ease-in-out infinite}.nda-say.ld{opacity:.6}" +
     ".ted-audio{display:flex;flex-direction:column;gap:8px;margin:8px 0;padding:10px 12px;border-radius:16px;background:#ffffff;border:1px solid #e5e7eb;color:#0f172a;box-shadow:0 1px 2px rgba(15,23,42,.04)}.ted-audio audio{width:100%;height:36px}.ted-audio .ted-audio-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.ted-audio .ted-audio-replay,.ted-audio .ted-audio-dl{align-self:flex-start;display:inline-flex;align-items:center;justify-content:center;min-height:32px;padding:0 12px;border-radius:999px;border:1px solid #e5e7eb;background:#ffffff;color:#0f172a;font:600 13px/1 -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Inter,Helvetica Neue,Arial,sans-serif;cursor:pointer;text-decoration:none}.ted-audio .ted-audio-replay:hover,.ted-audio .ted-audio-dl:hover{background:#f9fafb;border-color:#d1d5db}" +
     ".nda-tts{display:flex;flex-direction:column;gap:8px;clear:both;margin:8px 0 2px;padding:10px 12px;border-radius:16px;background:#ffffff;border:1px solid #e5e7eb;color:#0f172a;box-shadow:0 1px 2px rgba(15,23,42,.04)}.nda-tts[hidden]{display:none!important}.nda-tts audio{width:100%;height:32px}.nda-tts .nda-tts-bar{height:4px;border-radius:999px;background:#e5e7eb;overflow:hidden}.nda-tts .nda-tts-bar>i{display:block;height:100%;width:0;background:#0f172a;border-radius:999px}.nda-tts .nda-tts-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.nda-tts button{display:inline-flex;align-items:center;justify-content:center;min-height:32px;padding:0 12px;border-radius:999px;border:1px solid #e5e7eb;background:#ffffff;color:#0f172a;font:600 13px/1 -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Inter,Helvetica Neue,Arial,sans-serif;cursor:pointer}.nda-tts button:hover{background:#f9fafb;border-color:#d1d5db}.nda-tts .nda-tts-time{margin-left:auto;font:600 12px/1 -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#0f172a;opacity:.72}" +
-    ".nda-dot{position:fixed;inset:0;z-index:2147483600;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:24px 18px calc(24px + env(safe-area-inset-bottom,0px));background:radial-gradient(120% 80% at 50% 20%,#1b2433,#0b0d12 62%);color:#e8eaed;font:600 15px/1.35 'Roboto Condensed','Roboto Condensed Local',Arial,sans-serif}" +
+    ".nda-dot{position:fixed;inset:0;z-index:2147483600;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:10px;padding:24px 18px calc(24px + env(safe-area-inset-bottom,0px));background:linear-gradient(180deg,rgba(72,18,42,.28),rgba(68,8,32,.82)),url('/mobile/crm/assets/twilight-villa-pool.webp') center 28%/cover no-repeat,#4a1028;color:#fff;font:600 15px/1.35 'Roboto Condensed','Roboto Condensed Local',Arial,sans-serif}" +
     ".nda-dot[hidden]{display:none}.nda-dot .brand{letter-spacing:.04em;font-size:13px;color:#9fb0c7;text-transform:uppercase}.nda-dot h2{margin:0;font:700 22px/1.2 Georgia,'PT Serif Local',serif;color:#f4f7fb}" +
     ".nda-dot .orb{width:168px;height:168px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#9ad7ff,#3b82f6 42%,#1d4ed8 70%,#0b1220);box-shadow:0 0 0 10px rgba(59,130,246,.12),0 0 48px rgba(56,189,248,.45);animation:ndaOrb 1.8s ease-in-out infinite}" +
     ".nda-dot.live .orb{animation-duration:1.1s}.nda-dot.mute .orb{filter:grayscale(.4);animation:none}" +
@@ -446,8 +446,8 @@
     b.classList.toggle("nda-lv-ultra", ultra);
     [].forEach.call(b.querySelectorAll("img, .nda-lv-face, .nda-mascot-wrap, .nda-ice-stage"), function (el) { el.remove(); });
     if (!b.querySelector(".nda-lv-mark")) b.insertAdjacentHTML("afterbegin", pillMarkHtml());
-    if (chip) chip.textContent = isN8n() ? n8nModelName() : (ultra ? "Obsidian 7.1 · Ultra" : ONYX_NAME + " · " + levelName());
-    b.title = ultra ? "Obsidian 7.1 · Ultra" : "Усилие на " + ONYX_NAME + ": " + levelName(); b.setAttribute("aria-label", b.title);
+    if (chip) chip.textContent = isN8n() ? n8nModelName() : (ultra ? "Ultra" : levelName());
+    b.title = ultra ? "Obsidian 7.1 · Ultra" : ONYX_NAME + " · " + levelName(); b.setAttribute("aria-label", b.title);
   }
   function closeLevels(focus) {
     var l = document.querySelector(".nda-lvs"), b = document.querySelector('.nda-lv[aria-expanded="true"]');
@@ -1567,7 +1567,7 @@
     var ext = docExt(u, name), k = DOC_KIND[ext], n = String(name || "").replace(/^[\s📄🔗]+/u, "").trim();
     if (!n || /^(снимка|файл|тук|линк|изтегли|свали|pdf)$/i.test(n) || /^https?:|\/f\/|\/sm\//i.test(n)) n = "Документ." + ext;
     var dl = /\/(f|sm)\//.test(u) ? u + (u.indexOf("?") >= 0 ? "&amp;" : "?") + "dl=1" + (/\/sm\//.test(u) ? "&amp;name=" + encodeURIComponent(n.replace(/&[a-z#0-9]+;/gi, "")) : "") : u;
-    return '<span class="nda-file" data-file="' + u + '"><a class="nda-file-open" href="' + u + '" data-name="' + n.replace(/"/g, "&quot;") + '" target="_blank" rel="noopener"><i class="k-' + ext.slice(0, 3) + '">' + k[0] + '</i><span><b>' + n + '</b><small>' + k[1] + ' · отвори</small></span></a><a class="nda-file-get" href="' + dl + '" download aria-label="Изтегли ' + n.replace(/"/g, "&quot;") + '">Изтегли</a></span>';
+    return '<span class="nda-file-wrap"><span class="nda-file" data-file="' + u + '"><a class="nda-file-open" href="' + u + '" data-name="' + n.replace(/"/g, "&quot;") + '" target="_blank" rel="noopener"><i class="k-' + ext.slice(0, 3) + '">' + k[0] + '</i><span class="nda-file-thumb" aria-hidden="true"><strong>' + n.replace(/\.[a-z0-9]+$/i, "") + '</strong><em></em><em></em><em></em><em></em></span><span><b>' + n + '</b><i class="nda-file-ok" aria-hidden="true">✓</i><small>' + k[1] + '</small></span></a><span class="nda-file-tools"><button type="button" class="nda-file-share" data-file-share="' + u + '" aria-label="Сподели"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 16V5"/><path d="M8 8l4-4 4 4"/><path d="M5 14v4a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4"/></svg></button><button type="button" class="nda-file-more" data-file-more="1" aria-label="Още">⋯</button></span><span class="nda-file-acts"><a class="nda-file-open nda-file-preview" href="' + u + '" data-name="' + n.replace(/"/g, "&quot;") + '" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>Преглед</a><a class="nda-file-get" href="' + dl + '" download aria-label="Изтегли ' + n.replace(/"/g, "&quot;") + '"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 4v11"/><path d="M7 11l5 5 5-5"/><path d="M5 20h14"/></svg>Изтегли</a></span></span><button type="button" class="nda-file-save" data-file-save="1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M7 4h10v16l-5-3-5 3z"/></svg>Запази в проект</button></span>';
   }
   function isPicUrl(u) {
     var s = String(u || "").split("#")[0];
@@ -1582,8 +1582,9 @@
     var href = picHref(u); if (!href) return "";
     var n = String(name || "Снимка").replace(/"/g, "&quot;");
     var dl = /\/(f|sm)\//.test(href) ? href + (href.indexOf("?") >= 0 ? "&amp;" : "?") + "dl=1" : href;
-    return '<a class="nda-pic" href="' + href + '" target="_blank" rel="noopener"><img class="nda-img" src="' + href + '" alt="' + n + '"></a>' +
-      '<a class="nda-dl nda-file-get" href="' + dl + '" download="' + n + '" target="_blank" rel="noopener">Изтегли снимката</a>';
+    return '<span class="nda-pic-card"><a class="nda-pic" href="' + href + '" target="_blank" rel="noopener"><img class="nda-img" src="' + href + '" alt="' + n + '"></a><button type="button" class="nda-pic-expand" data-pic-expand="1" aria-label="Отвори изображението"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"/></svg></button>' +
+      '<span class="nda-pic-kind"><i aria-hidden="true">✓</i>PNG изображение</span>' +
+      '<span class="nda-pic-acts"><a class="nda-dl nda-file-get" href="' + dl + '" download="' + n + '" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 4v11"/><path d="M7 11l5 5 5-5"/><path d="M5 20h14"/></svg>Изтегли</a><button type="button" class="nda-pic-edit" data-pic-edit="1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 20h4l10-10-4-4L4 16v4z"/><path d="M13 7l4 4"/></svg>Редактирай</button><button type="button" class="nda-pic-share" data-pic-share="' + href + '" aria-label="Сподели"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 16V5"/><path d="M8 8l4-4 4 4"/><path d="M5 14v4a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4"/></svg></button></span></span>';
   }
   function replyMediaHtml(j, text) {
     var seen = {}, html = [], src = String(text || "");
@@ -3662,7 +3663,7 @@
   function boot() {
     if (booted) return; booted = true;
     var st = document.createElement("style"); st.textContent = css; document.head.appendChild(st);
-    var gptCss = document.createElement("link"); gptCss.rel = "stylesheet"; gptCss.href = "/mobile/ted-chatgpt.css?v=27chatgpt24-485b"; document.head.appendChild(gptCss);
+    var gptCss = document.createElement("link"); gptCss.rel = "stylesheet"; gptCss.href = "/mobile/ted-chatgpt.css?v=27chatgpt27-lg33"; document.head.appendChild(gptCss);
     var m5css = document.createElement("style");
     m5css.textContent = "html body .nda-win .nda-m.a .ted-map,html body .nda-win .nda-m.a .ted-web,html body .nda-win .nda-m.a .ted-canvas{background:#ffffff!important;border:1px solid #e5e7eb!important;border-radius:14px!important;color:#0f172a!important;font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif!important;padding:12px!important}" +
       "html body .nda-win .nda-m.a .ted-web iframe{width:100%!important;min-height:290px!important;border:1px solid #e5e7eb!important;border-radius:10px!important;background:#ffffff!important}" +
@@ -3745,7 +3746,7 @@
       }
     }
     inboxStart();
-    var gptReady = import("/mobile/ted-chatgpt.mjs?v=27chatgpt24-485b").then(function (gpt) {
+    var gptReady = import("/mobile/ted-chatgpt.mjs?v=27chatgpt27-lg33").then(function (gpt) {
       gpt.mountShell({ historyAction: crmThreads() ? function (name) { if (desk) desk.open(name); else api.add("a", "Историята още не е заредена."); } : null,
         win: win, token: token, prefs: prefs, savePrefs: savePrefs, closeChat: closeChat, openDotCall: openDotCall, pickChat: function () { if (foot && foot._pick) foot._pick(); }, openTedTool: openTedTool, draft: function (t) { var ta = foot && foot.querySelector("textarea"); if (ta) { ta.value = t; ta.focus(); } } });
       gpt.attachPlusMenu(win, token, function () { if (foot && foot._pick) foot._pick(); });
@@ -3758,7 +3759,7 @@
       const styled=new Promise((resolve,reject)=>{sheet.onload=resolve;sheet.onerror=reject;});
       document.head.append(sheet);
       Promise.all([gptReady, import("/mobile/ted-desk.mjs?v=27chatgpt24-485b"),styled]).then(function(parts){
-        var gptAgain=document.createElement("link");gptAgain.rel="stylesheet";gptAgain.href="/mobile/ted-chatgpt.css?v=27chatgpt24-485b";document.head.appendChild(gptAgain);
+        var gptAgain=document.createElement("link");gptAgain.rel="stylesheet";gptAgain.href="/mobile/ted-chatgpt.css?v=27chatgpt27-lg33";document.head.appendChild(gptAgain);
         desk=parts[1].mount({
           initialChatLink,win,foot,list,menu,fab,token,fmt,esc,plain,fileData,tedImages,api,BOT,prefs,VOICES,STYLES,
           inCrmPath,savePrefs,previewVoice,loadModels,curModel,n8nModelName,chatSkill,n8nSkill,N8N_MODELS,n8nModelId,
@@ -3775,18 +3776,32 @@
       }).catch(function(){console.warn("Тед: разширеният изглед не се зареди.");});
     }
   }
-  var dotCall = { box: null, room: null, muted: false, tracks: [] };
+  var dotCall = { box: null, room: null, muted: false, tracks: [], timer: 0, started: 0, soundOff: false };
+  function paintDotClock() {
+    if (!dotCall.box || !dotCall.started) return;
+    var sec = Math.max(0, Math.floor((Date.now() - dotCall.started) / 1000));
+    var mm = String(Math.floor(sec / 60)).padStart(2, "0"), ss = String(sec % 60).padStart(2, "0");
+    var clock = dotCall.box.querySelector(".nda-dot-time"); if (clock) clock.textContent = mm + ":" + ss;
+  }
   function setDotStatus(text, live) {
     if (!dotCall.box) return;
     var st = dotCall.box.querySelector(".st"); if (st) st.textContent = text || "";
+    var cap = dotCall.box.querySelector(".nda-dot-cap"); if (cap) cap.textContent = text || "";
     dotCall.box.classList.toggle("live", !!live);
+    if (live && !dotCall.started) {
+      dotCall.started = Date.now();
+      paintDotClock();
+      clearInterval(dotCall.timer);
+      dotCall.timer = setInterval(paintDotClock, 1000);
+    }
   }
   function closeDotCall() {
     var room = dotCall.room; dotCall.room = null;
     try { if (room && room.disconnect) room.disconnect(); } catch (e) {}
     (dotCall.tracks || []).forEach(function (t) { try { t.stop(); } catch (e) {} });
-    dotCall.tracks = []; dotCall.muted = false;
-    if (dotCall.box) { dotCall.box.hidden = true; dotCall.box.classList.remove("live", "mute"); }
+    dotCall.tracks = []; dotCall.muted = false; dotCall.soundOff = false; dotCall.started = 0;
+    clearInterval(dotCall.timer); dotCall.timer = 0;
+    if (dotCall.box) { dotCall.box.hidden = true; dotCall.box.classList.remove("live", "mute", "subs-off"); }
   }
   function loadLivekit() {
     if (window.LivekitClient) return Promise.resolve(window.LivekitClient);
@@ -3802,14 +3817,29 @@
   function openDotCall() {
     if (!dotCall.box) {
       var box = document.createElement("div"); box.className = "nda-dot"; box.hidden = true; box.setAttribute("role", "dialog"); box.setAttribute("aria-label", "DeepShark · Onyx 7.3");
-      box.innerHTML = '<div class="brand">DOT</div><h2>DeepShark · Onyx 7.3</h2><div class="orb" aria-hidden="true"></div><div class="st">Свързване…</div><div class="row"><button type="button" class="mute">Заглуши</button><button type="button" class="end">Край</button></div>';
+      box.innerHTML = '<div class="nda-dot-top"><button type="button" class="nda-dot-back" aria-label="Затвори">⌄</button><h2>Гласов разговор</h2><button type="button" class="nda-dot-more" aria-label="Още">⋯</button></div><div class="brand">DOT</div><div class="orb" aria-hidden="true"><img class="nda-dot-face" src="/mobile/crm/assets/ted-avatar-v1.webp" alt=""></div><div class="nda-dot-name">DeepShark</div><div class="st">Свързване…</div><div class="nda-dot-time">00:00</div><div class="nda-dot-wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><div class="nda-dot-live"><small>На живо</small><p class="nda-dot-cap">DeepShark · Onyx 7.3</p></div><div class="nda-dot-grid"><button type="button" class="mute"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M6 11a6 6 0 0 0 12 0M12 17v4M9 21h6"/></svg></span>Микрофон</button><button type="button" class="nda-dot-snd"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 10v4h3l5 4V6L7 10H4z"/><path d="M16 9.5a4 4 0 0 1 0 5M18.5 7a7 7 0 0 1 0 10"/></svg></span>Звук</button><button type="button" class="nda-dot-cc"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="6" width="18" height="12" rx="2.5"/><path d="M10.2 10.2c-.5-.6-1.2-.9-2-.9-1.5 0-2.6 1.1-2.6 2.7s1.1 2.7 2.6 2.7c.8 0 1.5-.3 2-.9M18.4 10.2c-.5-.6-1.2-.9-2-.9-1.5 0-2.6 1.1-2.6 2.7s1.1 2.7 2.6 2.7c.8 0 1.5-.3 2-.9"/></svg></span>Субтитри</button><button type="button" data-dot="note"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 20h4l10-10-4-4L4 16v4z"/><path d="M13 7l4 4"/></svg></span>Бележка</button><button type="button" data-dot="task"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M8 3v4M16 3v4M12 11v6M9 14h6"/></svg></span>Задача</button><button type="button" data-dot="prop"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 7.5A2.5 2.5 0 0 1 5.5 5H10l2 2h6.5A2.5 2.5 0 0 1 21 9.5v8A2.5 2.5 0 0 1 18.5 20h-13A2.5 2.5 0 0 1 3 17.5z"/></svg></span>Имот</button></div><div class="row"><button type="button" class="mute">Заглуши</button><button type="button" class="end">Край</button></div><button type="button" class="end" aria-label="Край"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 16.9v2a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h2a2 2 0 0 1 2 1.7c.1.9.3 1.8.6 2.6a2 2 0 0 1-.5 2.1L7.1 9.9a16 16 0 0 0 6 6l1.5-1.1a2 2 0 0 1 2.1-.4c.8.3 1.7.5 2.6.6A2 2 0 0 1 22 16.9z"/></svg></button><div class="nda-dot-endlab">Край</div>';
       document.body.appendChild(box); dotCall.box = box;
-      box.querySelector(".end").onclick = closeDotCall;
-      box.querySelector(".mute").onclick = function () {
-        dotCall.muted = !dotCall.muted; box.classList.toggle("mute", dotCall.muted);
-        box.querySelector(".mute").textContent = dotCall.muted ? "Включи" : "Заглуши";
-        try { if (dotCall.room && dotCall.room.localParticipant) dotCall.room.localParticipant.setMicrophoneEnabled(!dotCall.muted); } catch (e) {}
+      box.querySelector(".nda-dot-back").onclick = closeDotCall;
+      box.querySelectorAll(".end").forEach(function (btn) { btn.onclick = closeDotCall; });
+      box.querySelectorAll(".mute").forEach(function (btn) {
+        btn.onclick = function () {
+          dotCall.muted = !dotCall.muted; box.classList.toggle("mute", dotCall.muted);
+          box.querySelectorAll(".mute").forEach(function (m) { if (m.childNodes.length === 1) m.textContent = dotCall.muted ? "Включи" : "Заглуши"; });
+          try { if (dotCall.room && dotCall.room.localParticipant) dotCall.room.localParticipant.setMicrophoneEnabled(!dotCall.muted); } catch (e) {}
+        };
+      });
+      box.querySelector(".nda-dot-snd").onclick = function () {
+        dotCall.soundOff = !dotCall.soundOff;
+        box.querySelectorAll("audio").forEach(function (a) { a.muted = dotCall.soundOff; });
       };
+      box.querySelector(".nda-dot-cc").onclick = function () { box.classList.toggle("subs-off"); };
+      box.querySelector(".nda-dot-more").onclick = function () { setDotStatus("DeepShark · Onyx 7.3", box.classList.contains("live")); };
+      box.querySelectorAll("[data-dot]").forEach(function (btn) {
+        btn.onclick = function () {
+          var kind = btn.getAttribute("data-dot");
+          setDotStatus(kind === "note" ? "Бележката остава в разговора." : kind === "task" ? "Задачата остава в разговора." : "Имотът остава в разговора.", box.classList.contains("live"));
+        };
+      });
     }
     closeDotCall();
     dotCall.box.hidden = false; setDotStatus("Искам достъп до микрофона…");

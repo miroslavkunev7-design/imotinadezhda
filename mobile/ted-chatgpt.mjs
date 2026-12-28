@@ -289,8 +289,8 @@ export function mountShell(ctx) {
       '<h2 class="nda-sec-title">Закачено</h2><i class="nda-sec-bar" aria-hidden="true"></i>' +
       '<div class="nda-kicker" data-thread-group="pinned" hidden>Закачено</div>' +
       '<div class="nda-proj-list" data-proj-list></div>' +
-      '<button type="button" class="nda-nav nda-side-item" data-act="new-project"><span class="nda-side-ico" aria-hidden="true">📁</span><span>Нов проект...</span></button>' +
-      '<button type="button" class="nda-nav nda-side-item nda-see-all" data-act="see-all"><span class="nda-side-ico" aria-hidden="true">⌄</span><span>Вижте всички</span></button>' +
+      '<button type="button" class="nda-nav nda-side-item" data-act="new-project"><span class="nda-side-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path fill="rgba(255,255,255,0.94)" d="M4.1 6.6A2.3 2.3 0 0 1 6.4 4.3h3.05c.5 0 .97.2 1.32.55L12.2 6.3h5.4A2.3 2.3 0 0 1 19.9 8.6v8.7a2.3 2.3 0 0 1-2.3 2.3H6.4A2.3 2.3 0 0 1 4.1 17.3z"/></svg></span><span>Нов проект...</span></button>' +
+      '<button type="button" class="nda-nav nda-side-item nda-see-all" data-act="see-all"><span class="nda-side-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path fill="rgba(255,255,255,0.9)" d="M6.2 9.2 12 15l5.8-5.8 1.4 1.4L12 17.8 4.8 10.6z"/></svg></span><span>Вижте всички</span></button>' +
       '<div class="nda-see-all-panel" hidden>' +
       '<button type="button" class="nda-nav" data-act="projects"><span>📁 Проекти</span></button>' +
       '<button type="button" class="nda-nav" data-act="dot"><span>🐾 Dot</span></button>' +
@@ -304,11 +304,17 @@ export function mountShell(ctx) {
       "</div>" +
       '<h2 class="nda-sec-title">Чатове</h2><i class="nda-sec-bar" aria-hidden="true"></i>' +
       '<div class="nda-kicker" data-thread-group="recent" hidden>Чатове</div></div>' +
+      '<nav class="nda-side-tabs" aria-label="Долно меню">' +
+      '<button type="button" class="on" data-act="new"><i aria-hidden="true"><svg viewBox="0 0 24 24"><path fill="#4ea1ff" d="M4 11.2 12 4.5l8 6.7V20H14.2v-5.2H9.8V20H4z"/></svg></i><span>Начало</span></button>' +
+      '<button type="button" data-act="projects"><i aria-hidden="true"><svg viewBox="0 0 24 24"><path fill="#f5c542" d="M3 7.2A2.2 2.2 0 0 1 5.2 5H10l1.8 1.8H18.8A2.2 2.2 0 0 1 21 9v8.8A2.2 2.2 0 0 1 18.8 20H5.2A2.2 2.2 0 0 1 3 17.8z"/></svg></i><span>Проекти</span></button>' +
+      '<button type="button" data-act="hub"><i aria-hidden="true"><svg viewBox="0 0 24 24"><path fill="#c084fc" d="M8 7V5.8A1.8 1.8 0 0 1 9.8 4h4.4A1.8 1.8 0 0 1 16 5.8V7h3.2A1.8 1.8 0 0 1 21 8.8v9.4A1.8 1.8 0 0 1 19.2 20H4.8A1.8 1.8 0 0 1 3 18.2V8.8A1.8 1.8 0 0 1 4.8 7zm2 0h4V6h-4z"/></svg></i><span>Работа</span></button>' +
+      '<button type="button" data-act="see-all"><i aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="7" cy="7" r="2.2" fill="#5eead4"/><circle cx="17" cy="7" r="2.2" fill="#5eead4"/><circle cx="7" cy="17" r="2.2" fill="#5eead4"/><circle cx="17" cy="17" r="2.2" fill="#5eead4"/></svg></i><span>Още</span></button>' +
+      "</nav>" +
       '<div class="nda-side-f nda-side-dock">' +
-      '<button type="button" class="nda-glass-pill" data-act="new"><span aria-hidden="true">✎</span> Нов</button>' +
+      '<button type="button" class="nda-glass-pill" data-act="new"><span aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 20h4l10-10-4-4L4 16v4z"/></svg></span> Нов</button>' +
       '<div class="nda-side-dock-r">' +
-      '<div class="nda-glass-pill nda-glass-split"><button type="button" data-act="search" aria-label="Търсене">🔍</button><span class="nda-glass-div" aria-hidden="true"></span><button type="button" data-act="settings" aria-label="Настройки">⚙</button></div>' +
-      '<button type="button" class="nda-glass-pill" data-act="learn">Памет</button>' +
+      '<div class="nda-glass-pill nda-glass-split"><button type="button" data-act="search" aria-label="Търсене"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="6"/><path d="M16 16l4 4"/></svg></button><span class="nda-glass-div" aria-hidden="true"></span><button type="button" data-act="settings" aria-label="Настройки"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M12 3.5v2.2M12 18.3v2.2M4.8 7.2l1.9 1.1M17.3 15.7l1.9 1.1M4.8 16.8l1.9-1.1M17.3 8.3l1.9-1.1"/></svg></button></div>' +
+      '<button type="button" class="nda-glass-pill nda-side-memory" data-act="learn">Памет</button>' +
       "</div></div>";
     win.insertBefore(side, win.firstChild);
     const shade = document.createElement("button");
@@ -333,6 +339,11 @@ export function mountShell(ctx) {
       }
       if (a === "collapse") toggleDrawer(win);
       if (a === "new") { const list = win.querySelector(".nda-list"); if (list) list.innerHTML = ""; paintHome(win); hidePage(win); }
+      if (a === "hub") {
+        const hubBtn = win.querySelector('.nda-tabdock [data-tab="hub"]');
+        if (hubBtn) hubBtn.click();
+        else showPluginsDirectory(win, token, win._hubCtx);
+      }
       if (a === "plugins") showPluginsDirectory(win, token, win._hubCtx);
       if (a === "settings") showPage(win, "settings", token, prefs, savePrefs);
       if (a === "dot") showDotHub(win, token, ctx);
@@ -358,15 +369,26 @@ export function mountShell(ctx) {
   const header = win.querySelector(".nda-h");
   if (header && !header.querySelector("[data-gpt-menu]")) {
     const menu = document.createElement("button");
-    menu.type = "button"; menu.className = "nda-ico"; menu.setAttribute("data-gpt-menu", "1"); menu.setAttribute("aria-label", "Меню"); menu.textContent = "☰";
+    menu.type = "button"; menu.className = "nda-ico"; menu.setAttribute("data-gpt-menu", "1"); menu.setAttribute("aria-label", "Меню"); menu.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 7h14M5 12h14M5 17h14"/></svg>';
     bindPress(menu, () => toggleDrawer(win));
     header.insertBefore(menu, header.firstChild);
     const close = header.querySelector(".nda-x");
     if (close) { close.setAttribute("aria-label", "Към CRM"); close.title = "Към CRM"; }
     const title = header.querySelector(".nda-t b");
-    if (title) { title.classList.add("nda-glass-text"); if (!title.textContent || title.textContent === "Нов чат") title.textContent = "DeepShark"; }
+    if (title) {
+      title.classList.add("nda-glass-text");
+      if (!title.textContent || title.textContent === "Нов чат") title.textContent = "DeepShark";
+      const wrap = title.parentElement;
+      if (wrap && !wrap.querySelector(".nda-model-sub")) {
+        const sub = document.createElement("small");
+        sub.className = "nda-model-sub";
+        sub.textContent = "Onyx 7.3";
+        wrap.appendChild(sub);
+      }
+    }
   }
   mountMoreMenu(win);
+  mountHeaderTools(win, openDotCall);
   wireDesktopAlerts(win);
   paintHome(win);
   setTimeout(() => { paintHome(win); unifyShell(win); }, 50);
@@ -382,6 +404,27 @@ export function mountShell(ctx) {
   mountHubFromShell(win, ctx);
   refreshProjects(win, token);
   paintProjectBar(win);
+  mountJumpDown(win);
+}
+
+function mountJumpDown(win) {
+  const main = win.querySelector(".nda-main");
+  const list = win.querySelector(".nda-list");
+  if (!main || !list || main.querySelector(".nda-jump")) return;
+  const jump = document.createElement("button");
+  jump.type = "button";
+  jump.className = "nda-jump";
+  jump.setAttribute("aria-label", "Към последните съобщения");
+  jump.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg>';
+  jump.addEventListener("click", () => { list.scrollTop = list.scrollHeight; });
+  main.appendChild(jump);
+  const sync = () => {
+    const gap = list.scrollHeight - list.scrollTop - list.clientHeight;
+    jump.hidden = list.hidden || !list.querySelector(".nda-m");
+  };
+  list.addEventListener("scroll", sync, { passive: true });
+  new MutationObserver(sync).observe(list, { childList: true, subtree: true });
+  sync();
 }
 
 function mountHubFromShell(win, ctx) {
@@ -479,6 +522,25 @@ async function launchDesktopBubble(win) {
   if (fab) fab.hidden = false;
   win._bubbleRestore = restore;
 }
+function mountHeaderTools(win, openDotCall) {
+  const header = win.querySelector(".nda-h");
+  if (!header || header.querySelector(".nda-h-tools")) return;
+  const tools = document.createElement("div");
+  tools.className = "nda-h-tools";
+  const wave = document.createElement("button");
+  wave.type = "button";
+  wave.className = "nda-ico nda-h-wave";
+  wave.setAttribute("aria-label", "Гласов разговор с DeepShark");
+  wave.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 10v4M8 7v10M12 4v16M16 8v8M20 11v2"/></svg>';
+  wave.addEventListener("click", () => { if (typeof openDotCall === "function") openDotCall(); });
+  const more = header.querySelector("[data-gpt-more-btn]");
+  const close = header.querySelector(".nda-x");
+  header.appendChild(tools);
+  tools.appendChild(wave);
+  if (more) tools.appendChild(more);
+  if (close) tools.appendChild(close);
+}
+
 function mountMoreMenu(win) {
   const header = win.querySelector(".nda-h");
   if (!header || header.querySelector("[data-gpt-more-btn]")) return;
@@ -487,7 +549,7 @@ function mountMoreMenu(win) {
   more.className = "nda-ico";
   more.setAttribute("data-gpt-more-btn", "1");
   more.setAttribute("aria-label", "Още");
-  more.textContent = "⋯";
+  more.innerHTML = '<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="6" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="18" cy="12" r="1.7"/></svg>';
   const close = header.querySelector(".nda-x");
   if (close) header.insertBefore(more, close);
   else header.appendChild(more);
@@ -702,7 +764,7 @@ async function refreshProjects(win, token) {
   const shown = win._projAll ? items : items.slice(0, 4);
   list.innerHTML = shown.map((p) => {
     const builtin = !!(p && (p.builtin || p.preset || /^preset[-_]/i.test(p.id || "")));
-    return '<div class="nda-proj-item"><button type="button" class="nda-nav nda-side-item" data-project-id="' + escapeHtml(p.id) + '"><span class="nda-side-ico" aria-hidden="true">📁</span><span>' + escapeHtml(p.title) + "</span></button>" +
+    return '<div class="nda-proj-item"><button type="button" class="nda-nav nda-side-item" data-project-id="' + escapeHtml(p.id) + '"><span class="nda-side-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path fill="rgba(255,255,255,0.94)" d="M4.1 6.6A2.3 2.3 0 0 1 6.4 4.3h3.05c.5 0 .97.2 1.32.55L12.2 6.3h5.4A2.3 2.3 0 0 1 19.9 8.6v8.7a2.3 2.3 0 0 1-2.3 2.3H6.4A2.3 2.3 0 0 1 4.1 17.3z"/></svg></span><span>' + escapeHtml(p.title) + "</span></button>" +
       (builtin ? "" : '<button type="button" class="nda-proj-del" data-project-del="' + escapeHtml(p.id) + '" aria-label="Изтрий проекта">🗑</button>') +
       "</div>";
   }).join("");
@@ -816,8 +878,7 @@ export function attachPlusMenu(win, token, pickChat) {
     if (menu) { menu.remove(); return; }
     menu = document.createElement("div");
     menu.className = "nda-plus nda-lux-sheet";
-    const c = foot.querySelector(".nda-c");
-    (c || foot).appendChild(menu);
+    foot.appendChild(menu);
     menu.innerHTML = '<input type="search" placeholder="Търси плъгини..." aria-label="Търси плъгини">';
     const plugins = await loadPlugins(token);
     menu.innerHTML = '<input type="search" placeholder="Търси плъгини...">' +
@@ -1273,30 +1334,86 @@ function wireMessageChrome(win) {
   list._gptChrome = true;
   const paint = () => {
     list.querySelectorAll(".nda-m").forEach((msg) => {
-      if (msg.querySelector(".nda-reacts")) return;
+      if (msg.querySelector(".nda-file-wrap, .nda-pic-card, .ted-gc")) msg.classList.add("nda-has-card");
+      if (msg.classList.contains("a") && !msg.querySelector(".nda-who")) {
+        const who = document.createElement("div");
+        who.className = "nda-who";
+        who.innerHTML = '<img src="/mobile/crm/assets/ted-avatar-v1.webp" alt=""><b>DeepShark</b>';
+        const role = [...msg.querySelectorAll("p")].find((p) => /брокер|агент|консултант/i.test(p.textContent || "") && (p.textContent || "").trim().length < 40);
+        if (role && !role.querySelector(".nda-role-ico")) {
+          role.classList.add("nda-role");
+          role.insertAdjacentHTML("afterbegin", '<svg class="nda-role-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 20V9l8-5 8 5v11"/><path d="M9 20v-6h6v6"/></svg>');
+        }
+        msg.insertBefore(who, msg.firstChild);
+      }
+      if (msg.classList.contains("a")) {
+        const lead = [...msg.querySelectorAll(":scope > p")].find((p) => /^Подготвих(?:\s|$)/.test((p.textContent || "").trim()));
+        if (lead && !lead.querySelector(".nda-ok")) {
+          lead.insertAdjacentHTML("afterbegin", '<i class="nda-ok" aria-hidden="true">✓</i>');
+        }
+      }
       if (msg.classList.contains("u") && !msg.querySelector(".nda-stamp")) {
         const stampEl = document.createElement("div");
         stampEl.className = "nda-stamp";
         stampEl.innerHTML = "<time>" + new Date().toLocaleTimeString("bg-BG", { hour: "2-digit", minute: "2-digit" }) + "</time><span aria-label=\"Доставено\">✓✓</span>";
         msg.appendChild(stampEl);
       }
+      if (msg.querySelector(".nda-file-wrap, .nda-pic-card, .ted-gc")) msg.classList.add("nda-has-card");
+      if (msg.classList.contains("nda-has-card")) {
+        const old = msg.querySelector(".nda-reacts");
+        if (old) old.remove();
+        return;
+      }
+      if (msg.querySelector(".nda-reacts")) return;
       const bar = document.createElement("div");
       bar.className = "nda-reacts";
-      bar.innerHTML = '<button type="button" data-react="copy" aria-label="Копирай">Копирай</button><button type="button" data-react="up" aria-label="Харесва ми">👍</button><button type="button" data-react="down" aria-label="Не ми харесва">👎</button>';
+      bar.innerHTML = msg.classList.contains("u")
+        ? '<button type="button" data-react="copy" aria-label="Копирай">Копирай</button>'
+        : '<button type="button" data-react="copy" aria-label="Копирай"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="8" y="8" width="11" height="11" rx="2"/><path d="M5 16V6a2 2 0 0 1 2-2h10"/></svg></button><button type="button" data-react="speak" aria-label="Прочети"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 10v4h3l5 4V6L7 10H4z"/><path d="M16 9.5a4 4 0 0 1 0 5"/></svg></button><button type="button" data-react="edit" aria-label="Редактирай"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 20h4l10-10-4-4L4 16v4z"/></svg></button><button type="button" data-react="again" aria-label="Отново"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20 12a8 8 0 1 1-2.2-5.5"/><path d="M20 5v5h-5"/></svg></button>';
       msg.appendChild(bar);
     });
   };
   paint();
   new MutationObserver(paint).observe(list, { childList: true });
   list.addEventListener("click", (e) => {
+    const share = e.target.closest("[data-file-share], [data-pic-share]");
+    if (share) {
+      const href = share.getAttribute("data-file-share") || share.getAttribute("data-pic-share") || "";
+      try { if (navigator.share) navigator.share({ url: href }); else navigator.clipboard.writeText(href); } catch (err) {}
+      return;
+    }
+    const save = e.target.closest("[data-file-save]");
+    if (save) {
+      const proj = win.querySelector('[data-act="projects"]');
+      if (proj) proj.click();
+      return;
+    }
+    const expand = e.target.closest("[data-pic-expand], [data-pic-edit]");
+    if (expand) {
+      const img = expand.closest(".nda-pic-card") && expand.closest(".nda-pic-card").querySelector("img");
+      if (img) img.click();
+      return;
+    }
+    const moreFile = e.target.closest("[data-file-more]");
+    if (moreFile) {
+      const open = moreFile.closest(".nda-file") && moreFile.closest(".nda-file").querySelector(".nda-file-preview");
+      if (open) open.click();
+      return;
+    }
     const b = e.target.closest("[data-react]"); if (!b) return;
     const msg = b.closest(".nda-m"); if (!msg) return;
     const kind = b.getAttribute("data-react");
     if (kind === "copy") {
       const text = (msg.innerText || "").replace(/\s*(Копирай|👍|👎)\s*/g, " ").trim();
       try { navigator.clipboard.writeText(text); } catch (err) {}
-      b.textContent = "Копирано";
-      setTimeout(() => { b.textContent = "Копирай"; }, 1200);
+      b.classList.add("on");
+      setTimeout(() => { b.classList.remove("on"); }, 1200);
+    } else if (kind === "speak") {
+      const say = msg.querySelector(".nda-say");
+      if (say) say.click();
+    } else if (kind === "edit") {
+      const ta = win.querySelector(".nda-c textarea");
+      if (ta) { ta.value = (msg.innerText || "").trim(); ta.dispatchEvent(new Event("input")); ta.focus(); }
     } else {
       b.classList.toggle("on");
     }

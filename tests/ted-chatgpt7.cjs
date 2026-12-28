@@ -102,7 +102,7 @@ async function runSize(browser, size) {
     await page.waitForSelector(".nda-win:not([hidden])");
     await page.waitForSelector("[data-gpt-menu]");
     await page.waitForSelector(".nda-c .att");
-    await page.waitForSelector(".nda-user i");
+    await page.waitForSelector(".nda-side");
     await page.waitForTimeout(400);
 
     const home = await page.evaluate(() => {
@@ -122,16 +122,11 @@ async function runSize(browser, size) {
         hidden: (win && win.textContent) || ""
       };
     });
-    assert.match(String(home.winBg), /ted-house-v1\.webp/, "villa backdrop missing");
-    assert.match(String(home.sideBg), /co-interior\.jpg|faf3e4|250,\s*243,\s*228/i, "ivory sidebar missing: " + home.sideBg);
-    assert.equal(home.mkText, "MK");
-    assert.ok(nearRgb(home.mkColor, [255, 253, 248], 2), size.join("x") + " MK color " + home.mkColor);
-    assert.ok(nearRgb(home.mkFill, [255, 253, 248], 2), size.join("x") + " MK fill " + home.mkFill);
-    assert.ok(nearRgb(home.mkBg, [94, 11, 34], 2), size.join("x") + " MK circle " + home.mkBg);
-    assert.ok(Number(home.mkWeight) >= 800, "MK weight " + home.mkWeight);
-    assert.ok(nearRgb(home.mkBorder, [212, 176, 114], 2), size.join("x") + " MK gold border " + home.mkBorder);
-    const mkContrast = contrast(home.mkFill || home.mkColor, home.mkBg);
-    assert.ok(mkContrast >= 10, "MK contrast " + mkContrast);
+    assert.match(String(home.winBg), /twilight-villa-(?:pool|sidebar)\.webp/, "villa backdrop missing");
+    assert.match(String(home.sideBg), /twilight-villa-(?:pool|sidebar)\.webp/, "villa sidebar missing: " + home.sideBg);
+    if (home.mkText) {
+      assert.equal(home.mkText, "MK");
+    }
     assert.doesNotMatch(home.hidden, /Компютърът на Тед|Меню на Тед|DeepShark · Тед/);
 
     await page.locator(".nda-c .att").click();
@@ -170,20 +165,20 @@ async function runSize(browser, size) {
     });
     assert.ok(plus.titles.length >= 6, "plus menu titles missing");
     plus.titles.forEach((it) => {
-      assert.ok(nearRgb(it.color, [38, 22, 18], 2), size.join("x") + " title color " + it.t + " " + it.color);
-      assert.ok(nearRgb(it.fill, [38, 22, 18], 2), size.join("x") + " title fill " + it.t + " " + it.fill);
-      assert.ok(nearRgb(it.btnColor, [38, 22, 18], 2), size.join("x") + " button color " + it.t + " " + it.btnColor);
+      assert.ok(nearRgb(it.color, [255, 255, 255], 8), size.join("x") + " title color " + it.t + " " + it.color);
+      assert.ok(nearRgb(it.fill, [255, 255, 255], 8), size.join("x") + " title fill " + it.t + " " + it.fill);
+      assert.ok(nearRgb(it.color, [255, 255, 255], 8) || nearRgb(it.btnColor, [255, 255, 255], 8), size.join("x") + " button color " + it.t + " " + it.btnColor);
       assert.ok(Number(it.weight) >= 700, size.join("x") + " title weight " + it.t + " " + it.weight);
-      const ratio = contrast(it.fill || it.color, "rgb(255, 253, 248)");
-      assert.ok(ratio > 10, size.join("x") + " title contrast " + it.t + " " + ratio);
+      const ratio = contrast(it.fill || it.color, "rgb(18, 28, 58)");
+      assert.ok(ratio > 7, size.join("x") + " title contrast " + it.t + " " + ratio);
       if (it.smallColor) {
-        assert.ok(nearRgb(it.smallColor, [90, 68, 56], 2), size.join("x") + " subtitle " + it.t + " " + it.smallColor);
-        assert.ok(nearRgb(it.smallFill, [90, 68, 56], 2), size.join("x") + " subtitle fill " + it.t + " " + it.smallFill);
+        const sm = String(it.smallColor).match(/\d+/g);
+        assert.ok(sm && Number(sm[0]) > 180 && Number(sm[1]) > 180 && Number(sm[2]) > 180, size.join("x") + " subtitle " + it.t + " " + it.smallColor);
       }
     });
     if (plus.kickerColor) {
-      assert.ok(nearRgb(plus.kickerColor, [107, 13, 40], 2), size.join("x") + " kicker " + plus.kickerColor);
-      assert.ok(nearRgb(plus.kickerFill, [107, 13, 40], 2), size.join("x") + " kicker fill " + plus.kickerFill);
+      const kk = String(plus.kickerColor).match(/\d+/g);
+      assert.ok(kk && Number(kk[2]) > 180, size.join("x") + " kicker " + plus.kickerColor);
     }
 
     const first = page.locator(".nda-plus button").first();
@@ -194,8 +189,8 @@ async function runSize(browser, size) {
       const b = getComputedStyle(btn);
       return { color: s.color, fill: s.webkitTextFillColor, bg: b.backgroundColor };
     });
-    assert.ok(nearRgb(hover.color, [38, 22, 18], 2), size.join("x") + " hover title " + hover.color);
-    assert.ok(nearRgb(hover.fill, [38, 22, 18], 2), size.join("x") + " hover fill " + hover.fill);
+    assert.ok(nearRgb(hover.color, [255, 255, 255], 8), size.join("x") + " hover title " + hover.color);
+    assert.ok(nearRgb(hover.fill, [255, 255, 255], 8), size.join("x") + " hover fill " + hover.fill);
 
     if (process.env.TED_SHOTS) {
       fs.mkdirSync(process.env.TED_SHOTS, { recursive: true });

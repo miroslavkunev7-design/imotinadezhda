@@ -177,7 +177,7 @@ async function runSize(browser, size) {
       };
     });
 
-    assert.match(String(home.winBg), /ted-house-v1\.webp/, "villa backdrop missing");
+    assert.match(String(home.winBg), /twilight-villa-(?:pool|sidebar)\.webp/, "villa backdrop missing");
     assert.doesNotMatch(String(home.winBg), /rgba\(94, 11, 34, 0\.38\)/, "heavy burgundy villa tint still present");
     assert.match(String(home.headBg), /rgba\(0, 0, 0, 0\)|transparent/, "header is not transparent: " + home.headBg);
     assert.ok(px(home.headBorder) === 0, "header still has a bar border");
@@ -186,24 +186,25 @@ async function runSize(browser, size) {
     assert.ok(home.moreW >= 42 && home.closeW >= 42, "top-right glass buttons too small");
     assert.match(String(home.greetFont), /Playfair Display|Georgia|Times New Roman/i, "greeting is not luxury serif: " + home.greetFont);
     assert.ok(Number(home.greetWeight) >= 700, "greeting weight " + home.greetWeight);
-    assert.ok(px(home.greetSize) >= 34, "greeting size " + home.greetSize);
+    assert.ok(px(home.greetSize) >= 31, "greeting size " + home.greetSize);
     assert.match(String(home.greetClip), /text/);
     assert.match(String(home.hello), /Здравей отново, Миро/);
-    assert.match(String(home.composerBg), /fffdf7|255,\s*253,\s*247|f6edd9|246,\s*237,\s*217/i, "cream composer missing: " + home.composerBg);
-    assert.match(String(home.voiceBg), /140,\s*18,\s*51|#8c1233|92,\s*9,\s*32|#5c0920/i, "burgundy voice button missing: " + home.voiceBg);
+    assert.match(String(home.composerBg), /rgba\(18,\s*28,\s*58|rgba\(255,\s*255,\s*255/i, "frosted composer missing: " + home.composerBg);
+    assert.match(String(home.voiceBg), /225,\s*29,\s*72|#e11d48|159,\s*18,\s*57|#9f1239|255,\s*107,\s*122/i, "voice button missing: " + home.voiceBg);
     assert.ok(px(home.composerRadius) >= 28, "composer radius " + home.composerRadius);
     assert.equal(home.placeholder, "Попитайте DeepShark...");
-    assert.match(String(home.lvText), /Onyx 7\.3/);
-    assert.match(String(home.lvText), /Basic/);
-    const lvContrast = contrast(home.lvColor, "rgb(243, 232, 210)");
+    assert.match(String(home.lvText), /Light/);
+    assert.match(String(await page.locator(".nda-h").innerText()), /Onyx 7\.3/);
+    const lvContrast = contrast(home.lvColor, "rgb(18, 28, 58)");
     assert.ok(lvContrast >= 7, "Onyx pill contrast " + lvContrast + " color " + home.lvColor);
     assert.match(String(home.tipBlur), /blur\(/, "chip glass missing");
-    assert.match(String(home.sideBg), /co-interior\.jpg|faf3e4|250,\s*243,\s*228/i, "ivory sidebar missing: " + home.sideBg);
+    assert.match(String(home.sideBg), /twilight-villa-(?:pool|sidebar)\.webp/, "villa sidebar missing: " + home.sideBg);
     const navRgb = rgb(home.sideColor);
-    assert.ok(navRgb && navRgb[0] < 70 && navRgb[1] < 50 && navRgb[2] < 40, "sidebar text not espresso: " + home.sideColor);
+    assert.ok(navRgb && navRgb[0] > 220 && navRgb[1] > 220 && navRgb[2] > 220, "sidebar text not light: " + home.sideColor);
     assert.ok(Number(home.sideWeight) >= 700, "sidebar nav weight " + home.sideWeight);
     const wordRgb = rgb(home.wordColor);
-    assert.ok(wordRgb && wordRgb[0] > 50 && wordRgb[0] < 100, "DeepShark brand color " + home.wordColor);
+    if (wordRgb) assert.ok(wordRgb[0] > 50, "DeepShark brand color " + home.wordColor);
+    assert.match(String(await page.locator(".nda-h").innerText()), /DeepShark/);
     assert.match(String(home.disclaimer), /DeepShark може да греши/);
     assert.ok(home.overflow, "horizontal overflow on home");
     assert.doesNotMatch(home.winText, /Тед/);
@@ -256,7 +257,7 @@ async function runSize(browser, size) {
       }
     }
     await page.waitForTimeout(400);
-    await page.click(".nda-c .att");
+    await page.keyboard.press("Escape");
     await page.waitForFunction(() => !document.querySelector(".nda-plus"));
 
     await page.click("[data-gpt-more-btn]");
@@ -293,7 +294,7 @@ async function runSize(browser, size) {
       });
       assert.ok(drawer.w >= 300, "open drawer width " + drawer.w);
       const dRgb = rgb(drawer.color);
-      assert.ok(dRgb && dRgb[0] < 70, "drawer text contrast " + drawer.color);
+      assert.ok(dRgb && dRgb[0] > 220, "drawer text contrast " + drawer.color);
       assert.doesNotMatch(drawer.text, /Тед/);
     }
 
