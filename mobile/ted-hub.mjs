@@ -1,4 +1,4 @@
-/* DeepShark Apps Hub + Plugins directory + Connect sheet. v=27chatgpt27-lg40 */
+/* DeepShark Apps Hub + Plugins directory + Connect sheet. v=27chatgpt27-lg41 */
 const PIN_KEY = "deepshark-hub-pins";
 const HUB_TILES = [
   { id: "space", title: "Пространство", icon: "space" },
