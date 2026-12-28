@@ -11297,7 +11297,7 @@ html body .nda-win .nda-c .nda-lv span {
 html body .nda-win.nda-gpt,
 html body .nda-win.tg-app {
   background:
-    url("/mobile/crm/assets/twilight-villa-pool.webp") 50% 0% / cover no-repeat,
+    url("/mobile/crm/assets/twilight-villa-pool.webp") center top / auto 120% no-repeat,
     #07122e !important;
 }
 html body .nda-win.nda-gpt .nda-main::before,
@@ -11316,6 +11316,9 @@ html body .nda-win.tg-app .nda-main::after {
 html body .nda-win.nda-gpt.nda-gpt .nda-list .nda-m.u,
 html body .nda-win.nda-gpt .nda-m.u,
 html body .nda-win.tg-app .nda-list .nda-m.u {
+  max-width: min(82%, 324px) !important;
+  padding: 12px 15px 13px !important;
+  border-radius: 22px 22px 8px 22px !important;
   background: linear-gradient(155deg, rgba(28, 72, 196, 0.86) 0%, rgba(16, 46, 142, 0.90) 100%) !important;
   border: 1px solid rgba(150, 195, 255, 0.58) !important;
   box-shadow:
@@ -11324,7 +11327,61 @@ html body .nda-win.tg-app .nda-list .nda-m.u {
   backdrop-filter: blur(16px) saturate(160%) !important;
   -webkit-backdrop-filter: blur(16px) saturate(160%) !important;
   color: #ffffff !important;
+  font-size: 15.5px !important;
+  line-height: 1.42 !important;
+  font-weight: 500 !important;
   text-shadow: none !important;
+}
+html body .nda-win .nda-m.u > :is(p, li),
+html body .nda-win.nda-gpt .nda-m.u p,
+html body .nda-win.nda-gpt .nda-list .nda-m.u p {
+  font-size: 15.5px !important;
+  line-height: 1.42 !important;
+  font-weight: 500 !important;
+}
+@media (max-width: 899px) {
+  html body .nda-win.nda-gpt .nda-list,
+  html body .nda-win.tg-app .nda-list {
+    padding-top: 18px !important;
+    gap: 14px !important;
+  }
+  html body .nda-win.nda-gpt.nda-gpt .nda-list .nda-m.u,
+  html body .nda-win.nda-gpt .nda-m.u,
+  html body .nda-win.tg-app .nda-list .nda-m.u {
+    max-width: min(86%, 336px) !important;
+    padding: 11px 14px 12px !important;
+    line-height: 1.36 !important;
+  }
+  html body .nda-win .nda-m.u > :is(p, li),
+  html body .nda-win.nda-gpt .nda-m.u p,
+  html body .nda-win.nda-gpt .nda-list .nda-m.u p {
+    line-height: 1.36 !important;
+  }
+  html body .nda-win.nda-gpt .nda-who {
+    margin: 0 0 6px !important;
+  }
+  html body .nda-win.nda-gpt .nda-m.a h1.ted-h,
+  html body .nda-win.nda-gpt .nda-m.a h2.ted-h,
+  html body .nda-win.nda-gpt .nda-m.a h3.ted-h,
+  html body .nda-win .nda-m.a > :is(h1, h2, h3, .ted-h) {
+    font-size: 22px !important;
+    font-weight: 700 !important;
+    line-height: 1.18 !important;
+    letter-spacing: -0.02em !important;
+  }
+  html body .nda-win .nda-m.a .nda-reacts {
+    margin-top: 8px !important;
+  }
+}
+html body .nda-win.nda-gpt.nda-gpt .nda-m.a .nda-reacts button,
+html body .nda-win.nda-gpt .nda-m.a .nda-reacts button,
+html body .nda-win .nda-m.a .nda-reacts button,
+html body .nda-win .nda-m.a .nda-acts button,
+html body .nda-win .nda-m.a .tg-msg-actions button {
+  width: 38px !important;
+  height: 38px !important;
+  min-width: 38px !important;
+  border-radius: 11px !important;
 }
 html body .nda-win.nda-gpt.nda-gpt .nda-list .nda-m.a,
 html body .nda-win.nda-gpt .nda-m.a,
@@ -11436,6 +11493,9 @@ html body .nda-win .nda-m.a .nda-pic-card :is(p, span, b, strong) {
     line-height: 1.58 !important;
   }
   html body .nda-win .nda-m.a > :is(h1, h2, h3, h4, h5, h6, .ted-h),
+  html body .nda-win.nda-gpt .nda-m.a h1.ted-h,
+  html body .nda-win.nda-gpt .nda-m.a h2.ted-h,
+  html body .nda-win.nda-gpt .nda-m.a h3.ted-h,
   html body .nda-win .nda-m.a h1.ted-h,
   html body .nda-win .nda-m.a h2.ted-h,
   html body .nda-win .nda-m.a h3.ted-h,
