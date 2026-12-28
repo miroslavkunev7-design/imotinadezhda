@@ -1359,6 +1359,17 @@ class ComputerRuntime:
             raise ComputerError(f"непознато действие: {name}")
         return self._work(agent_id, ACTION_TIMEOUT_S, lambda turn: self._act(turn, name, args), retry=False)
 
+    def fill_secret(self, selector: str, text: str, *, agent_id: str | None = None) -> dict[str, Any]:
+        """Type a password or code. History and the answer keep only a mask, never the secret."""
+        result = self._work(
+            agent_id,
+            ACTION_TIMEOUT_S,
+            lambda turn: self._act(turn, "type_text", {"selector": selector, "text": text, "_secret": True}),
+            retry=False,
+        )
+        result["typed"] = "••••"
+        return result
+
     def step(self, name: str, args: dict[str, Any], allow: Allow, *, agent_id: str | None = None) -> dict[str, Any]:
         """One step the agent takes by itself, followed by a look at the page. ``allow`` decides just before it."""
         if name == "open":
@@ -1635,7 +1646,10 @@ class ComputerRuntime:
                     raise ComputerError("Снимката на екрана не стана. Отвори страница и опитай пак.")
                 result: dict[str, Any] = {"screenshot": shot}
             else:
-                result = self._drive(turn, lambda driver: _dispatch(driver, name, args), reserve=3)
+                drive_args = {key: value for key, value in args.items() if key != "_secret"}
+                result = self._drive(turn, lambda driver: _dispatch(driver, name, drive_args), reserve=3)
+                if args.get("_secret") and "typed" in result:
+                    result["typed"] = "••••"
         except (ComputerError, SSRFError) as exc:
             if args.get("label") and isinstance(exc, ComputerError):
                 exc = ComputerError(str(exc).replace(str(args.get("selector")), str(args["label"])), kind=exc.kind)
@@ -1937,9 +1951,15 @@ def _merge_listing(steps: list[dict[str, Any]]) -> dict[str, Any]:
 def _light(payload: dict[str, Any]) -> dict[str, Any]:
     """History row without page text: short scalars, and sizes for the rest."""
     row: dict[str, Any] = {}
+    secret_field = str(payload.get("selector") or "").casefold()
+    hide_typed = any(token in secret_field for token in ("password", "парола", "otp", "code", "token"))
     for name, value in payload.items():
         if name == "text":
             row["text_chars"] = len(str(value))
+        elif name in {"password", "token", "secret", "code", "otp"}:
+            row[name] = "••••"
+        elif name == "typed" and hide_typed:
+            row[name] = "••••"
         elif name == "links":
             row["links_count"] = len(value)
         elif isinstance(value, str):

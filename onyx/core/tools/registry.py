@@ -1020,10 +1020,28 @@ class ToolRegistry:
         if tool == "browser_task":
             # Работата в сайт не може да е по-свободна от самото отваряне на страници.
             policy = max(policy, self.permissions.get_policy("browse_platform", agent_id), key=POLICIES.index)
+        plugin_mode = self._plugin_permission(tool, args, agent_id)
+        if plugin_mode == "blocked":
+            return self._refuse(tool, args, agent_id, "тази връзка е блокирана в правата на плъгина")
         if policy == "blocked":
             return self._refuse(tool, args, agent_id, f"„{label}“ е блокирано за този агент в правата му")
         if agreed:
             return None
+        if plugin_mode == "ask":
+            try:
+                approval = self.permissions.queue_approval(tool, args, "needs_approval", "плъгинът пита преди всяко действие", agent_id, conversation_id)
+            except ValueError as exc:
+                return self._refuse(tool, args, agent_id, str(exc))
+            result = {
+                "ok": False,
+                "tool": tool,
+                "queued": True,
+                "approval_id": str(approval["id"]),
+                "error": f"„{label}“ чака твоето одобрение (плъгинът пита преди всяко действие)",
+                "decision": "approval",
+            }
+            self._audit(tool, args, result, decision="approval", agent_id=agent_id)
+            return result
         reason = "настроено е да пита всеки път" if self.permissions.choice(tool, agent_id) else "действието е по-рисково"
         if plugin_call:
             reason = self.plugins.why(agent_id, args)
@@ -1054,6 +1072,18 @@ class ToolRegistry:
         }
         self._audit(tool, args, result, decision="approval", agent_id=agent_id)
         return result
+
+    def _plugin_permission(self, tool: str, args: dict[str, Any], agent_id: str | None) -> str:
+        """Per-plugin always_allow / ask / blocked. Empty when the call is not about a saved connection."""
+        if tool != "connector_action" or self.connectors is None:
+            return ""
+        provider = str(args.get("provider") or "").strip()
+        if not provider:
+            return ""
+        try:
+            return str(self.connectors.permission_mode(agent_id, provider) or "")
+        except Exception:  # noqa: BLE001 - unknown provider is handled later by the dispatcher
+            return ""
 
     async def _subject(self, tool: str, args: dict[str, Any], agent_id: str | None) -> str:
         """The name of what will be changed, when the call will surely stop for the person. A service that is late says nothing."""

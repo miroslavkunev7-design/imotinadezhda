@@ -127,6 +127,8 @@ class Settings(BaseSettings):
     # Празно = извежда се от JWT/API token. За VPS сложи отделен ключ и не го комитвай.
     onyx_connector_key: str = ""
     onyx_connector_key_file: str = "/opt/onyx/ops/connector.key"
+    # Празно = /opt/onyx/data/site_plugin_vault.enc.json на сървъра, иначе data/ до workspace.
+    onyx_site_plugin_vault: Path | None = None
 
     @property
     def database_url(self) -> str:
