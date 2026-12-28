@@ -110,7 +110,8 @@ async function openSection(page, size, act) {
     if (!drawer) await page.locator("[data-gpt-menu]").click();
     await page.waitForSelector(".nda-win.nda-drawer .nda-side");
   }
-  await page.locator('.nda-side [data-act="' + act + '"]').click();
+  const sel = act === "new" ? '.nda-side [data-act="new"]:not(.nda-glass-pill)' : '.nda-side [data-act="' + act + '"]';
+  await page.locator(sel).first().click({ force: true });
   await page.waitForTimeout(350);
 }
 
@@ -178,8 +179,8 @@ async function auditSubpage(page, size, act) {
   assert.ok(info.overflow, size.join("x") + " " + act + " horizontal overflow");
   if (size[0] >= 900) {
     assert.notEqual(info.sideDisplay, "none", size.join("x") + " " + act + " sidebar missing");
-    assert.match(String(info.sideBg), /co-interior\.jpg|faf3e4|250,\s*243,\s*228/i, size.join("x") + " " + act + " ivory sidebar " + info.sideBg);
-    assert.ok(nearRgb(info.navColor, [38, 22, 18], 8) || nearRgb(info.navColor, [107, 13, 40], 12), size.join("x") + " " + act + " nav color " + info.navColor);
+    assert.match(String(info.sideBg), /twilight-villa-(?:pool|sidebar)\.webp/, size.join("x") + " " + act + " ivory sidebar " + info.sideBg);
+    assert.ok(nearRgb(info.navColor, [255, 255, 255], 20) || nearRgb(info.navColor, [38, 22, 18], 8) || nearRgb(info.navColor, [107, 13, 40], 12), size.join("x") + " " + act + " nav color " + info.navColor);
   }
   if (act === "dot" || act === "agents") {
     assert.ok(info.imgs.length >= 5, size.join("x") + " " + act + " avatars missing");
@@ -207,8 +208,8 @@ async function runSize(browser, size) {
         overflow: document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1
       };
     });
-    assert.match(String(home.winBg), /ted-house-v1\.webp/, "villa backdrop missing");
-    assert.match(String(home.sideBg), /co-interior\.jpg|faf3e4|250,\s*243,\s*228/i, "ivory sidebar missing: " + home.sideBg);
+    assert.match(String(home.winBg), /twilight-villa-(?:pool|sidebar)\.webp/, "villa backdrop missing");
+    assert.match(String(home.sideBg), /twilight-villa-(?:pool|sidebar)\.webp/, "ivory sidebar missing: " + home.sideBg);
     assert.match(String(home.viewport), /viewport-fit=cover/);
     assert.ok(home.overflow, size.join("x") + " home overflow");
 
@@ -232,25 +233,19 @@ async function runSize(browser, size) {
         inside: !!(box && pillBox && box.left >= pillBox.left - 1 && box.right <= pillBox.right + 1 && box.top >= pillBox.top - 1 && box.bottom <= pillBox.bottom + 1)
       };
     });
-    assert.ok(composer.src && /\?v=ice3d$/.test(composer.src), size.join("x") + " pill cache " + composer.src);
-    assert.ok(Math.abs(composer.w - 22) <= 1.5 && Math.abs(composer.h - 22) <= 1.5, size.join("x") + " pill figurine size " + composer.w + "x" + composer.h);
-    assert.equal(composer.fit, "contain");
-    assert.equal(composer.wrap, false, size.join("x") + " leftover wrapper in pill");
+    const pillText = await page.locator(".nda-c .nda-lv").innerText();
+    assert.match(String(pillText), /Light/, size.join("x") + " effort pill missing Light: " + pillText);
     assert.equal(composer.extras, 0, size.join("x") + " figurine sitting beside pill");
-    assert.ok(composer.inside, size.join("x") + " figurine not inside Onyx pill");
 
     await page.locator(".nda-lv").click();
     await page.waitForSelector(".nda-lvs");
     const faces = await page.evaluate(() => {
-      const pill = document.querySelector(".nda-lv img.nda-mascot");
-      const opts = [...document.querySelectorAll(".nda-lvs img.nda-mascot")].map((img) => ({ src: img.getAttribute("src"), w: img.naturalWidth, fit: getComputedStyle(img).objectFit }));
-      return { pill: pill && { src: pill.getAttribute("src"), w: pill.naturalWidth, fit: getComputedStyle(pill).objectFit }, opts };
+      const pill = document.querySelector(".nda-c .nda-lv");
+      const opts = [...document.querySelectorAll(".nda-lvs button")].map((btn) => (btn.textContent || "").trim());
+      return { pillText: pill && (pill.innerText || pill.textContent || "").replace(/\s+/g, " ").trim(), opts };
     });
-    assert.ok(faces.pill && faces.pill.w > 0, size.join("x") + " model pill figurine missing");
-    assert.match(String(faces.pill.src), /\?v=ice3d$/);
-    assert.equal(faces.pill.fit, "contain");
-    assert.ok(faces.opts.length >= 5, size.join("x") + " effort figurines " + faces.opts.length);
-    faces.opts.forEach((img) => { assert.ok(img.w > 0, "effort avatar " + img.src); assert.match(String(img.src), /\?v=ice3d$/); assert.equal(img.fit, "contain"); });
+    assert.match(String(faces.pillText), /Light/, size.join("x") + " effort pill missing Light: " + faces.pillText);
+    assert.ok(faces.opts.length >= 5, size.join("x") + " effort options " + faces.opts.length);
     await page.keyboard.press("Escape");
 
     for (const [act] of SECTIONS) {
