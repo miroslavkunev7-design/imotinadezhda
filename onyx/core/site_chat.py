@@ -4139,7 +4139,7 @@ class SiteChat:
         polish_site_answer(message, prepared.messages)
         self._restore_module2_markdown_table(message, prepared)
         calls = message.get("tool_calls")
-        return {
+        payload = {
             "id": f"onyx-{uuid4().hex}",
             "object": "chat.completion",
             "created": int(time.time()),
@@ -4148,6 +4148,10 @@ class SiteChat:
             "choices": [{"index": 0, "finish_reason": "tool_calls" if calls else usage.pop("reason"), "message": message}],
             "usage": {key: value for key, value in usage.items() if key != "reason"},
         }
+        if message.get("site_login_required"):
+            payload["site_login_required"] = message["site_login_required"]
+            payload["events"] = message.get("events") or [message["site_login_required"]]
+        return payload
 
     async def _run_job(self, job: _Job) -> None:
         job.started = True
@@ -5198,6 +5202,24 @@ class SiteChat:
             runtime = self._cmp_runtime = ComputerRuntime(self.settings)
         return runtime
 
+    def _cmp_login_challenge(self) -> dict[str, Any] | None:
+        """When the cloud computer is sitting on a login or 2FA page, open a pending challenge."""
+        try:
+            from core.site_plugin_vault import hub_for
+
+            hub = hub_for(self.settings)
+            stores = getattr(self, "_m10", {}) or {}
+            hub.bind(
+                connectors=stores.get("connectors"),
+                computer=self._cmp(),
+                permissions=stores.get("permissions"),
+                rows=stores.get("rows"),
+            )
+            return hub.inspect_page(_CMP_AGENT)
+        except Exception as exc:  # noqa: BLE001 - a missed login card must not hide the screenshot
+            log.warning("site login inspect skipped: %s", type(exc).__name__)
+            return None
+
     def _cmp_policy(self, tool: str) -> str:
         store = getattr(self, "_cmp_permissions", None)
         if store is None:
@@ -5233,7 +5255,12 @@ class SiteChat:
         except Exception as exc:  # noqa: BLE001 - answer honestly instead of falling back to a made-up screen
             log.warning("cloud computer failed: %s", type(exc).__name__)
             content = _CMP_MARK + "\n\nОблачният компютър срещна грешка и не можа да изпълни заявката."
-        return {"role": "assistant", "content": content}, {
+        message = {"role": "assistant", "content": content}
+        challenge = self._cmp_login_challenge()
+        if challenge:
+            message["site_login_required"] = challenge
+            message["events"] = [challenge]
+        return message, {
             "prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0, "reason": "stop"
         }
 
@@ -8221,7 +8248,7 @@ def build_router(settings: Any, chat: SiteChat) -> APIRouter:
     except ImportError:
         build_plugins_router = None
     if build_plugins_router is not None:
-        router.include_router(build_plugins_router(settings))
+        router.include_router(build_plugins_router(settings, chat))
     try:
         from core.site_dot_agents import build_dot_agents_router
     except ImportError:

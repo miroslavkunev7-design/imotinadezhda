@@ -40,7 +40,15 @@ PROVIDERS = tuple(ADAPTERS)
 AUTH_TYPES = ("password", "ics", "pat", "oauth2")
 # „Пощата“ и „календарът“ са едно и също за човека, откъдето и да са свързани.
 FAMILIES = (("mail", "gmail"), ("calendar", "google_calendar"))
-ALIASES = {"email": "mail", "imap": "mail", "drive": "google_drive", "gcal": "google_calendar"}
+ALIASES = {
+    "email": "mail",
+    "imap": "mail",
+    "drive": "google_drive",
+    "gdrive": "google_drive",
+    "gcal": "google_calendar",
+    "google_mail": "gmail",
+    "googlemail": "gmail",
+}
 MAX_FILE = 15_000_000
 
 
@@ -198,7 +206,11 @@ class ConnectorStore:
         return [self._public(found[provider]) if provider in found else _absent(provider) for provider in PROVIDERS]
 
     def connected(self, agent_id: str | None) -> list[str]:
-        return [row["provider"] for row in self.rows.find("agent_connectors", agent_id, order="provider", newest=False) if row["status"] != "disconnected"]
+        return [
+            row["provider"]
+            for row in self.rows.find("agent_connectors", agent_id, order="provider", newest=False)
+            if row["status"] != "disconnected" and self.secret_ready(row)
+        ]
 
     def _row(self, agent_id: str | None, provider: str) -> dict[str, Any]:
         row = self.rows.one("agent_connectors", agent_id, provider=provider)
@@ -206,18 +218,54 @@ class ConnectorStore:
             raise ConnectorError(f"{name_of(provider)} не е свързано с този агент; свържи го от „Връзки“ в настройките")
         return row
 
-    @staticmethod
-    def _public(row: dict[str, Any]) -> dict[str, Any]:
+    def secret_ready(self, row: dict[str, Any] | None) -> bool:
+        """True only when ciphertext exists and unlocks to a non-empty credential."""
+        cipher = str((row or {}).get("secret_ciphertext") or "").strip()
+        if not cipher:
+            return False
+        try:
+            opened = self._open(cipher)
+        except ConnectorError:
+            return False
+        return any(str(opened.get(name) or "").strip() for name in ("token", "password", "access_token", "refresh_token", "url", "client_secret"))
+
+    def permission_mode(self, agent_id: str | None, provider: str) -> str:
+        provider = provider_of(provider)
+        row = self.rows.one("agent_connectors", agent_id, provider=provider)
+        mode = str((row or {}).get("permission_mode") or "")
+        if mode in {"always_allow", "ask", "blocked"}:
+            return mode
+        try:
+            from core.site_plugin_vault import hub_for
+
+            return hub_for(self.settings).vault.permission_mode(provider, agent_id)
+        except Exception:  # noqa: BLE001
+            return "always_allow"
+
+    def set_permission(self, agent_id: str | None, provider: str, mode: str) -> dict[str, Any]:
+        if mode not in {"always_allow", "ask", "blocked"}:
+            raise ConnectorError("правото трябва да е always_allow, ask или blocked")
+        provider = provider_of(provider)
+        row = self.rows.one("agent_connectors", agent_id, provider=provider)
+        if row:
+            self.rows.change("agent_connectors", agent_id, {"provider": provider}, permission_mode=mode)
+        return {"ok": True, "provider": provider, "permission_mode": mode}
+
+    def _public(self, row: dict[str, Any]) -> dict[str, Any]:
         """Only what may be seen. The ciphertext and everything in it stay here."""
         shown = ("provider", "auth_type", "status", "account_label", "last_health", "last_error", "updated_at")
         cls = ADAPTERS[row["provider"]]
         two_way = cls.two_way if isinstance(cls.two_way, bool) else row["auth_type"] != "ics"
+        ready = self.secret_ready(row)
+        connected = row.get("status") == "connected" and ready
         return {
             **{name: row.get(name) for name in shown},
             "name": name_of(row["provider"]),
-            "connected": row.get("status") == "connected",
-            "has_secret": True,
+            "connected": connected,
+            "has_secret": ready,
             "two_way": two_way,
+            "permission_mode": row.get("permission_mode") or "always_allow",
+            "last_verified_at": row.get("last_health") if connected else None,
         }
 
     # ------------------------------------------------------------------ connect
@@ -251,6 +299,8 @@ class ConnectorStore:
         return {**self._public(self._row(agent_id, provider)), "health": health}
 
     def _save(self, agent_id: str | None, provider: str, auth_type: str, credentials: dict[str, Any], label: Any = None, warning: str | None = None) -> None:
+        old = self.rows.one("agent_connectors", agent_id, provider=provider)
+        mode = str((old or {}).get("permission_mode") or "always_allow")
         self.rows.put(
             "agent_connectors",
             agent_id,
@@ -261,6 +311,7 @@ class ConnectorStore:
             secret_ciphertext=self._seal(credentials),
             last_health=datetime.now(timezone.utc),
             last_error=warning,
+            permission_mode=mode if mode in {"always_allow", "ask", "blocked"} else "always_allow",
         )
 
     def take_over(self, agent_id: str | None, provider: str, auth_type: str, ciphertext: str, label: Any) -> None:
@@ -399,6 +450,9 @@ class ConnectorStore:
             return {"connected": rows, **({} if rows else {"message": "Още нищо не е свързано. Връзките се правят от настройките, в „Връзки“."})}
         if action in {"connect", "disconnect", "test"}:
             raise ConnectorError("свързването става само от настройките, в „Връзки“; не пиши пароли и ключове в разговора")
+        mode = self.permission_mode(agent_id, provider)
+        if mode == "blocked":
+            raise ConnectorError(f"{name_of(provider_of(provider))} е блокирано за този агент")
         inner = args.get("arguments") if isinstance(args.get("arguments"), dict) else {}
         flat = {name: value for name, value in args.items() if name not in {"provider", "action", "arguments"}}
         return self.action(agent_id, provider, action, {**flat, **inner})
@@ -428,6 +482,7 @@ def _absent(provider: str) -> dict[str, Any]:
     return {
         "provider": provider, "name": name_of(provider), "status": "disconnected", "auth_type": None,
         "account_label": None, "connected": False, "has_secret": False, "last_error": None,
+        "permission_mode": "always_allow", "last_verified_at": None,
     }  # fmt: skip
 
 

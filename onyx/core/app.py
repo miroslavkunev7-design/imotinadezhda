@@ -2293,6 +2293,12 @@ def create_app(
         rows=rows,
         db=db,
     )
+    site_chat.bind_computer(computer, permissions)
+    from core.site_plugin_vault import hub_for
+
+    hub = hub_for(settings, connectors=connectors, computer=computer, permissions=permissions, rows=rows)
+    app.state.plugin_hub = hub
+    app.state.site_plugin_vault = hub.vault
     app.state.site_chat = site_chat
     app.include_router(build_router(settings, site_chat))
     app.include_router(files_router(library, files_for, require_auth))

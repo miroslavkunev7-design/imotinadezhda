@@ -172,7 +172,7 @@ class IntegrationRows:
 
 _DEFAULTS: dict[str, dict[str, Any]] = {
     "agent_plugins": {"enabled": True, "source": "catalog", "tools_json": []},
-    "agent_connectors": {"account_label": None, "last_health": None, "last_error": None},
+    "agent_connectors": {"account_label": None, "last_health": None, "last_error": None, "permission_mode": "always_allow"},
     "agent_sync_state": {"cursor": None, "watermark": None, "policy": "newest_wins", "schedule_seconds": None, "last_sync_at": None},
     "agent_sync_records": {"kind": "note", "body": "", "meta": {}, "origin": "local", "share_with": [], "previous": [], "deleted_at": None},
     "agent_sync_conflicts": {"status": "open", "resolved_at": None},
