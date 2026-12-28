@@ -10,8 +10,18 @@ const host = "https://crm.test";
 const uid = "11111111-2222-4333-8444-555555555551";
 const OUT = process.env.LG41_SHOTS || "/opt/cursor/artifacts/lg41-verify";
 const DOT_A = "aaaaaaaa-bbbb-4ccc-8ddd-000000000001";
+const DOT_B = "aaaaaaaa-bbbb-4ccc-8ddd-000000000002";
+const DOT_C = "aaaaaaaa-bbbb-4ccc-8ddd-000000000003";
+const DOT_D = "aaaaaaaa-bbbb-4ccc-8ddd-000000000004";
+const DOT_E = "aaaaaaaa-bbbb-4ccc-8ddd-000000000005";
+const DOT_F = "aaaaaaaa-bbbb-4ccc-8ddd-000000000006";
 const LIVE_AGENTS = [
-  { id: DOT_A, uuid: DOT_A, name: "Onyx 7.3", last_message: "На линия", avatar_shape: "robot", avatar_color: "#0C48FF", hidden: false, updated_at: Date.now() - 1000 }
+  { id: DOT_A, uuid: DOT_A, name: "Onyx 7.3", last_message: "На линия", avatar_shape: "robot", avatar_color: "#0C48FF", hidden: true, updated_at: Date.now() - 1000 },
+  { id: DOT_B, uuid: DOT_B, name: "Имоти Надежда", last_message: "CRM е готов.", avatar_shape: "star", avatar_color: "#FF9309", hidden: true, updated_at: Date.now() - 2000 },
+  { id: DOT_C, uuid: DOT_C, name: "Правен и Авто Експерт", last_message: "Правни въпроси.", avatar_shape: "cloud", avatar_color: "#10B981", hidden: true, updated_at: Date.now() - 3000 },
+  { id: DOT_D, uuid: DOT_D, name: "Преводач", last_message: "Превод на документи.", avatar_shape: "droplet", avatar_color: "#EC4899", hidden: true, updated_at: Date.now() - 4000 },
+  { id: DOT_E, uuid: DOT_E, name: "Код и Сайтове", last_message: "Сайтове и код.", avatar_shape: "crystal", avatar_color: "#3B82F6", hidden: true, updated_at: Date.now() - 5000 },
+  { id: DOT_F, uuid: DOT_F, name: "Miro's Bro", last_message: "Готов.", avatar_shape: "robot", avatar_color: "#F5C542", hidden: false, updated_at: Date.now() - 500 }
 ];
 
 function crm(id) {
@@ -149,7 +159,7 @@ async function inspectGlass(page, selector) {
 (async () => {
   fs.mkdirSync(OUT, { recursive: true });
   const html = fs.readFileSync(path.join(root, "mobile/crm/crm-nachalo.html"), "utf8");
-  assert.match(html, /ash\.js\?v=27chatgpt27-lg41/);
+  assert.match(html, /ash\.js\?v=27chatgpt27-lg42/);
   assert.ok(fs.existsSync(path.join(root, "mobile/assets/dot/shapes/robot-512.webp")));
   assert.ok(fs.existsSync(path.join(root, "mobile/assets/dot/panel/custom-color-wheel.webp")));
   assert.ok(fs.existsSync(path.join(root, "mobile/assets/dot/robot-head-640-alpha.webp")));
@@ -174,6 +184,15 @@ async function inspectGlass(page, selector) {
       const shadow = await assistant.evaluate((el) => getComputedStyle(el).textShadow);
       assert.ok(shadow && shadow !== "none", tag + " assistant text missing readability shadow");
     }
+    const homeUser = page.locator(".nda-m.u").first();
+    if (await homeUser.count()) {
+      const homeBubble = await homeUser.evaluate((el) => {
+        const s = getComputedStyle(el);
+        return { image: s.backgroundImage, color: s.color };
+      });
+      assert.match(String(homeBubble.image), /24,\s*92,\s*255/);
+      assert.match(String(homeBubble.color), /255,\s*255,\s*255/);
+    }
 
     if (size[0] >= 900) {
       await page.waitForSelector(".nda-side");
@@ -192,6 +211,15 @@ async function inspectGlass(page, selector) {
 
     await openDots(page);
     await page.waitForSelector(".nda-mydot-avatar");
+    await page.waitForFunction(() => [...document.querySelectorAll(".nda-mydots-card [data-id] b")].some((el) => el.textContent === "Miro's Bro"));
+    const hub = await page.evaluate(() => ({
+      names: [...document.querySelectorAll(".nda-mydots-card [data-id] b")].map((el) => el.textContent),
+      hiddenCount: document.querySelector("[data-hidden] b") && document.querySelector("[data-hidden] b").textContent
+    }));
+    ["Onyx 7.3", "Имоти Надежда", "Правен и Авто Експерт", "Преводач", "Код и Сайтове", "Miro's Bro"].forEach((name) => {
+      assert.ok(hub.names.includes(name), tag + " Моите DOT auto-hid " + name + ": " + hub.names.join(", "));
+    });
+    assert.equal(hub.hiddenCount, "0", tag + " built-in Dots were moved under Скрити чатове");
     const thumb = await page.locator(".nda-mydot-avatar").first().evaluate((el) => ({ tag: el.tagName, src: el.getAttribute("src") || "" }));
     assert.equal(thumb.tag, "IMG", tag + " list avatar is not a Drive img");
     assert.match(thumb.src, /\/mobile\/assets\/dot\//);
@@ -229,13 +257,34 @@ async function inspectGlass(page, selector) {
     const customHex = await page.locator("[data-hex-preview]").textContent();
     assert.equal(customHex, "#22C55E");
     await page.screenshot({ path: path.join(OUT, tag + "-new-dot-custom-color.png") });
+    await page.keyboard.press("Escape");
+    await page.waitForSelector(".nda-newdot-modal", { state: "hidden" });
+    assert.equal(await page.locator(".nda-win").first().isVisible(), true, tag + " Escape closed DeepShark instead of Нов DOT");
+    await page.locator("[data-new]").click();
+    await page.waitForSelector(".nda-newdot-card");
     await page.locator(".nda-newdot-close").click();
 
     await page.locator('.nda-mydots-card [data-id="' + DOT_A + '"]').click();
     await page.waitForSelector("[data-dot-hero]");
+    await page.waitForSelector("[data-dot-tabs]");
+    const tabsFit = await page.evaluate(() => {
+      const nav = document.querySelector("[data-dot-tabs]");
+      const tabs = [...document.querySelectorAll("[data-dot-tab]")];
+      const box = nav.getBoundingClientRect();
+      return {
+        labels: tabs.map((el) => el.textContent),
+        clipped: tabs.filter((el) => {
+          const r = el.getBoundingClientRect();
+          return r.width < 8 || r.right > box.right + 1 || r.left < box.left - 1;
+        }).map((el) => el.textContent)
+      };
+    });
+    assert.deepEqual(tabsFit.labels, ["Чат", "Памет", "Задачи", "Описи", "Правила", "Активност", "Проактивност"]);
+    if (size[0] >= 900) assert.deepEqual(tabsFit.clipped, [], tag + " clipped DOT tabs: " + tabsFit.clipped.join(", "));
     const hero = await page.locator("[data-dot-hero]").evaluate((el) => ({ tag: el.tagName, src: el.getAttribute("src") || "" }));
     assert.equal(hero.tag, "IMG");
     assert.match(hero.src, /robot-head-640|shapes\/robot|avatar-blue-rounded-robot/);
+    await page.locator(".nda-dot-chat").evaluate((el) => el.style.setProperty("--dot-accent", "#F5C542"));
     await page.locator("[data-dot-input]").fill("Здравей");
     await page.locator("[data-dot-composer]").evaluate((form) => form.requestSubmit());
     await page.waitForSelector(".nda-dot-turn.u .nda-dot-bubble");
@@ -243,14 +292,21 @@ async function inspectGlass(page, selector) {
     const bubbles = await page.evaluate(() => {
       const u = document.querySelector(".nda-dot-turn.u");
       const a = document.querySelector(".nda-dot-turn.a");
+      const ub = u && u.querySelector(".nda-dot-bubble");
+      const us = ub && getComputedStyle(ub);
       return {
         userJustify: u && getComputedStyle(u).justifyContent,
         asstJustify: a && getComputedStyle(a).justifyContent,
-        asstShadow: a && getComputedStyle(a.querySelector(".nda-dot-bubble")).textShadow
+        asstShadow: a && getComputedStyle(a.querySelector(".nda-dot-bubble")).textShadow,
+        userImage: us && us.backgroundImage,
+        userColor: us && us.color
       };
     });
     assert.equal(bubbles.userJustify, "flex-end");
     assert.equal(bubbles.asstJustify, "flex-start");
+    assert.match(String(bubbles.userImage), /24,\s*92,\s*255/);
+    assert.doesNotMatch(String(bubbles.userImage), /245,\s*197,\s*66|#F5C542/i);
+    assert.match(String(bubbles.userColor), /255,\s*255,\s*255/);
     await page.screenshot({ path: path.join(OUT, tag + "-dot-chat.png") });
 
     await page.locator("[data-dot-back]").click();
@@ -278,6 +334,9 @@ async function inspectGlass(page, selector) {
         const conn = await inspectGlass(page, ".nda-connect-modal");
         assert.equal(isOpaqueNavy(conn), false, tag + " connect modal is opaque navy: " + JSON.stringify(conn));
         await page.screenshot({ path: path.join(OUT, tag + "-connect-imot.png") });
+        await page.keyboard.press("Escape");
+        await page.waitForSelector(".nda-modal", { state: "hidden" });
+        assert.equal(await page.locator(".nda-win").first().isVisible(), true, tag + " Escape closed DeepShark instead of Свързване modal");
       }
     }
     await app.ctx.close();

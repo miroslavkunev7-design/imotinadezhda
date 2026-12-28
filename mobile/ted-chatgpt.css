@@ -13808,7 +13808,7 @@ html body .nda-win .nda-dot-more { display: block !important; margin: 0 auto 12p
   html body .nda-win .nda-dot-workspace { padding-left: 28px !important; padding-right: 28px !important; }
 }
 
-/* v=27chatgpt27-lg41 — Drive liquid-glass drop-in: Нов DOT card style, Drive WebP avatars, text scrim, any-color */
+/* v=27chatgpt27-lg42 — Drive liquid-glass drop-in: Нов DOT card style, Drive WebP avatars, text scrim, any-color */
 :root {
   --dot-lg-text: #f7fbff;
   --dot-lg-line: rgba(224, 240, 255, 0.60);
@@ -14079,11 +14079,19 @@ html body .nda-win .nda-dot-namepill::before {
   background: radial-gradient(ellipse at 18% 42%, rgba(4, 10, 28, 0.46) 0%, rgba(4, 10, 28, 0.22) 46%, transparent 74%);
   filter: blur(2px);
 }
-html body .nda-win .nda-dot-turn.u .nda-dot-bubble {
-  background: linear-gradient(180deg, color-mix(in srgb, var(--dot-accent, #3d86ff) 78%, #fff) 0%, var(--dot-accent, #0c48ff) 58%, #0836c7 100%) !important;
+html body .nda-win .nda-dot-turn.u .nda-dot-bubble,
+html body .nda-win.nda-gpt.nda-gpt .nda-list .nda-m.u,
+html body .nda-win.nda-gpt .nda-m.u,
+html body .nda-win.tg-app .nda-list .nda-m.u {
+  background: linear-gradient(180deg, rgba(24, 92, 255, 0.86), rgba(14, 60, 214, 0.90)) !important;
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
 }
 html body .nda-win .nda-dot-tab.on {
-  background: linear-gradient(180deg, color-mix(in srgb, var(--dot-accent, #4d86ff) 70%, #fff), var(--dot-accent, #0c48ff)) !important;
+  background: linear-gradient(180deg, rgba(24, 92, 255, 0.92), rgba(14, 60, 214, 0.96)) !important;
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+  box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--dot-accent, #0C48FF) 55%, #fff) !important;
 }
 
 @media (min-width: 900px) {
@@ -14108,5 +14116,36 @@ html body .nda-win .nda-dot-tab.on {
   html body .nda-win .nda-dot-hero-btn img {
     width: 188px !important;
     height: 164px !important;
+  }
+}
+
+/* v=27chatgpt27-lg42 — royal-blue user bubbles, wrapping DOT tabs, Escape closes top modal */
+html body .nda-win .nda-dot-tabs {
+  gap: 4px !important;
+  padding: 8px 14px 6px !important;
+  overflow-x: auto !important;
+  overflow-y: hidden !important;
+  -webkit-overflow-scrolling: touch;
+  scroll-padding-inline: 14px;
+}
+html body .nda-win .nda-dot-tab {
+  padding: 0 9px !important;
+  font: 700 12px/1 system-ui, sans-serif !important;
+}
+@media (max-width: 899px) {
+  html body .nda-win .nda-dot-tabs {
+    flex-wrap: nowrap !important;
+    justify-content: flex-start !important;
+    overflow-x: auto !important;
+    padding: 8px 16px 6px !important;
+  }
+}
+@media (min-width: 900px) {
+  html body .nda-win .nda-dot-tabs {
+    flex-wrap: wrap !important;
+    justify-content: center !important;
+    overflow-x: visible !important;
+    overflow-y: visible !important;
+    padding: 8px 10px 6px !important;
   }
 }
