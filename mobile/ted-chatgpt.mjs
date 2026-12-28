@@ -1,7 +1,7 @@
 /* Тед · ChatGPT Pro 2026 обвивка + плъгини през /api/assistant (ключът на Onyx остава на сървъра). */
-import { mountAppsHub, showPluginsDirectory, renderPluginsDirectory, openConnectModal as hubConnectModal } from "/mobile/ted-hub.mjs?v=27chatgpt27-lg41";
-import { mountDot3D, mountDotList, colorFilter as driveColorFilter, avatarSrc as driveAvatarSrc } from "/mobile/crm/dot-3d-avatar.mjs?v=27chatgpt27-lg41";
-import { workspaceTabsHtml, bindWorkspaceTabs, showWorkspaceTab, loadDotHistory, refreshHubActivityBadge, showHubActivity, dotApiId } from "/mobile/ted-dot-workspace.mjs?v=27chatgpt27-lg41";
+import { mountAppsHub, showPluginsDirectory, renderPluginsDirectory, openConnectModal as hubConnectModal } from "/mobile/ted-hub.mjs?v=27chatgpt27-lg42";
+import { mountDot3D, mountDotList, colorFilter as driveColorFilter, avatarSrc as driveAvatarSrc } from "/mobile/crm/dot-3d-avatar.mjs?v=27chatgpt27-lg42";
+import { workspaceTabsHtml, bindWorkspaceTabs, showWorkspaceTab, loadDotHistory, refreshHubActivityBadge, showHubActivity, dotApiId } from "/mobile/ted-dot-workspace.mjs?v=27chatgpt27-lg42";
 const DEFAULT_PLUGINS = [
   { id: "gmail", name: "Gmail", subtitle: "Писма и чернови от вашата поща", fields: [{ id: "email", label: "Имейл", type: "email" }, { id: "password", label: "Парола за приложение", type: "password" }] },
   { id: "drive", name: "Google Drive", subtitle: "Файлове и папки", fields: [{ id: "email", label: "Имейл", type: "email" }, { id: "password", label: "Парола или токен", type: "password" }] },
@@ -252,7 +252,46 @@ export function unifyShell(win) {
     document.body.style.overflow = win.hidden ? "" : "hidden";
     document.body.style.overflowX = "hidden";
   }
+  bindDotEscape(win);
   } finally { win._unifying = false; }
+}
+
+function visibleDotModals(win) {
+  const sels = [
+    ".nda-modal:not([hidden])",
+    ".nda-newdot-modal:not([hidden])",
+    ".nda-dot-modal:not([hidden])",
+    ".nda-dot-handoff-sheet:not([hidden])",
+    ".nda-dot-plus-menu:not([hidden])",
+    ".nda-site-login:not([hidden])",
+    "[data-hub-activity]:not([hidden])"
+  ];
+  const found = [];
+  sels.forEach((sel) => {
+    win.querySelectorAll(sel).forEach((el) => {
+      if (!el.hidden) found.push(el);
+    });
+  });
+  found.sort((a, b) => (Number(getComputedStyle(b).zIndex) || 0) - (Number(getComputedStyle(a).zIndex) || 0));
+  return found;
+}
+function closeTopDotModal(win) {
+  const box = visibleDotModals(win)[0];
+  if (!box) return false;
+  const closer = box.querySelector("[data-close], .nda-newdot-close");
+  if (closer) closer.click();
+  else box.hidden = true;
+  return true;
+}
+function bindDotEscape(win) {
+  if (!win || win._dotEsc) return;
+  win._dotEsc = true;
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape" || win.hidden) return;
+    if (!closeTopDotModal(win)) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+  }, true);
 }
 
 function ensureLuxuryFonts() {
@@ -447,7 +486,7 @@ export function mountShell(ctx) {
       if (a === "new") { const list = win.querySelector(".nda-list"); if (list) list.innerHTML = ""; paintHome(win); hidePage(win); }
       if (a === "hub") {
         if (typeof win._hubCtx === "object") {
-          import("/mobile/ted-hub.mjs?v=27chatgpt27-lg41").then((hub) => hub.showHub(win, win._hubCtx)).catch(() => showPluginsDirectory(win, token, win._hubCtx));
+          import("/mobile/ted-hub.mjs?v=27chatgpt27-lg42").then((hub) => hub.showHub(win, win._hubCtx)).catch(() => showPluginsDirectory(win, token, win._hubCtx));
         } else showPluginsDirectory(win, token, win._hubCtx);
       }
       if (a === "plugins") showPluginsDirectory(win, token, win._hubCtx);
@@ -1058,6 +1097,8 @@ const FALLBACK_AGENTS = [
   { id: "code-sites", name: "Код и Сайтове", description: "Сайтове и код", last_message: "Сайтове и код.", avatar_color: "#3b82f6", avatar_icon: "dot-04-wolf.webp", updated_at: Date.now() - 540000, hidden: false, notifications: true, linked_ids: ["onyx-7-3"] }
 ];
 const SEED_AGENTS = FALLBACK_AGENTS;
+const BUILTIN_DOT_IDS = new Set(FALLBACK_AGENTS.map((a) => a.id));
+const BUILTIN_DOT_NAMES = new Set(FALLBACK_AGENTS.map((a) => a.name));
 const BLOB_COLORS = { yellow: "#FACC15", orange: "#F97316", pink: "#EC4899", purple: "#8B5CF6", green: "#10B981", blue: "#3B82F6", magenta: "#F43F5E" };
 const BLOB_SHAPES = ["star", "cloud", "pill", "drop", "flower", "gem"];
 const SHAPE_BY_COLOR = { yellow: "star", orange: "cloud", pink: "pill", purple: "drop", magenta: "flower", green: "gem", blue: "gem" };
@@ -1091,6 +1132,29 @@ function resolveShape(raw, color) {
 }
 function isHiddenFlag(v) {
   return v === true || v === 1 || v === "1" || String(v).toLowerCase() === "true";
+}
+function isBuiltinDot(a) {
+  if (!a) return false;
+  const id = String(a.id || a.agent_id || "");
+  const name = String(a.name || a.title || "").trim();
+  if (BUILTIN_DOT_IDS.has(id) || BUILTIN_DOT_NAMES.has(name)) return true;
+  return /^onyx(\s*7(\.3)?)?$/i.test(name) || /onyx-7/i.test(id);
+}
+function resolvedHidden(live, local) {
+  if (local && local.hiddenLocal === true) return isHiddenFlag(local.hidden);
+  if (isBuiltinDot(live) || isBuiltinDot(local)) return false;
+  if (live && live.hiddenSet) return isHiddenFlag(live.hidden);
+  return false;
+}
+function findDotMatch(map, row) {
+  if (!row) return null;
+  if (row.id && map.has(row.id)) return map.get(row.id);
+  const name = String(row.name || "").trim().toLowerCase();
+  if (!name) return null;
+  for (const item of map.values()) {
+    if (String(item.name || "").trim().toLowerCase() === name) return item;
+  }
+  return null;
 }
 
 function blobSvg(color, size, shape) {
@@ -1306,21 +1370,28 @@ function agentsRest(token, method, path, body) {
 
 function mergeDots(live, local) {
   const map = new Map();
-  (live || []).forEach((a) => map.set(a.id, a));
+  (live || []).forEach((a) => map.set(a.id, Object.assign({}, a, {
+    hidden: resolvedHidden(a, null),
+    hiddenSet: !!a.hiddenSet
+  })));
   (local || []).forEach((a) => {
-    const prev = map.get(a.id);
-    map.set(a.id, prev ? Object.assign({}, prev, {
-      name: a.name || prev.name,
-      avatar_shape: a.avatar_shape || prev.avatar_shape,
-      avatar_color: a.avatar_color || prev.avatar_color,
-      custom_color: a.custom_color || prev.custom_color || a.avatar_color || prev.avatar_color,
-      last_message: a.last_message || prev.last_message,
-      uuid: prev.uuid || a.uuid,
-      hidden: prev.hiddenSet ? isHiddenFlag(prev.hidden) : (a.hiddenLocal === true && isHiddenFlag(a.hidden)),
-      hiddenSet: !!prev.hiddenSet,
-      hiddenLocal: a.hiddenLocal === true,
-      updated_at: Math.max(Number(prev.updated_at) || 0, Number(a.updated_at) || 0) || prev.updated_at
-    }) : a);
+    const prev = findDotMatch(map, a);
+    if (prev) {
+      map.set(prev.id, Object.assign({}, prev, {
+        name: a.name || prev.name,
+        avatar_shape: a.avatar_shape || prev.avatar_shape,
+        avatar_color: a.avatar_color || prev.avatar_color,
+        custom_color: a.custom_color || prev.custom_color || a.avatar_color || prev.avatar_color,
+        last_message: a.last_message || prev.last_message,
+        uuid: prev.uuid || a.uuid,
+        hidden: resolvedHidden(prev, a),
+        hiddenSet: !!prev.hiddenSet,
+        hiddenLocal: a.hiddenLocal === true,
+        updated_at: Math.max(Number(prev.updated_at) || 0, Number(a.updated_at) || 0) || prev.updated_at
+      }));
+      return;
+    }
+    map.set(a.id, Object.assign({}, a, { hidden: resolvedHidden(null, a) }));
   });
   return [...map.values()];
 }
@@ -1690,6 +1761,7 @@ function openNewDotModal(win, token, ctx, onCreated) {
   if (!box) {
     box = document.createElement("div");
     box.className = "nda-newdot-modal";
+    box.setAttribute("data-ted-modal", "1");
     win.appendChild(box);
   }
   const state = { shape: "robot", color: "#0C48FF", custom: false };
