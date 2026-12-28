@@ -1,0 +1,27 @@
+# Onyx 7.3 Stage 6 — Caddy reverse proxy.
+# ONYX_DOMAIN enables Let's Encrypt. Empty domain uses internal TLS.
+
+{
+	email {$ONYX_ACME_EMAIL:onyx@localhost}
+}
+
+(onyx_app) {
+	encode gzip
+	handle /api/* {
+		reverse_proxy 127.0.0.1:8000
+	}
+	handle {
+		root * /opt/onyx/studio/dist
+		try_files {path} /index.html
+		file_server
+	}
+}
+
+http://:80 {
+	redir https://{host}{uri} permanent
+}
+
+https://{$ONYX_DOMAIN:localhost} {
+	tls {$ONYX_TLS_MODE:internal}
+	import onyx_app
+}

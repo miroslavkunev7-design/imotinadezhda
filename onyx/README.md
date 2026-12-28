@@ -160,3 +160,43 @@ sudo bash onyx/scripts/stage5-verify.sh
 Очакван край: `RESULT: PASS`. Часова зона: `Europe/Sofia`. Inbox: `/opt/onyx/workspace/inbox/`.
 
 Не сливай Stage 5 и не пускай Stage 6 преди преглед от Миро.
+
+## Stage 6 — Studio, агенти и локален вход (Onyx 7.3)
+
+Stage 6 добавя multi-agent слой, cookie сесия и PWA Studio. Няма Vercel, Clerk, Auth0, Supabase или външен hosting. Всичко остава на Contabo VPS.
+
+Миграцията е **`onyx/core/migrations/004_agents.sql`**. Stage 4 остава `002_tool_audit.sql`, Stage 5 остава `003_automations.sql`.
+
+| Файл | Роля |
+| --- | --- |
+| `onyx/core/migrations/004_agents.sql` | таблица `agents` и `sessions.agent_id` |
+| `onyx/core/agents.py` | CRUD и default агент Onyx 7.3 |
+| `onyx/core/auth.py` | bcrypt парола, JWT HttpOnly cookie, rate limit |
+| `onyx/core/system.py` | `GET /api/system/stats` |
+| `onyx/core/files.py` | upload/download в `/opt/onyx/workspace` |
+| `onyx/studio/` | React + Vite + Tailwind + TypeScript PWA |
+| `onyx/Caddyfile` | 80/443, static Studio, proxy `/api/*` |
+| `onyx/scripts/stage6-setup.sh` | hash/env, миграция, build, Caddy |
+| `onyx/scripts/stage6-verify.sh` | агенти, stats, файлове, Studio, Caddy |
+
+Преди setup сложи bcrypt hash в `/opt/onyx/.env`:
+
+```bash
+/opt/onyx/.venv/bin/python - <<'PY'
+import bcrypt, getpass
+print(bcrypt.hashpw(getpass.getpass("Studio парола: ").encode(), bcrypt.gensalt()).decode())
+PY
+```
+
+После запиши `ONYX_PASSWORD_HASH=...`. Ако имаш домейн, сложи `ONYX_DOMAIN=studio.example.com`. Без домейн Caddy ползва `tls internal`.
+
+След успешен Stage 5, от checkout на `onyx/stage-6-studio`:
+
+```bash
+sudo bash onyx/scripts/stage6-setup.sh
+sudo bash onyx/scripts/stage6-verify.sh
+```
+
+Studio слуша през Caddy. Core остава на `127.0.0.1:8000`. Cookie е `HttpOnly`, `SameSite=Lax`; `Secure` се включва само при домейн.
+
+Не сливай Stage 6 и не пускай Stage 7 преди преглед от Миро.

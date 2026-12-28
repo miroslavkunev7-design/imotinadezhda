@@ -47,6 +47,10 @@ class Settings(BaseSettings):
     onyx_image_timeout: int = 180
     onyx_timezone: str = "Europe/Sofia"
     onyx_inbox_dir: Path = Path("/opt/onyx/workspace/inbox")
+    onyx_password_hash: str = ""
+    onyx_jwt_secret: str = "CHANGE_ME_JWT"
+    onyx_cookie_secure: bool = False
+    onyx_domain: str = ""
     onyx_api_host: str = "127.0.0.1"
     onyx_api_port: int = 8000
     onyx_embed_dim: int = 1024
