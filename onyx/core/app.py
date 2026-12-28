@@ -25,7 +25,12 @@ from core.cognitive.router import CognitiveRouter
 from core.cognitive.skills import SkillRegistry, skills_prompt
 from core.config import Settings, get_settings
 from core.db import Database
-from core.files import resolve_download, save_upload
+from core.files import (
+    read_memory_markdown,
+    resolve_download,
+    save_upload,
+    write_memory_markdown,
+)
 from core.llm import OllamaClient
 from core.memory.embeddings import EmbeddingClient
 from core.memory.manager import MemoryManager
@@ -43,6 +48,10 @@ class ChatRequest(BaseModel):
     depth: Literal["auto", "fast", "deep"] | None = None
     include_reasoning: bool = False
     agent_id: UUID | None = None
+
+
+class MemoryMarkdownRequest(BaseModel):
+    content: str = ""
 
 
 class MemoryAddRequest(BaseModel):
@@ -465,6 +474,37 @@ def create_app(
     ) -> dict[str, Any]:
         rows = await memory.search(q, limit=limit)
         return {"ok": True, "query": q, "results": [_jsonable(row) for row in rows]}
+
+    @app.get("/api/memory/projects", dependencies=[Depends(require_auth)])
+    async def memory_projects() -> dict[str, Any]:
+        rows = db.list_projects() if hasattr(db, "list_projects") else []
+        return {"ok": True, "projects": [_jsonable(row) for row in rows]}
+
+    @app.get("/api/memory/decisions", dependencies=[Depends(require_auth)])
+    async def memory_decisions() -> dict[str, Any]:
+        rows = db.list_decisions() if hasattr(db, "list_decisions") else []
+        return {"ok": True, "decisions": [_jsonable(row) for row in rows]}
+
+    @app.get("/api/memory/preferences", dependencies=[Depends(require_auth)])
+    async def memory_preferences() -> dict[str, Any]:
+        rows = db.list_preferences() if hasattr(db, "list_preferences") else []
+        return {"ok": True, "preferences": [_jsonable(row) for row in rows]}
+
+    @app.get("/api/memory/files/{filename}", dependencies=[Depends(require_auth)])
+    async def memory_file_get(filename: str) -> dict[str, Any]:
+        try:
+            payload = read_memory_markdown(settings, filename)
+        except DocumentError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        return {"ok": True, **payload}
+
+    @app.put("/api/memory/files/{filename}", dependencies=[Depends(require_auth)])
+    async def memory_file_put(filename: str, body: MemoryMarkdownRequest) -> dict[str, Any]:
+        try:
+            payload = write_memory_markdown(settings, filename, body.content)
+        except DocumentError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        return {"ok": True, **payload}
 
     @app.post("/api/chat", dependencies=[Depends(require_auth)])
     async def chat(body: ChatRequest) -> Any:
