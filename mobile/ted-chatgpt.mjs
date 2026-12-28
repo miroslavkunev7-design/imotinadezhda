@@ -1,5 +1,5 @@
 /* Тед · ChatGPT Pro 2026 обвивка + плъгини през /api/assistant (ключът на Onyx остава на сървъра). */
-import { mountAppsHub, showPluginsDirectory, renderPluginsDirectory } from "/mobile/ted-hub.mjs?v=27chatgpt27-lg36";
+import { mountAppsHub, showPluginsDirectory, renderPluginsDirectory } from "/mobile/ted-hub.mjs?v=27chatgpt27-lg37";
 const DEFAULT_PLUGINS = [
   { id: "gmail", name: "Gmail", subtitle: "Писма и чернови от вашата поща", fields: [{ id: "email", label: "Имейл", type: "email" }, { id: "password", label: "Парола за приложение", type: "password" }] },
   { id: "drive", name: "Google Drive", subtitle: "Файлове и папки", fields: [{ id: "email", label: "Имейл", type: "email" }, { id: "password", label: "Парола или токен", type: "password" }] },
@@ -157,6 +157,29 @@ export function renderPluginsPage(root, token, win) {
 
 function isNarrow() { return innerWidth < 900; }
 
+const DESK_COLLAPSE_KEY = "deepshark-desktop-collapsed";
+function readDeskCollapsed() {
+  try { return localStorage.getItem(DESK_COLLAPSE_KEY) === "1"; } catch (e) { return false; }
+}
+function writeDeskCollapsed(on) {
+  try { localStorage.setItem(DESK_COLLAPSE_KEY, on ? "1" : "0"); } catch (e) {}
+}
+function syncDesktopSidebar(win) {
+  if (!win) return;
+  if (isNarrow()) {
+    win.classList.remove("nda-collapsed");
+    return;
+  }
+  win.classList.remove("nda-drawer");
+  win.classList.toggle("nda-collapsed", readDeskCollapsed());
+}
+function bindDesktopSidebar(win) {
+  if (!win || win._deskSideBound) return;
+  win._deskSideBound = true;
+  syncDesktopSidebar(win);
+  window.addEventListener("resize", () => syncDesktopSidebar(win));
+}
+
 function ensureViewportFit() {
   let meta = document.querySelector('meta[name="viewport"]');
   if (!meta) {
@@ -278,7 +301,7 @@ export function mountShell(ctx) {
   win._gptToken = token;
   ensureLuxuryFonts();
   ensureViewportFit();
-  if (win.classList.contains("nda-gpt-ready") && win.querySelector(".nda-side")) { unifyShell(win); wireMessageChrome(win); hideLegacyPills(); mountHubFromShell(win, ctx); refreshProjects(win, token); paintProjectBar(win); return; }
+  if (win.classList.contains("nda-gpt-ready") && win.querySelector(".nda-side")) { unifyShell(win); wireMessageChrome(win); hideLegacyPills(); mountHubFromShell(win, ctx); refreshProjects(win, token); paintProjectBar(win); bindDesktopSidebar(win); return; }
   win.classList.add("nda-gpt", "nda-gpt-ready");
   if (prefs && prefs.theme === "dark") { win.classList.add("nda-gpt-dark"); document.documentElement.classList.add("nda-gpt-dark"); }
   if (!win.querySelector(".nda-side")) {
@@ -405,6 +428,7 @@ export function mountShell(ctx) {
   refreshProjects(win, token);
   paintProjectBar(win);
   mountJumpDown(win);
+  bindDesktopSidebar(win);
 }
 
 function mountJumpDown(win) {
@@ -605,7 +629,10 @@ function toggleDrawer(win) {
   if (isNarrow()) {
     win.classList.toggle("nda-drawer");
     if (win.classList.contains("nda-drawer")) win._drawerAt = Date.now();
-  } else win.classList.toggle("nda-collapsed");
+  } else {
+    win.classList.toggle("nda-collapsed");
+    writeDeskCollapsed(win.classList.contains("nda-collapsed"));
+  }
 }
 
 function bindPress(el, fn) {
