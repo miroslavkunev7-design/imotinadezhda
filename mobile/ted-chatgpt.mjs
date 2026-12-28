@@ -1144,16 +1144,16 @@ function colorFilter(hex) {
 }
 function namedListAvatar(shape, color) {
   const hex = resolveColor(color);
-  if (shape === "robot" && hex === "#0C48FF") return "/mobile/assets/dot/my/avatar-blue-rounded-robot-256-alpha.webp";
-  if (shape === "star" && (hex === "#FF9309" || hex === "#F97316")) return "/mobile/assets/dot/my/avatar-orange-star-256-alpha.webp";
-  if ((shape === "orb" || shape === "cloud") && (hex === "#F700C8" || hex === "#EC4899")) return "/mobile/assets/dot/my/avatar-magenta-capsule-256-alpha.webp";
-  if (shape === "droplet" && (hex === "#7336EE" || hex === "#8B5CF6")) return "/mobile/assets/dot/my/avatar-violet-droplet-256-alpha.webp";
-  if (shape === "crystal" && (hex === "#08D543" || hex === "#10B981")) return "/mobile/assets/dot/my/avatar-emerald-crystal-256-alpha.webp";
+  if (shape === "robot" && hex === "#0C48FF") return "/mobile/assets/dot/trim/avatar-blue-rounded-robot.webp";
+  if (shape === "star" && (hex === "#FF9309" || hex === "#F97316")) return "/mobile/assets/dot/trim/avatar-orange-star.webp";
+  if ((shape === "orb" || shape === "cloud") && (hex === "#F700C8" || hex === "#EC4899")) return "/mobile/assets/dot/trim/avatar-magenta-capsule.webp";
+  if (shape === "droplet" && (hex === "#7336EE" || hex === "#8B5CF6")) return "/mobile/assets/dot/trim/avatar-violet-droplet.webp";
+  if (shape === "crystal" && (hex === "#08D543" || hex === "#10B981")) return "/mobile/assets/dot/trim/avatar-emerald-crystal.webp";
   return "";
 }
 function dotShapeSrc(shape, size) {
   const kind = resolveDotShape(shape, 0);
-  return "/mobile/assets/dot/shapes/" + kind + "-" + (size || 256) + ".webp";
+  return "/mobile/assets/dot/trim/" + kind + ".webp";
 }
 function readJson(key, fallback) {
   try { return JSON.parse(localStorage.getItem(key) || "null") || fallback; } catch (e) { return fallback; }
@@ -1538,12 +1538,12 @@ function openNewDotModal(win, token, ctx, onCreated) {
   box.hidden = false;
   box.innerHTML = '<form class="nda-newdot-card" data-newdot-form>' +
     '<header class="nda-newdot-head"><h2>Нов DOT</h2><button type="button" class="nda-newdot-close" data-close aria-label="Затвори"><img src="/mobile/assets/dot/panel/close-glyph.png" alt=""></button></header>' +
-    '<img class="nda-newdot-preview" data-preview src="/mobile/assets/dot/shapes/robot-512.webp" alt="Преглед на DOT">' +
+    '<img class="nda-newdot-preview" data-preview src="/mobile/assets/dot/trim/robot.webp" alt="Преглед на DOT">' +
     '<label class="nda-newdot-label">Име на DOT</label>' +
     '<input class="nda-newdot-name" name="name" maxlength="80" placeholder="Въведете име" aria-label="Име на DOT" autocomplete="off">' +
     '<p class="nda-newdot-label">Форма</p>' +
     '<div class="nda-newdot-shapes">' + DOT_SHAPES.map((shape) =>
-      '<button type="button" class="nda-newdot-shape' + (shape === "robot" ? " on" : "") + '" data-shape="' + shape + '" aria-pressed="' + (shape === "robot" ? "true" : "false") + '"><img src="/mobile/assets/dot/shapes/' + shape + '-256.webp" alt="' + shape + '"></button>'
+      '<button type="button" class="nda-newdot-shape' + (shape === "robot" ? " on" : "") + '" data-shape="' + shape + '" aria-pressed="' + (shape === "robot" ? "true" : "false") + '"><img src="/mobile/assets/dot/trim/' + shape + '.webp" alt="' + shape + '"></button>'
     ).join("") + "</div>" +
     '<p class="nda-newdot-label">Цвят</p>' +
     '<div class="nda-newdot-colors">' + DOT_PALETTE.map((c) =>

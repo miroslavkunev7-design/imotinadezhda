@@ -140,6 +140,32 @@ async function sideBySide(leftPath, rightPath, outPath, width, height) {
   assert.equal(list.search, "Търсене в моите DOT...");
   assert.ok(list.dock, "dock missing");
   assert.equal(list.status, false, "fake status bar present");
+  const listLayout = await page.evaluate(() => {
+    const card = document.querySelector(".nda-mydots-card").getBoundingClientRect();
+    const hidden = document.querySelector("[data-hidden]").getBoundingClientRect();
+    const title = document.querySelector(".nda-mydots h1");
+    const rows = [...document.querySelectorAll(".nda-mydots-card .nda-mydots-row")].map((el) => {
+      const r = el.getBoundingClientRect();
+      const av = el.querySelector("img").getBoundingClientRect();
+      return { h: r.height, bottom: r.bottom, av: av.width };
+    });
+    return {
+      titleSize: parseFloat(getComputedStyle(title).fontSize),
+      cardBottom: card.bottom,
+      hiddenTop: hidden.top,
+      hiddenBottom: hidden.bottom,
+      rows
+    };
+  });
+  assert.ok(listLayout.titleSize >= 26 && listLayout.titleSize <= 28, "heading size " + listLayout.titleSize);
+  assert.equal(listLayout.rows.length, 5, "five visible Dot rows");
+  listLayout.rows.forEach((row, i) => {
+    assert.ok(row.h >= 62 && row.h <= 64, "row " + (i + 1) + " height " + row.h);
+    assert.ok(row.av >= 46 && row.av <= 48, "row " + (i + 1) + " avatar " + row.av);
+    assert.ok(row.bottom <= listLayout.cardBottom + 0.5, "row " + (i + 1) + " clipped by card");
+  });
+  assert.ok(listLayout.hiddenTop >= listLayout.cardBottom - 1, "hidden chats overlap card");
+  assert.ok(listLayout.hiddenBottom < 520, "hidden chats sit on the villa roof: " + listLayout.hiddenBottom);
   await page.screenshot({ path: path.join(OUT, "mobile-my-dots.png") });
   await sideBySide(REF_LIST, path.join(OUT, "mobile-my-dots.png"), path.join(OUT, "compare-my-dots-side-by-side.png"), 390, 844);
 
@@ -165,8 +191,27 @@ async function sideBySide(leftPath, rightPath, outPath, width, height) {
   assert.equal(modal.title, "Нов DOT");
   assert.equal(modal.shapes, 6);
   assert.equal(modal.colors, 7);
-  assert.match(modal.preview, /robot-512\.webp/);
+  assert.match(modal.preview, /trim\/robot\.webp/);
   assert.equal(modal.create, "Създай DOT");
+  const modalLayout = await page.evaluate(() => {
+    const preview = document.querySelector("[data-preview]").getBoundingClientRect();
+    const label = document.querySelector(".nda-newdot-label").getBoundingClientRect();
+    const tile = document.querySelector(".nda-newdot-shape").getBoundingClientRect();
+    const icon = document.querySelector(".nda-newdot-shape img").getBoundingClientRect();
+    const card = document.querySelector(".nda-newdot-card").getBoundingClientRect();
+    return {
+      preview: preview.width,
+      gap: label.top - preview.bottom,
+      tileRatio: tile.width / tile.height,
+      iconFill: icon.width / tile.width,
+      cardH: card.height
+    };
+  });
+  assert.ok(modalLayout.preview >= 112 && modalLayout.preview <= 120, "preview size " + modalLayout.preview);
+  assert.ok(modalLayout.gap >= 0 && modalLayout.gap <= 10, "preview-to-name gap " + modalLayout.gap);
+  assert.ok(modalLayout.tileRatio >= 1.18 && modalLayout.tileRatio <= 1.32, "shape tile ratio " + modalLayout.tileRatio);
+  assert.ok(modalLayout.iconFill >= 0.86, "shape icon fill " + modalLayout.iconFill);
+  assert.ok(modalLayout.cardH <= 680, "modal card too tall " + modalLayout.cardH);
   await page.screenshot({ path: path.join(OUT, "mobile-new-dot-modal.png") });
   await page.locator(".nda-newdot-card").screenshot({ path: path.join(OUT, "mobile-new-dot-modal-card.png") });
   const refModal = await sharp(REF_MODAL).resize(360, 640, { fit: "contain", background: "#071748" }).png().toBuffer();
@@ -182,7 +227,7 @@ async function sideBySide(leftPath, rightPath, outPath, width, height) {
     src: document.querySelector("[data-preview]").getAttribute("src"),
     filter: document.querySelector("[data-preview]").style.filter
   }));
-  assert.match(preview.src, /star-512\.webp/);
+  assert.match(preview.src, /trim\/star\.webp/);
   assert.match(preview.filter, /hue-rotate/);
   await page.screenshot({ path: path.join(OUT, "mobile-new-dot-star-orange.png") });
 

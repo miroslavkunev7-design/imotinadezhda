@@ -12752,7 +12752,7 @@ html body .nda-win .nda-mydots {
   height: 100%;
   display: flex;
   flex-direction: column;
-  padding: calc(18px + env(safe-area-inset-top, 0px)) 16px calc(86px + env(safe-area-inset-bottom, 0px));
+  padding: calc(6px + env(safe-area-inset-top, 0px)) 16px calc(86px + env(safe-area-inset-bottom, 0px));
   box-sizing: border-box;
   color: #f9fbff;
   font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
@@ -12787,8 +12787,8 @@ html body .nda-win .nda-newdot-close img {
   object-fit: contain;
 }
 html body .nda-win .nda-mydots h1 {
-  margin: 14px 4px 12px;
-  font: 750 36px/1.05 system-ui, -apple-system, "Segoe UI", sans-serif;
+  margin: 8px 4px 8px;
+  font: 750 27px/1.05 system-ui, -apple-system, "Segoe UI", sans-serif;
   letter-spacing: -0.03em;
   color: #f9fbff !important;
   -webkit-text-fill-color: #f9fbff !important;
@@ -12801,27 +12801,28 @@ html body .nda-win .nda-mydots-hidden-list {
   backdrop-filter: blur(16px) saturate(135%);
   -webkit-backdrop-filter: blur(16px) saturate(135%);
   box-shadow: inset 0 1px 5px rgba(255, 255, 255, 0.22), 0 8px 22px rgba(4, 17, 51, 0.28);
-  overflow: auto;
-  max-height: min(48vh, 390px);
+  overflow: hidden;
+  max-height: none;
 }
 html body .nda-win .nda-mydots-row {
   width: 100%;
   display: grid;
-  grid-template-columns: 72px 1fr auto;
+  grid-template-columns: 52px 1fr auto;
   align-items: center;
   gap: 10px;
-  min-height: 78px;
+  min-height: 63px;
+  height: 63px;
   padding: 8px 14px;
   border: 0;
-  border-bottom: 1px solid rgba(218, 231, 255, 0.28);
+  border-bottom: 1px solid rgba(218, 231, 255, 0.42);
   background: transparent !important;
   color: #f9fbff !important;
   text-align: left;
 }
 html body .nda-win .nda-mydots-row:last-child { border-bottom: 0; }
 html body .nda-win .nda-mydot-avatar {
-  width: 66px;
-  height: 66px;
+  width: 47px;
+  height: 47px;
   object-fit: contain;
   display: block;
   filter: drop-shadow(0 0 8px rgba(80, 180, 255, 0.35));
@@ -12833,7 +12834,7 @@ html body .nda-win .nda-mydots-meta {
   gap: 3px;
 }
 html body .nda-win .nda-mydots-meta b {
-  font: 700 18px/1.15 system-ui, sans-serif;
+  font: 700 16px/1.15 system-ui, sans-serif;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -12851,14 +12852,14 @@ html body .nda-win .nda-mydots-meta small {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-html body .nda-win .nda-mydots-row time { align-self: start; padding-top: 6px; }
+html body .nda-win .nda-mydots-row time { align-self: start; padding-top: 2px; }
 html body .nda-win .nda-mydots-empty {
   margin: 18px;
   color: #d3ddf2 !important;
 }
 html body .nda-win .nda-mydots-hidden {
   align-self: flex-start;
-  margin: 12px 6px 0;
+  margin: 8px 6px 0;
   border: 0;
   background: transparent !important;
   color: #f9fbff !important;
@@ -12941,7 +12942,7 @@ html body .nda-win .nda-newdot-card {
   max-height: calc(100% - 8px);
   overflow: auto;
   box-sizing: border-box;
-  padding: 14px 14px 12px;
+  padding: 12px 14px 10px;
   color: #f7fbff;
   border-radius: 32px;
   border: 1.5px solid rgba(224, 240, 255, 0.6);
@@ -12962,15 +12963,15 @@ html body .nda-win .nda-newdot-head h2 {
 }
 html body .nda-win .nda-newdot-preview {
   display: block;
-  width: 156px;
-  height: 136px;
+  width: 118px;
+  height: 118px;
   object-fit: contain;
-  margin: 8px auto 6px;
+  margin: 2px auto 0;
   filter: drop-shadow(0 0 16px rgba(70, 170, 255, 0.55));
 }
 html body .nda-win .nda-newdot-label {
   display: block;
-  margin: 8px 2px 5px;
+  margin: 4px 2px 4px;
   font: 650 16px/1.2 system-ui, sans-serif;
   color: #f7fbff !important;
   -webkit-text-fill-color: #f7fbff !important;
@@ -12994,13 +12995,18 @@ html body .nda-win .nda-newdot-name::placeholder {
 html body .nda-win .nda-newdot-shapes {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 7px;
+  gap: 6px;
 }
 html body .nda-win .nda-newdot-shape {
-  aspect-ratio: 1.25;
+  position: relative;
+  aspect-ratio: 1.25 / 1;
   display: grid;
   place-items: center;
-  padding: 6%;
+  min-width: 0;
+  min-height: 0;
+  height: auto;
+  padding: 0;
+  overflow: hidden;
   border-radius: 20%;
   border: 1.4px solid rgba(208, 229, 255, 0.44);
   background: linear-gradient(150deg, rgba(153, 177, 232, 0.23), rgba(43, 76, 151, 0.27));
@@ -13009,8 +13015,11 @@ html body .nda-win .nda-newdot-shape.on {
   border: 3px solid #fff;
 }
 html body .nda-win .nda-newdot-shape img {
-  width: 92%;
-  height: 100%;
+  position: absolute;
+  inset: 3%;
+  width: 94%;
+  height: 94%;
+  margin: auto;
   object-fit: contain;
 }
 html body .nda-win .nda-newdot-colors {
