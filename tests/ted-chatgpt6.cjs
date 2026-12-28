@@ -177,7 +177,7 @@ async function runSize(browser, size) {
       };
     });
 
-    assert.match(String(home.winBg), /twilight-villa-(?:pool|sidebar)\.webp/, "villa backdrop missing");
+    assert.match(String(home.winBg), /twilight-villa-(?:pool(?:-desktop)?|sidebar)\.webp/, "villa backdrop missing");
     assert.doesNotMatch(String(home.winBg), /rgba\(94, 11, 34, 0\.38\)/, "heavy burgundy villa tint still present");
     assert.match(String(home.headBg), /rgba\(0, 0, 0, 0\)|transparent/, "header is not transparent: " + home.headBg);
     assert.ok(px(home.headBorder) === 0, "header still has a bar border");
@@ -198,7 +198,7 @@ async function runSize(browser, size) {
     const lvContrast = contrast(home.lvColor, "rgb(18, 28, 58)");
     assert.ok(lvContrast >= 7, "Onyx pill contrast " + lvContrast + " color " + home.lvColor);
     assert.match(String(home.tipBlur), /blur\(/, "chip glass missing");
-    assert.match(String(home.sideBg), /twilight-villa-(?:pool|sidebar)\.webp/, "villa sidebar missing: " + home.sideBg);
+    assert.match(String(home.sideBg), /twilight-villa-(?:pool(?:-desktop)?|sidebar)\.webp/, "villa sidebar missing: " + home.sideBg);
     const navRgb = rgb(home.sideColor);
     assert.ok(navRgb && navRgb[0] > 220 && navRgb[1] > 220 && navRgb[2] > 220, "sidebar text not light: " + home.sideColor);
     assert.ok(Number(home.sideWeight) >= 700, "sidebar nav weight " + home.sideWeight);

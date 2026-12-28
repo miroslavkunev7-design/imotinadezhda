@@ -15,6 +15,9 @@ const CATALOG = [
   { id: "gmail", name: "Gmail", sheet: "Gmail", subtitle: "Четене и управление на Gmail", sheetSub: "Четене и управление на писма", group: "popular", color: "#ea4335", privacy: "DeepShark и Onyx 7.3 четат и подреждат писма само след вашето разрешение. Съдържанието остава във вашия акаунт и не се показва на трети страни." },
   { id: "drive", name: "Google Drive", sheet: "Google Drive", subtitle: "Drive, Docs, Sheets и файлове", sheetSub: "Файлове, документи и таблици", group: "popular", color: "#4285f4", privacy: "DeepShark и Onyx 7.3 отварят избрани файлове от Drive, Docs и Sheets, за да помагат в чата. Достъпът се спира, когато прекъснете връзката." },
   { id: "calendar", name: "Google Calendar", sheet: "Google Календар", subtitle: "Събития, срещи и свободни часове", sheetSub: "Преглед на събития и свободни часове", group: "popular", color: "#1a73e8", privacy: "DeepShark и Onyx 7.3 преглеждат събития и свободни часове, за да предлагат срещи и огледи. Календарът остава ваш и връзката може да се прекъсне по всяко време." },
+  { id: "docs", name: "Google Docs", sheet: "Google Docs", subtitle: "Документи и чернови", sheetSub: "Документи и чернови", group: "popular", color: "#4285f4", privacy: "DeepShark и Onyx 7.3 отварят избрани Google Docs след свързване с Google. Промени се правят само след ваше потвърждение." },
+  { id: "sheets", name: "Google Sheets", sheet: "Google Sheets", subtitle: "Таблици и справки", sheetSub: "Таблици и справки", group: "popular", color: "#0f9d58", privacy: "DeepShark и Onyx 7.3 четат избрани Google Sheets след свързване с Google. Промени се правят само след ваше потвърждение." },
+  { id: "slides", name: "Google Slides", sheet: "Google Slides", subtitle: "Презентации", sheetSub: "Презентации", group: "popular", color: "#f4b400", privacy: "DeepShark и Onyx 7.3 отварят избрани Google Slides след свързване с Google. Промени се правят само след ваше потвърждение." },
   { id: "github", name: "GitHub", sheet: "GitHub", subtitle: "PR-и, задачи, CI и код", sheetSub: "Хранилища, заявки и проверки", group: "popular", color: "#24292f", privacy: "DeepShark и Onyx 7.3 четат хранилища, заявки и проверки, които вие изберете. Кодът не се публикува без ваше потвърждение." },
   { id: "notion", name: "Notion", sheet: "Notion", subtitle: "Страници, планове и бази данни", sheetSub: "Страници и бази данни", group: "popular", color: "#111111", privacy: "DeepShark и Onyx 7.3 четат страници и бази, които споделите с връзката. Промени се правят само след ваше потвърждение." },
   { id: "shop", name: "Shop", sheet: "Shop", subtitle: "Поръчки, каталог и клиенти", sheetSub: "Поръчки и каталог", group: "fresh", color: "#96bf48", privacy: "DeepShark и Onyx 7.3 преглеждат поръчки и каталог след свързване. Плащания не се пускат без ваше потвърждение." },
@@ -30,6 +33,7 @@ const CATALOG = [
   { id: "stripe", name: "Stripe", sheet: "Stripe", subtitle: "Плащания, клиенти и фактури", sheetSub: "Плащания и фактури", group: "biz", color: "#635bff", privacy: "DeepShark и Onyx 7.3 преглеждат плащания и фактури. Парични операции не се пускат без ваше потвърждение." }
 ];
 const FALLBACK_INSTALLED = ["gmail", "drive", "calendar", "github", "notion"];
+const GRID_ORDER = ["drive", "gmail", "calendar", "docs", "sheets", "slides", "notion", "github"];
 
 function esc(s) {
   return String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -71,12 +75,22 @@ function hubIcon(kind) {
 function brandIcon(id) {
   const p = CATALOG.find((x) => x.id === id) || { color: "#334155", name: id };
   const letter = esc((p.name || "?").slice(0, 1));
-  if (id === "gmail") return svg('<rect width="48" height="48" rx="14" fill="#fff"/><path d="M8 16l16 11 16-11v18a3 3 0 0 1-3 3H11a3 3 0 0 1-3-3V16z" fill="#ea4335"/><path d="M8 16l16 12 16-12" fill="none" stroke="#fbbc04" stroke-width="2"/><path d="M8 16v18h6V22L8 16zm32 0v18h-6V22l6-6z" fill="#34a853"/>');
-  if (id === "drive") return svg('<rect width="48" height="48" rx="14" fill="#fff"/><path d="M18 10h12l10 18H28L18 10z" fill="#4285f4"/><path d="M8 34l8-14h12L20 34H8z" fill="#0f9d58"/><path d="M28 34h12l-6-10-8 10h2z" fill="#f4b400"/>');
-  if (id === "calendar") return svg('<rect width="48" height="48" rx="14" fill="#fff"/><rect x="10" y="12" width="28" height="26" rx="5" fill="#1a73e8"/><rect x="10" y="12" width="28" height="8" fill="#ea4335"/><text x="24" y="33" text-anchor="middle" font-size="12" font-weight="800" fill="#fff">31</text>');
-  if (id === "github") return svg('<rect width="48" height="48" rx="14" fill="#24292f"/><path d="M24 10a14 14 0 0 0-4.4 27.3c.7.1.9-.3.9-.7v-2.5c-3.8.8-4.6-1.6-4.6-1.6-.6-1.6-1.5-2-1.5-2-1.2-.8.1-.8.1-.8 1.4.1 2.1 1.4 2.1 1.4 1.2 2.1 3.2 1.5 4 .1.1-.9.5-1.5.8-1.8-3-.3-6.2-1.5-6.2-6.8 0-1.5.5-2.7 1.4-3.7-.1-.4-.6-1.8.1-3.7 0 0 1.2-.4 3.8 1.4a13 13 0 0 1 7 0c2.6-1.8 3.8-1.4 3.8-1.4.7 1.9.2 3.3.1 3.7.9 1 1.4 2.2 1.4 3.7 0 5.3-3.2 6.4-6.2 6.8.5.4.9 1.2.9 2.5v3.6c0 .4.2.8.9.7A14 14 0 0 0 24 10z" fill="#fff"/>');
-  if (id === "notion") return svg('<rect width="48" height="48" rx="14" fill="#fff"/><path d="M14 12h16l6 4v20l-16 2-8-4V16l2-4z" fill="#111"/><path d="M18 18h12v16H18z" fill="#fff"/><path d="M20 21h8M20 25h8M20 29h5" stroke="#111" stroke-width="1.6"/>');
+  if (id === "gmail") return svg('<path d="M6 16.5 24 28.2 42 16.5V36a4 4 0 0 1-4 4H10a4 4 0 0 1-4-4V16.5z" fill="#ea4335"/><path d="M6 16.5 24 29.4 42 16.5" fill="none" stroke="#fbbc04" stroke-width="2.2"/><path d="M6 16.5V36h8.2V24.2L6 16.5zm36 0V36h-8.2V24.2L42 16.5z" fill="#34a853"/><path d="M14.2 24.2 24 31.4l9.8-7.2V40H14.2V24.2z" fill="#4285f4"/><path d="M6 16.5 24 8l18 8.5L24 28.2 6 16.5z" fill="#c5221f"/>');
+  if (id === "drive") return svg('<path d="M18.2 8h11.6L42 30.2H30.4L18.2 8z" fill="#4285f4"/><path d="M6 34.4 16.2 16.8h12.2L18.2 34.4H6z" fill="#0f9d58"/><path d="M29.6 34.4H42l-6.2-10.8-8.4 10.8h2.2z" fill="#f4b400"/><path d="M18.2 34.4h11.4L24 24.2 18.2 34.4z" fill="#0066da"/>');
+  if (id === "calendar") return svg('<rect x="8" y="10" width="32" height="30" rx="6" fill="#1a73e8"/><rect x="8" y="10" width="32" height="9" rx="6" fill="#ea4335"/><rect x="8" y="15" width="32" height="4" fill="#ea4335"/><text x="24" y="34.5" text-anchor="middle" font-size="13" font-weight="800" fill="#fff">31</text>');
+  if (id === "docs") return svg('<path d="M14 6h14l10 10v24a4 4 0 0 1-4 4H14a4 4 0 0 1-4-4V10a4 4 0 0 1 4-4z" fill="#4285f4"/><path d="M28 6v8a2 2 0 0 0 2 2h8" fill="#8ab4f8"/><path d="M16 24h16M16 29h16M16 34h11" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/>');
+  if (id === "sheets") return svg('<path d="M14 6h14l10 10v24a4 4 0 0 1-4 4H14a4 4 0 0 1-4-4V10a4 4 0 0 1 4-4z" fill="#0f9d58"/><path d="M28 6v8a2 2 0 0 0 2 2h8" fill="#81c995"/><path d="M16 22h16v16H16z" fill="#fff"/><path d="M16 27.3h16M16 32.6h16M21.3 22v16M26.6 22v16" stroke="#0f9d58" stroke-width="1.5"/>');
+  if (id === "slides") return svg('<path d="M14 6h14l10 10v24a4 4 0 0 1-4 4H14a4 4 0 0 1-4-4V10a4 4 0 0 1 4-4z" fill="#f4b400"/><path d="M28 6v8a2 2 0 0 0 2 2h8" fill="#fdd663"/><rect x="16" y="22" width="16" height="12" rx="1.5" fill="#fff"/>');
+  if (id === "github") return svg('<circle cx="24" cy="24" r="18" fill="#fff"/><path d="M24 10.5a13.5 13.5 0 0 0-4.3 26.3c.7.1.9-.3.9-.7v-2.4c-3.7.8-4.5-1.6-4.5-1.6-.6-1.5-1.4-1.9-1.4-1.9-1.2-.8.1-.8.1-.8 1.3.1 2 1.4 2 1.4 1.2 2 3.1 1.4 3.9.1.1-.9.5-1.4.8-1.8-2.9-.3-6-1.5-6-6.6 0-1.4.5-2.6 1.4-3.6-.1-.4-.6-1.8.1-3.6 0 0 1.1-.4 3.7 1.4a12.6 12.6 0 0 1 6.8 0c2.6-1.8 3.7-1.4 3.7-1.4.7 1.8.2 3.2.1 3.6.9 1 1.4 2.2 1.4 3.6 0 5.1-3.1 6.2-6 6.6.5.4.9 1.2.9 2.4v3.5c0 .4.2.8.9.7A13.5 13.5 0 0 0 24 10.5z" fill="#111"/>');
+  if (id === "notion") return svg('<path d="M12.5 10.8 30.8 8.4l7.4 5.4v22.6L19.6 39.6 11.2 34.4V14.2z" fill="#111"/><path d="M17.4 16.2h14.2v16.8H17.4z" fill="#fff"/><path d="M20.2 19.4v10.8l3.1-6.4 3.2 6.4V19.4" fill="none" stroke="#111" stroke-width="2.1" stroke-linejoin="round"/>');
   return svg('<rect width="48" height="48" rx="14" fill="' + p.color + '"/><text x="24" y="30" text-anchor="middle" font-size="18" font-weight="800" fill="#fff">' + letter + "</text>");
+}
+function sharkMark() {
+  return svg('<path d="M24 4.5 40.5 14v20L24 43.5 7.5 34V14L24 4.5z" fill="#3b82f6"/><path d="M24 8.2 37.2 15.6v16.8L24 39.8 10.8 32.4V15.6L24 8.2z" fill="#1d4ed8"/><ellipse cx="24" cy="25" rx="9.2" ry="7.4" fill="#dbeafe"/><circle cx="20.6" cy="23.6" r="1.5" fill="#0f172a"/><circle cx="27.4" cy="23.6" r="1.5" fill="#0f172a"/><path d="M20.8 28.2c1.4 1.5 5 1.5 6.4 0" fill="none" stroke="#0f172a" stroke-width="1.4" stroke-linecap="round"/>');
+}
+function orderedCatalog() {
+  const featured = GRID_ORDER.map((id) => CATALOG.find((p) => p.id === id)).filter(Boolean);
+  return featured.concat(CATALOG.filter((p) => GRID_ORDER.indexOf(p.id) < 0));
 }
 function dockIcon(kind) {
   if (kind === "home") return svg('<path d="M8 22L24 8l16 14v16a3 3 0 0 1-3 3H11a3 3 0 0 1-3-3V22z" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/><path d="M18 41V27h12v14" fill="none" stroke="currentColor" stroke-width="2.4"/>', "0 0 48 48");
@@ -284,8 +298,8 @@ export function showHub(win, ctx) {
   paintDock(win, ctx);
 }
 
-function pluginRow(p, connected) {
-  return '<button type="button" class="nda-plugdir-row" data-id="' + esc(p.id) + '"><span class="nda-plugdir-ico">' + brandIcon(p.id) + '</span><span class="nda-plugdir-meta"><b>' + esc(p.name) + "</b><small>" + esc(p.subtitle) + '</small></span><span class="nda-plugdir-act" data-act="' + (connected ? "more" : "plus") + '">' + (connected ? "⋯" : "+") + "</span></button>";
+function pluginTile(p, connected) {
+  return '<article class="nda-plug-tile" data-id="' + esc(p.id) + '"><span class="nda-plug-tile-ico">' + brandIcon(p.id) + '</span><b>' + esc(p.name) + '</b><button type="button" class="nda-plug-connect' + (connected ? " on" : "") + '" data-connect="' + esc(p.id) + '">' + (connected ? "✓ Свързан" : "🔌 Свържи") + "</button></article>";
 }
 
 export async function showPluginsDirectory(win, token, ctx) {
@@ -293,50 +307,23 @@ export async function showPluginsDirectory(win, token, ctx) {
   const page = ensurePage(win);
   page.className = "nda-page nda-hub-page nda-plugins-dir";
   hideComposer(win);
-  page.innerHTML = '<div class="nda-plugdir"><div class="nda-plug-scroll"><header class="nda-plug-top"><button type="button" class="nda-round" data-plug-back aria-label="Назад">‹</button><button type="button" class="nda-plug-title" data-filter>Плъгини <span>⌄</span></button><button type="button" class="nda-round" data-plug-set aria-label="Настройки">⚙</button></header>' +
-    '<div class="nda-plug-filter" hidden><button type="button" data-f="all" class="on">Всички</button><button type="button" data-f="on">Инсталирани</button><button type="button" data-f="free">Свободни</button></div>' +
-    '<section><h2 data-installed-h>Инсталирани <span>›</span></h2><div class="nda-plug-strip" data-strip></div></section>' +
-    '<section data-sec="popular"><h2>Популярни <span>›</span></h2><div data-list="popular"></div></section>' +
-    '<section data-sec="fresh"><h2>Нови и заслужаващи внимание <span>›</span></h2><div data-list="fresh"></div></section>' +
-    '<section data-sec="biz"><h2>Малък бизнес <span>›</span></h2><div data-list="biz"></div></section></div>' +
-    searchPill("Търсене на плъгини") + "</div>";
-  page.querySelector("[data-plug-back]").onclick = () => showHub(win, ctx);
-  page.querySelector("[data-plug-set]").onclick = () => { if (ctx.showSettings) ctx.showSettings(); };
-  const filterBox = page.querySelector(".nda-plug-filter");
-  page.querySelector("[data-filter]").onclick = () => { filterBox.hidden = !filterBox.hidden; };
-  let mode = "all";
-  filterBox.onclick = (e) => {
-    const b = e.target.closest("[data-f]"); if (!b) return;
-    mode = b.getAttribute("data-f");
-    filterBox.querySelectorAll("[data-f]").forEach((x) => x.classList.toggle("on", x === b));
-    paint();
-  };
+  page.innerHTML = '<div class="nda-plugdir nda-plug-sheet"><header class="nda-plug-hero"><div class="nda-plug-brand"><span class="nda-plug-mark" aria-hidden="true">' + sharkMark() + '</span><b>DeepShark</b></div><button type="button" class="nda-plug-close" data-back data-plug-close aria-label="Затвори">×</button><h1>Плъгини</h1></header>' +
+    '<label class="nda-plug-search"><span aria-hidden="true">🔍</span><input type="search" placeholder="Търсене на плъгини" aria-label="Търсене на плъгини"></label>' +
+    '<div class="nda-plug-scroll"><div class="nda-plug-grid" data-grid></div></div></div>';
+  const close = () => { if (ctx.hidePage) ctx.hidePage(win); else { page.hidden = true; win.classList.remove("nda-hub-open", "nda-subpage"); } };
+  page.querySelector("[data-plug-close]").onclick = close;
   let connected = await loadConnectorStatus(token);
   function paint() {
-    const term = ((page.querySelector(".nda-hub-search input") || {}).value || "").toLowerCase().trim();
-    const match = (p) => {
-      if (term && (p.name + " " + p.subtitle + " " + p.sheet).toLowerCase().indexOf(term) < 0) return false;
-      if (mode === "on") return connected.has(p.id);
-      if (mode === "free") return !connected.has(p.id);
-      return true;
-    };
-    const liveInst = CATALOG.filter((p) => connected.has(p.id));
-    const inst = liveInst.length ? liveInst : CATALOG.filter((p) => FALLBACK_INSTALLED.includes(p.id));
-    const extra = Math.max(0, CATALOG.length - Math.min(inst.length, 6));
-    page.querySelector("[data-strip]").innerHTML = inst.slice(0, 6).map((p) => '<button type="button" class="nda-plug-chip" data-id="' + esc(p.id) + '" aria-label="' + esc(p.name) + '">' + brandIcon(p.id) + "</button>").join("") +
-      '<button type="button" class="nda-plug-more" data-installed-more>+' + extra + "</button>";
-    ["popular", "fresh", "biz"].forEach((g) => {
-      const rows = CATALOG.filter((p) => p.group === g && match(p));
-      page.querySelector('[data-list="' + g + '"]').innerHTML = rows.map((p) => pluginRow(p, connected.has(p.id))).join("") || "<p class=\"nda-plug-empty\">Няма съвпадения.</p>";
-      page.querySelector('[data-sec="' + g + '"]').hidden = !rows.length && !!term;
-    });
+    const term = ((page.querySelector(".nda-plug-search input") || {}).value || "").toLowerCase().trim();
+    const rows = orderedCatalog().filter((p) => !term || (p.name + " " + p.subtitle + " " + p.sheet).toLowerCase().indexOf(term) >= 0);
+    page.querySelector("[data-grid]").innerHTML = rows.map((p) => pluginTile(p, connected.has(p.id))).join("") || '<p class="nda-plug-empty">Няма съвпадения.</p>';
   }
-  page.querySelector(".nda-hub-search input").oninput = paint;
-  bindMic(page);
+  page.querySelector(".nda-plug-search input").oninput = paint;
   page.onclick = (e) => {
-    const chip = e.target.closest("[data-id]");
-    if (!chip) return;
-    const p = CATALOG.find((x) => x.id === chip.getAttribute("data-id"));
+    const btn = e.target.closest("[data-connect], .nda-plug-tile");
+    if (!btn) return;
+    const id = btn.getAttribute("data-connect") || btn.getAttribute("data-id");
+    const p = CATALOG.find((x) => x.id === id);
     if (!p) return;
     openPluginConnectSheet(win, p, token, async () => { connected = await loadConnectorStatus(token); paint(); });
   };

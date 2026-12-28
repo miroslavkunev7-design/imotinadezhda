@@ -161,8 +161,8 @@ async function runSize(browser, size) {
       };
     });
 
-    assert.match(String(glass.winBg), /twilight-villa-(?:pool|sidebar)\.webp|gradient/i, "twilight background missing");
-    assert.match(String(glass.sideBg), /twilight-villa-(?:pool|sidebar)\.webp|gradient/i, "sidebar twilight background missing");
+    assert.match(String(glass.winBg), /twilight-villa-(?:pool(?:-desktop)?|sidebar)\.webp|gradient/i, "twilight background missing");
+    assert.match(String(glass.sideBg), /twilight-villa-(?:pool(?:-desktop)?|sidebar)\.webp|gradient/i, "sidebar twilight background missing");
     assert.match(String(glass.sideBlur || "none"), /blur\(|none/, "sidebar backdrop-filter unexpected: " + glass.sideBlur);
     assert.match(String(glass.headBg), /rgba\(0, 0, 0, 0\)|transparent|gradient/i, "header glass missing: " + glass.headBg);
     assert.match(String(glass.menuBlur || glass.headBlur), /blur\(/, "header backdrop-filter missing: " + glass.headBlur);

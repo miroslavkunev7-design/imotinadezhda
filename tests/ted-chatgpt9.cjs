@@ -111,7 +111,13 @@ async function openSection(page, size, act) {
     await page.waitForSelector(".nda-win.nda-drawer .nda-side");
   }
   const sel = act === "new" ? '.nda-side [data-act="new"]:not(.nda-glass-pill)' : '.nda-side [data-act="' + act + '"]';
-  await page.locator(sel).first().click({ force: true });
+  const target = page.locator(sel).first();
+  if (!(await target.isVisible().catch(() => false))) {
+    const more = page.locator('.nda-side [data-act="see-all"]').first();
+    if (await more.count()) await more.click({ force: true });
+    await page.waitForTimeout(150);
+  }
+  await target.click({ force: true });
   await page.waitForTimeout(350);
 }
 
@@ -168,18 +174,22 @@ async function auditSubpage(page, size, act) {
   });
   assert.equal(info.pageHidden, false, size.join("x") + " " + act + " page hidden");
   assert.match(String(info.pageParent), /nda-main/, size.join("x") + " " + act + " page not in main: " + info.pageParent);
-  assert.ok(nearRgb(info.pageBg, [251, 246, 236], 8), size.join("x") + " " + act + " opaque ivory " + info.pageBg);
+  if (act === "plugins") {
+    assert.ok(info.backColor && nearRgb(info.backColor, [255, 255, 255], 20), size.join("x") + " plugins close color " + info.backColor);
+  } else {
+    assert.ok(nearRgb(info.pageBg, [251, 246, 236], 8), size.join("x") + " " + act + " opaque ivory " + info.pageBg);
+    assert.ok(info.backColor && nearRgb(info.backColor, [38, 22, 18], 8), size.join("x") + " " + act + " back color " + info.backColor);
+    assert.ok(Number(info.backWeight) >= 700, size.join("x") + " " + act + " back weight " + info.backWeight);
+    assert.ok(nearRgb(info.titleColor, [38, 22, 18], 8) || nearRgb(info.titleFill, [38, 22, 18], 8), size.join("x") + " " + act + " DeepShark title " + info.titleColor + " / " + info.titleFill);
+    assert.equal(String(info.titleOpacity), "1", size.join("x") + " " + act + " title opacity " + info.titleOpacity);
+    assert.ok(!info.titleShadow || info.titleShadow === "none", size.join("x") + " " + act + " title shadow " + info.titleShadow);
+  }
   assert.equal(info.footDisplay, "none", size.join("x") + " " + act + " composer still visible");
   assert.ok(info.listHidden || info.listDisplay === "none", size.join("x") + " " + act + " chat list bleed");
-  assert.ok(info.backColor && nearRgb(info.backColor, [38, 22, 18], 8), size.join("x") + " " + act + " back color " + info.backColor);
-  assert.ok(Number(info.backWeight) >= 700, size.join("x") + " " + act + " back weight " + info.backWeight);
-  assert.ok(nearRgb(info.titleColor, [38, 22, 18], 8) || nearRgb(info.titleFill, [38, 22, 18], 8), size.join("x") + " " + act + " DeepShark title " + info.titleColor + " / " + info.titleFill);
-  assert.equal(String(info.titleOpacity), "1", size.join("x") + " " + act + " title opacity " + info.titleOpacity);
-  assert.ok(!info.titleShadow || info.titleShadow === "none", size.join("x") + " " + act + " title shadow " + info.titleShadow);
   assert.ok(info.overflow, size.join("x") + " " + act + " horizontal overflow");
   if (size[0] >= 900) {
     assert.notEqual(info.sideDisplay, "none", size.join("x") + " " + act + " sidebar missing");
-    assert.match(String(info.sideBg), /twilight-villa-(?:pool|sidebar)\.webp/, size.join("x") + " " + act + " ivory sidebar " + info.sideBg);
+    assert.match(String(info.sideBg), /twilight-villa-(?:pool(?:-desktop)?|sidebar)\.webp/, size.join("x") + " " + act + " ivory sidebar " + info.sideBg);
     assert.ok(nearRgb(info.navColor, [255, 255, 255], 20) || nearRgb(info.navColor, [38, 22, 18], 8) || nearRgb(info.navColor, [107, 13, 40], 12), size.join("x") + " " + act + " nav color " + info.navColor);
   }
   if (act === "dot" || act === "agents") {
@@ -208,8 +218,8 @@ async function runSize(browser, size) {
         overflow: document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1
       };
     });
-    assert.match(String(home.winBg), /twilight-villa-(?:pool|sidebar)\.webp/, "villa backdrop missing");
-    assert.match(String(home.sideBg), /twilight-villa-(?:pool|sidebar)\.webp/, "ivory sidebar missing: " + home.sideBg);
+    assert.match(String(home.winBg), /twilight-villa-(?:pool(?:-desktop)?|sidebar)\.webp/, "villa backdrop missing");
+    assert.match(String(home.sideBg), /twilight-villa-(?:pool(?:-desktop)?|sidebar)\.webp/, "ivory sidebar missing: " + home.sideBg);
     assert.match(String(home.viewport), /viewport-fit=cover/);
     assert.ok(home.overflow, size.join("x") + " home overflow");
 
