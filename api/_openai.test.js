@@ -67,7 +67,12 @@ async function fakeFetch(url, init) {
     }
     return oaiErr(404, "not_found", "unknown " + u.pathname);
   }
-  if (u.pathname === "/api/tools") { const b = JSON.parse(init.body); toolsSeen.push(b); return json({ ok: true, result: { saved_to: "папка „Тед“", images: [{ name: "AI снимка 1.jpg", download_url: "https://imotinadezhda.bg/f/test123.jpg?k=x" }] } }); }
+  if (u.pathname === "/api/tools") {
+    const b = JSON.parse(init.body);
+    toolsSeen.push(b);
+    if (b.tool === "clients.search") return json({ok:true,result:[{id:"c1",name:"Иван Петров"}]});
+    throw new Error("unexpected chat tool " + b.tool);
+  }
   throw new TypeError("fetch failed (no route for " + url + ")");
 }
 globalThis.fetch = fakeFetch;
@@ -231,18 +236,40 @@ test("/api/assistant: a saved oai:… choice is answered by Onyx with a note and
   toolsSeen = []; calls.length = 0;
   process.env.ONYX_API_URL = "https://onyx.example.test"; process.env.ONYX_API_TOKEN = "test-onyx-token";
   const answers = [
+    { tool_calls: [{ id: "call_9", type: "function", function: { name: "crm", arguments: JSON.stringify({ tool: "clients.search", input_json: JSON.stringify({ query: "Иван" }) }) } }] },
+    { content: "Намерих Иван Петров." }
+  ];
+  const prev = globalThis.fetch;
+  globalThis.fetch = async (url, init) => (String(url).startsWith("https://onyx.example.test/") ? json({ choices: [{ finish_reason: "stop", message: { role: "assistant", content: null, ...answers.shift() } }] }) : prev(url, init));
+  try {
+    const r = await ask({ messages: [{ role: "user", text: "Намери Иван" }], model: "oai:gpt-6.2-sol" });
+    assert.strictEqual(r.status, 200); assert.strictEqual(r.body.ok, true, JSON.stringify(r.body));
+    assert.match(r.body.text, /Иван Петров/);
+    assert.strictEqual(r.body.model, "onyx-7.3"); assert.strictEqual(r.body.model_name, "Onyx 7.3"); assert.match(r.body.fallback, /вече не се предлага/);
+    assert.deepStrictEqual(r.body.actions, ["clients.search"]);
+    assert.deepStrictEqual(toolsSeen, [{ tool: "clients.search", input: { query: "Иван" } }]);
+    assert.ok(!calls.some((c) => c.url.includes("api.openai.com")), "the employee's OpenAI key is not used for the chat");
+    noKey(r.raw, KEY);
+  } finally { globalThis.fetch = prev; delete process.env.ONYX_API_URL; delete process.env.ONYX_API_TOKEN; }
+});
+
+test("/api/assistant: Onyx returns site media without calling a second image provider", async () => {
+  toolsSeen = []; calls.length = 0;
+  process.env.ONYX_API_URL = "https://onyx.example.test"; process.env.ONYX_API_TOKEN = "test-onyx-token";
+  const answers = [
     { tool_calls: [{ id: "call_9", type: "function", function: { name: "crm", arguments: JSON.stringify({ tool: "images.generate", input_json: JSON.stringify({ prompt: "обзаведен хол" }) }) } }] },
-    { content: "Готово: [AI снимка 1](https://imotinadezhda.bg/f/test123.jpg?k=x)" }
+    { content: "Готово: [AI снимка 1](https://onyx.example.test/api/v1/site-media/unique-image-test123.jpg)" }
   ];
   const prev = globalThis.fetch;
   globalThis.fetch = async (url, init) => (String(url).startsWith("https://onyx.example.test/") ? json({ choices: [{ finish_reason: "stop", message: { role: "assistant", content: null, ...answers.shift() } }] }) : prev(url, init));
   try {
     const r = await ask({ messages: [{ role: "user", text: "Направи снимка на обзаведен хол" }], model: "oai:gpt-6.2-sol" });
     assert.strictEqual(r.status, 200); assert.strictEqual(r.body.ok, true, JSON.stringify(r.body));
-    assert.match(r.body.text, /AI снимка 1/);
+    assert.ok(r.body.text.includes("https://imotinadezhda.bg/sm/unique-image-test123.jpg"),r.body.text);
+    assert.doesNotMatch(r.body.text, /не е ясно дали е изпълнено/i);
     assert.strictEqual(r.body.model, "onyx-7.3"); assert.strictEqual(r.body.model_name, "Onyx 7.3"); assert.match(r.body.fallback, /вече не се предлага/);
-    assert.deepStrictEqual(r.body.actions, ["images.generate"]);
-    assert.deepStrictEqual(toolsSeen, [{ tool: "images.generate", input: { prompt: "обзаведен хол" } }]);
+    assert.deepStrictEqual(r.body.actions, []);
+    assert.deepStrictEqual(toolsSeen, []);
     assert.ok(!calls.some((c) => c.url.includes("api.openai.com")), "the employee's OpenAI key is not used for the chat");
     noKey(r.raw, KEY);
   } finally { globalThis.fetch = prev; delete process.env.ONYX_API_URL; delete process.env.ONYX_API_TOKEN; }

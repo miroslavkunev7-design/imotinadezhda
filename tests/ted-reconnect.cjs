@@ -23,6 +23,12 @@ const { openApp } = require("./ted-dot-lg41.cjs");
       }
       return route.fallback();
     });
+    const effort = page.locator(".nda-c .nda-lv:visible").first();
+    await effort.click();
+    const levels = page.locator(".nda-lvs .nda-effort-lab");
+    assert.deepEqual(await levels.allTextContents(), ["Light","Medium","High","Extra High","Max","Ultra"]);
+    await levels.nth(2).click();
+    await page.keyboard.press("Escape");
     const text = page.locator(".nda-c textarea:visible").first();
     await text.fill(question);
     await page.locator(".nda-c .snd:visible").first().click();
@@ -37,9 +43,12 @@ const { openApp } = require("./ted-dot-lg41.cjs");
     await page.locator(".nda-m.a").filter({hasText:answer}).waitFor();
     assert.equal(starts.length,1);
     assert.equal(starts[0].messages.at(-1).text,question);
+    assert.equal(starts[0].effort,"high");
     assert.ok(polls.length >= 2 && polls.every(p=>p.turn==="signed-ticket" && p.jobId==="test-session-001"));
     assert.equal(await page.evaluate(()=>Object.keys(sessionStorage).filter(k=>k.startsWith("nd-onyx:")).length),0);
     assert.equal(await page.locator(".nda-m.u").filter({hasText:question}).count(),1);
-    console.log("PASS CRM reload resumes the original job, one question, one answer");
+    await page.evaluate(()=>location.hash="#ted-dots");
+    await page.waitForSelector(".nda-mydots h1");
+    console.log("PASS levels, direct DOT link. PASS CRM reload resumes the original job, one question, one answer");
   } finally { await browser.close(); }
 })().catch(err=>{ console.error(err); process.exitCode = 1; });

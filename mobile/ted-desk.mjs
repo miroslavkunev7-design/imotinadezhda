@@ -3550,7 +3550,7 @@ function privateThread(root,ctx,thread,temporary) {
     if(!win.hidden){firstOpen=true;connect()}
     async function linked(initial){
       const hash=initial===true?bridge.initialChatLink:location.hash;
-      if(!['#ted-chat','#ted-dot','#ted-agenda','#ted-owners','#ted-plugins','#ted-plugins-return','#ted-plugins-cancel'].includes(hash))return;
+      if(!['#ted-chat','#ted-dot','#ted-dots','#ted-agenda','#ted-owners','#ted-plugins','#ted-plugins-return','#ted-plugins-cancel'].includes(hash))return;
       // A direct link must never cover the CRM sign-in screen.
       try{await window.ND.ready()}catch{return}
       if(!alive||!window.ND?.user?.id)return;
@@ -3564,6 +3564,9 @@ function privateThread(root,ctx,thread,temporary) {
       }else if(hash==='#ted-agenda'){
         const id=serial;await connect();
         if(id===serial&&principal()&&!win.hidden)open('daily');
+      }else if(hash==='#ted-dots'){
+        await connect();
+        if(principal()&&!win.hidden)win._hubCtx?.showDot?.();
       }else if(hash==='#ted-dot')enterDot();else connect().then(()=>switchTo('chat'));
     }
     addEventListener('hashchange',linked);linked(true);size();changed();

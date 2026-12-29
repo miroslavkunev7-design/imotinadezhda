@@ -149,13 +149,8 @@ async function resolveDocs(tool, input, timed) {
 
 /* Обвива изпълнението на инструментите: последният въпрос и отговор решават дали confirm:true минава. */
 function guard(run, ctx, last, previous) {
-  const runIn = run;
-  run = async (call) => {
-    if (call && call.name === "crm" && call.args && call.args.tool === "images.generate") return { ok: false, error: "Снимките ги прави моделът на сървъра, не сайтът – отговори с неговата картинка като [Снимка](url)." };
-    return runIn(call);
-  };
   const seen = new Map(), drafts = new Set(), yes = confirmed(last, previous), q = questionOf(previous);
-  ctx.unsure = []; ctx.failed = new Map(); /* поискани действия, които накрая не са станали */
+  ctx.unsure ||= []; ctx.failed ||= new Map(); /* поискани действия, които накрая не са станали */
   const learn = (v) => { if (!v || typeof v !== "object") return; if (typeof v.id === "string") seen.set(v.id, [v.name, v.title, v.code, v.date, v.from].filter(Boolean).join(" ")); Object.values(v).forEach(learn); };
   const refuse = (why) => ({ ok: false, needs_confirmation: true, note: "Не е изпълнено. " + why, how_to_use: "Кажи на служителя точно какво ще направиш (с името) и завърши с въпрос „Да … ли?“. Изпълни го едва след неговото „да“ в следващото съобщение." });
   /* инструментите спират в ctx.until, за да остане време за отговора; какво е станало с действието тогава не се знае */
@@ -165,6 +160,9 @@ function guard(run, ctx, last, previous) {
     if (until - Date.now() < 3000) return { ok: false, note: "Не е изпълнено: времето за този отговор свърши. Кажи какво е направено и какво остава." };
     if (call.name !== "crm") return timed(call);
     const tool = String(call.args.tool || "");
+    // A server-side image request never invokes a CRM tool. Reject it before
+    // marking a write as attempted, including in the asynchronous path.
+    if (tool === "images.generate") return {ok:false, error:"Снимките ги прави моделът на сървъра. Покажи получената картинка като [Снимка](url)."};
     let input = {}; try { input = JSON.parse(call.args.input_json || "{}") || {}; if (typeof input === "string") input = JSON.parse(input) || {}; } catch (e) { return timed(call); }
     if (typeof input !== "object") input = {};
     if (isoDates(input)) call = { name: call.name, args: Object.assign({}, call.args, { input_json: JSON.stringify(input) }) };
@@ -336,9 +334,10 @@ async function ensurePicture(text, ctx, userText) {
   const made = (/(?:създадох|направих|изготвих|съставих)\s+(?:файла\s+|документа\s+)?„([^“”"]{2,90})[“”"]/i.exec(base) || [])[1] || "";
   return base + srv.filter((x) => x.u && !seen.has(x.u) && seen.add(x.u)).map(({ u, a }) => {
     const f = (/\/([\w-]{8,80}\.([a-z0-9]{2,5}))(?:[?#]|$)/i.exec(u) || []), ext = String(f[2] || "").toLowerCase();
-    if (!ext || /^(png|jpe?g|webp|gif)$/.test(ext)) return "\n\n[Снимка](" + u + ")";
+    const href = /\/api\/v1\/site-media\//.test(u) && /^[\w-]{16,80}\./.test(f[1] || "") ? "https://imotinadezhda.bg/sm/" + f[1] : u;
+    if (!ext || /^(png|jpe?g|webp|gif)$/.test(ext)) return "\n\n[Снимка](" + href + ")";
     const own = /\.[a-z0-9]{2,5}$/i.test(a) ? a : "", name = own || (made && made.replace(/\.[a-z0-9]{2,5}$/i, "") + "." + ext) || (/превод|превед/i.test(base) ? "Превод" : "Файл") + (src ? " – " + src.replace(/\.[a-z0-9]+$/i, "") : "") + "." + ext;
-    return "\n\n[" + name.slice(0, 110) + "](" + (/\/site-media\//.test(u) ? "https://imotinadezhda.bg/sm/" + f[1] : u) + ")";
+    return "\n\n[" + name.slice(0, 110) + "](" + href + ")";
   }).join("");
 }
 /* ---- превод по заявка: моделът понякога намира документите и после връща празен отговор. Тогава сайтът сам довършва
