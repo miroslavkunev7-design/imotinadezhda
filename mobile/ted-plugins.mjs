@@ -322,7 +322,7 @@ export function mountPlugins(box,{active,token,chat}) {
         if(!live()||url.username||url.password||url.origin+url.pathname!==endpoint||
            !state||url.searchParams.get('state')!==state||!url.searchParams.get('client_id')||
            url.searchParams.get('client_id')==='missing')throw Error('config');
-        try{sessionStorage.setItem('ted.plugin.state',state)}catch{throw Error('storage')}
+        try{sessionStorage.setItem('ted.plugin.page',location.pathname);sessionStorage.setItem('ted.plugin.state',state)}catch{throw Error('storage')}
         location.assign(url.href);
       },'Не успях да започна входа в '+name+'.');
     }

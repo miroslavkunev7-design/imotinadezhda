@@ -65,7 +65,7 @@ async function load(token, tenantId, userId) {
     const conv = await findConversation(token, tenantId, userId);
     if (conv.unavailable) return { ok: true, unavailable: true, messages: [] };
     if (!conv.id) return { ok: true, unavailable: false, conversationId: null, messages: [] };
-    const r = await q(token, "messages?select=id,role,content,created_at&conversation_id=eq." + encodeURIComponent(conv.id) + "&order=created_at.asc,id.asc&limit=60");
+    const r = await q(token, "messages?select=id,role,content,created_at&conversation_id=eq." + encodeURIComponent(conv.id) + "&order=created_at.desc,id.desc&limit=60");
     if (!r.ok) return { ok: true, unavailable: missing(r.status, r.json), messages: [] };
     const messages = chrono((Array.isArray(r.json) ? r.json : []).map((m) => ({
       id: m.id,

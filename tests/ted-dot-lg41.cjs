@@ -156,10 +156,11 @@ async function inspectGlass(page, selector) {
   });
 }
 
-(async () => {
+module.exports = {openApp, openDots};
+if (require.main === module) (async () => {
   fs.mkdirSync(OUT, { recursive: true });
   const html = fs.readFileSync(path.join(root, "mobile/crm/crm-nachalo.html"), "utf8");
-  assert.match(html, /ash\.js\?v=27chatgpt27-lg42/);
+  assert.match(html, /ash\.js\?v=27chatgpt27-lg43/);
   assert.ok(fs.existsSync(path.join(root, "mobile/assets/dot/shapes/robot-512.webp")));
   assert.ok(fs.existsSync(path.join(root, "mobile/assets/dot/panel/custom-color-wheel.webp")));
   assert.ok(fs.existsSync(path.join(root, "mobile/assets/dot/robot-head-640-alpha.webp")));
@@ -280,15 +281,33 @@ async function inspectGlass(page, selector) {
       };
     });
     assert.deepEqual(tabsFit.labels, ["Чат", "Памет", "Задачи", "Описи", "Правила", "Активност", "Проактивност"]);
-    if (size[0] >= 900) assert.deepEqual(tabsFit.clipped, [], tag + " clipped DOT tabs: " + tabsFit.clipped.join(", "));
+    assert.deepEqual(tabsFit.clipped, [], tag + " clipped DOT tabs: " + tabsFit.clipped.join(", "));
     const hero = await page.locator("[data-dot-hero]").evaluate((el) => ({ tag: el.tagName, src: el.getAttribute("src") || "" }));
     assert.equal(hero.tag, "IMG");
     assert.match(hero.src, /robot-head-640|shapes\/robot|avatar-blue-rounded-robot/);
     await page.locator(".nda-dot-chat").evaluate((el) => el.style.setProperty("--dot-accent", "#F5C542"));
+    let starts = [], polls = [];
+    await page.route("**/api/assistant", async route => {
+      const body = route.request().postDataJSON() || {};
+      if (body.action === "onyx_job_start" && body.dot_id) {
+        starts.push(body);
+        return route.fulfill({json:{ok:true,status:"queued",jobId:"dot-test-1",turn:"signed-1"}});
+      }
+      if (body.action === "onyx_job_status" && body.jobId === "dot-test-1") {
+        polls.push(body.turn);
+        if (polls.length === 1) return route.abort("connectionreset");
+        return route.fulfill({json:{ok:true,status:"done",text:"Здравей! Как мога да помогна?"}});
+      }
+      return route.fallback();
+    });
     await page.locator("[data-dot-input]").fill("Здравей");
     await page.locator("[data-dot-composer]").evaluate((form) => form.requestSubmit());
     await page.waitForSelector(".nda-dot-turn.u .nda-dot-bubble");
-    await page.waitForSelector(".nda-dot-turn.a .nda-dot-bubble");
+    await page.locator(".nda-dot-turn.a .nda-dot-bubble").filter({hasText:"Как мога да помогна?"}).waitFor();
+    assert.equal(starts.length,1);
+    assert.deepEqual(polls,["signed-1","signed-1"]);
+    assert.equal(starts[0].dot_id,DOT_A);
+    assert.equal(starts[0].messages.filter(m=>m.text==="Здравей").length,1);
     const bubbles = await page.evaluate(() => {
       const u = document.querySelector(".nda-dot-turn.u");
       const a = document.querySelector(".nda-dot-turn.a");

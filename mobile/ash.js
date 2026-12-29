@@ -6,6 +6,18 @@
   if (window.NDAsh) return;
   try { if (window.self !== window.top && /[?&]inframe=1/.test(location.search)) return; } catch (e) {}
   var SB_KEY_STORE = "nd-crm-auth", SB_URL = "", SB_KEY = "";
+  // OAuth returns to the CRM landing page. Restore only a local CRM path from this tab.
+  if (/^#ted-plugins-(return|cancel)$/.test(location.hash)) {
+    try {
+      var back = sessionStorage.getItem("ted.plugin.page");
+      sessionStorage.removeItem("ted.plugin.page");
+      if (back && sessionStorage.getItem("ted.plugin.state") &&
+          /^\/mobile\/crm(?:\/(?:crm-[a-z-]+|index|bank)\.html|\/)?$/.test(back) && back !== location.pathname) {
+        location.replace(back + location.hash);
+        return;
+      }
+    } catch (e) {}
+  }
   var desk = null, deskBusy = false, cancelDesk = null, initialChatLink = location.hash;
   var runtimeCfg = { available: false, fallbackAssistant: true };
   var sbReady = fetch("/api/assistant", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "public_config" }) })
@@ -19,7 +31,7 @@
       return { url: SB_URL, key: SB_KEY };
     });
   function withSb(fn) { return sbReady.then(function () { return fn(); }); }
-  var BOT = /\/mobile\/crm\//.test(location.pathname) ? "/mobile/crm/assets/ted-avatar-v1.webp" : "/mobile/crm/assets/ash-bot.png";
+  var BOT = /^\/mobile\/crm(?:\/|$)/.test(location.pathname) ? "/mobile/crm/assets/ted-avatar-v1.webp" : "/mobile/crm/assets/ash-bot.png";
   var esc = function (s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); };
   var I = {
     x: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>',
@@ -936,6 +948,7 @@
       .then(function (j) { clearTimeout(timer); return j; });
   }
   function ask(history, extra) {
+    if (extra && extra.resume) return askSiteJson(history, extra);
     var viaN8n = isN8n();
     if (!viaN8n || !inCrmPath()) return viaN8n ? askN8n(history, extra) : askSite(history, extra);
     /* лимит / изразходвани на агентите в n8n – на живо: задачата се отчита веднага при изпращане; след отговора сървърът потвърждава,
@@ -975,51 +988,88 @@
       return {ok:false, code:"onyx_incomplete", error:"Липсва потвърден резултат за документа. Проверете в CRM дали задачата е изпълнена, преди да опитате отново."};
     }
     extra = extra || {};
-    var waitMs = effortSlow() ? 480000 : 180000, started = Date.now(), jobId = "", turn = "";
-    function headers(tok) { var h = { "Content-Type": "application/json" }; if (tok) h.Authorization = "Bearer " + tok; return h; }
-    function post(tok, body) { return fetch("/api/assistant", { method: "POST", headers: headers(tok), body: JSON.stringify(body), signal: extra.signal }); }
-    function read(r) { return r.json().catch(function () { return { ok: false, code: "onyx_offline", error: ONYX_NAME + " не отговори (HTTP " + r.status + "). Проверете в CRM дали действието не е вече изпълнено, преди да опитате отново." }; }).then(function (j) { if (j && typeof j === "object") j._http = r.status; return j; }); }
-    function chatBody() { var proj = window.NDDeepSharkProject; return { messages: history, personalization: desk ? desk.style() : undefined, page: document.title, model: ONYX_ID, effort: isN8n() ? undefined : apiEffort(), level: isN8n() ? undefined : apiEffort(), mode: extra.mode || undefined, case_id: extra.case_id || undefined, project_id: proj && proj.id || extra.project_id || undefined, project_name: proj && proj.name || extra.project_name || undefined, channel: chatChannel() }; }
+    var waitMs = 30 * 60000, started = Date.now(), jobId = "", turn = "", cancelled = false;
+    var storageKey = extra.scope && "nd-onyx:" + extra.scope;
+    var signal = extra.signal;
+    function remember() {
+      if (!storageKey) return;
+      try {
+        if (jobId && !cancelled) sessionStorage.setItem(storageKey, JSON.stringify({
+          jobId: jobId, turn: turn, started: started, text: extra.question, word: word
+        }));
+        else sessionStorage.removeItem(storageKey);
+      } catch (e) {}
+    }
+    function uncertain() {
+      return {ok:false, code:"onyx_uncertain", error:"Няма потвърден отговор. Проверете в CRM дали действието е изпълнено, преди да опитате отново."};
+    }
+    async function post(body) {
+      var tok = await token();
+      var h = { "Content-Type": "application/json" };
+      if (tok) h.Authorization = "Bearer " + tok;
+      var r = await fetch("/api/assistant", { method:"POST", headers:h, body:JSON.stringify(body),
+        signal: body.action === "onyx_job_cancel" ? undefined : signal });
+      var j = await r.json().catch(uncertain);
+      if (!j || typeof j !== "object") j = uncertain();
+      if (!r.ok) j.ok = false;
+      j._http = r.status;
+      return j;
+    }
     function cancelJob() {
-      if (!jobId) return;
-      var id = jobId; jobId = "";
-      token().then(function (tok) { return post(tok, { action: "onyx_job_cancel", jobId: id }); }).catch(function () {});
+      cancelled = true;
+      if (jobId) post({action:"onyx_job_cancel", jobId:jobId, turn:turn}).catch(function () {});
+      remember();
     }
-    if (extra.signal) extra.signal.addEventListener("abort", cancelJob);
-    function poll(tok) {
-      if (extra.signal && extra.signal.aborted) return Promise.reject(Object.assign(new Error("Aborted"), { name: "AbortError" }));
-      if (Date.now() - started > waitMs) return Promise.resolve({ ok: false, code: "onyx_timeout", error: "Onyx 7.3 не отговори навреме. Опитайте с по-кратка задача." });
-      return post(tok, { action: "onyx_job_status", jobId: jobId, turn: turn }).then(read).then(function (j) {
-        if (typeof extra.onWait === "function") extra.onWait(j && j.status);
-        if (j && j.jobId) jobId = j.jobId;
-        if (j && j.turn) turn = j.turn;
-        if (j && (j.status === "queued" || j.status === "running") && j.ok !== false) {
-          return new Promise(function (ok) { setTimeout(ok, 2500); }).then(function () { return poll(tok); });
+    async function run() {
+      var j = extra.resume;
+      if (j) { started = j.started; word = j.word; }
+      else {
+        var proj = !extra.dot && window.NDDeepSharkProject;
+        j = await post({action:"onyx_job_start", async:true, messages:history,
+          personalization:desk ? desk.style() : undefined, page:document.title, model:ONYX_ID,
+          effort:apiEffort(), level:apiEffort(), mode:extra.mode || undefined, case_id:extra.case_id || undefined,
+          project_id:proj && proj.id || extra.project_id || undefined, project_name:proj && proj.name || extra.project_name || undefined,
+          dot_id:extra.dot || undefined, dot_name:extra.dotName, dot_description:extra.dotDescription, dot_handoff:extra.handoff, channel:extra.dot ? "dot" : chatChannel()});
+      }
+      while (j && j.jobId && j.turn && j.ok !== false && !cancelled) {
+        jobId = j.jobId; turn = j.turn;
+        remember();
+        if (typeof extra.onWait === "function") extra.onWait(j.status || "queued");
+        // Retry status only. A second start could repeat an action already accepted.
+        for (;;) {
+          if (cancelled || Date.now()-started > waitMs) return uncertain();
+          try { j = await post({action:"onyx_job_status",jobId:jobId,turn:turn}); }
+          catch (e) { if (cancelled) throw e; j = null; }
+          if (j && (j.status === "error" || j.code === "onyx_not_configured" || j.code === "onyx_auth" || j._http < 500 && j._http !== 429)) break;
+          if (typeof extra.onWait === "function") extra.onWait("reconnecting");
+          await new Promise(function (ok) { setTimeout(ok, 3000); });
         }
-        if (j && j.status === "done" && j.ok) {
-          if (!j.text && j.reply) j.text = j.reply;
-          if (word && !String(j.text || "").trim() && !(Array.isArray(j.ui_blocks) && j.ui_blocks.length)) return incomplete();
-          return j;
-        }
-        if (word && (!j || (j.ok !== false && j.status !== "error"))) return incomplete();
-        if (j && j.status === "error") return { ok: false, error: j.error || "Onyx 7.3 не успя да довърши отговора.", code: j.code || "onyx_offline", actions: j.actions };
-        return j;
-      });
+        if (j.status !== "queued" && j.status !== "running") break;
+        if (!j.jobId && !j.turn) { j.jobId = jobId; j.turn = turn; }
+        await new Promise(function (ok) { setTimeout(ok, 2500); });
+      }
+      if (!j || cancelled) return uncertain();
+      if (j.ok === false || j.status === "error" || j.error) return Object.assign({}, j, {ok:false});
+      if (!j.text && j.reply) j.text = j.reply;
+      if (!String(j.text || "").trim() && !(j.ui_blocks && j.ui_blocks.length) && !(j.images && j.images.length) && !(j.files && j.files.length))
+        return word ? incomplete() : uncertain();
+      return j;
     }
-    return token().then(function (tok) {
-      return post(tok, Object.assign({ action: "onyx_job_start", async: true }, chatBody())).then(read).then(function (j) {
-        if (word && j && (j.ok === false || j.error)) return Object.assign({}, j, { ok:false });
-        if (j && j.jobId && j.turn) {
-          jobId = j.jobId; turn = j.turn;
-          if (typeof extra.onWait === "function") extra.onWait(j.status || "queued");
-          return poll(tok);
-        }
-        if (word && !(j && j.privateControl && j.text)) return incomplete();
-        /* стар сървър или учебен отговор без задача: същият JSON, както преди */
-        if (j && (j.text || j.error || j.ok === false || j.privateControl)) return j;
-        return post(tok, chatBody()).then(read);
-      });
-    }).catch(function (e) { cancelJob(); return { ok: false, error: e && e.name === "AbortError" ? "Отговорът се забави твърде дълго и спря. Проверете в CRM дали действието не е вече изпълнено, преди да опитате отново." : "Няма връзка със сървъра. Ако DeepShark вече е започнал действие, то може да е изпълнено – проверете в CRM, преди да опитате отново." }; });
+    if (signal && signal.aborted) return Promise.resolve(uncertain());
+    if (signal) signal.addEventListener("abort", cancelJob, {once:true});
+    return run().catch(uncertain).finally(function () {
+      if (signal) signal.removeEventListener("abort", cancelJob);
+      jobId = ""; remember();
+    });
+  }
+  function pendingTurn(scope) {
+    if (!scope) return null;
+    try {
+      var key = "nd-onyx:" + scope, j = JSON.parse(sessionStorage.getItem(key) || "null");
+      if (j && j.jobId && j.turn && Date.now() - j.started < 1800000) return j;
+      sessionStorage.removeItem(key);
+    } catch (e) {}
+    return null;
   }
   function readSse(res, onEvent) {
     if (!res.body || !res.body.getReader) return res.text().then(function (t) { return t; });
@@ -1052,9 +1102,10 @@
       var h = { "Content-Type": "application/json" }; if (tok) h.Authorization = "Bearer " + tok;
       extra._headers = h;
       return fetch("/api/assistant", { method: "POST", headers: h, body: JSON.stringify({ action: "runtime_start", messages: history, personalization: desk ? desk.style() : undefined, page: document.title, model: ONYX_ID, effort: isN8n() ? undefined : apiEffort(), level: isN8n() ? undefined : apiEffort(), mode: extra.mode || undefined, case_id: extra.case_id || undefined, project_id: (window.NDDeepSharkProject && window.NDDeepSharkProject.id) || extra.project_id || undefined, project_name: (window.NDDeepSharkProject && window.NDDeepSharkProject.name) || extra.project_name || undefined, channel: chatChannel() }), signal: extra.signal });
-    }).then(function (r) { return r.json().catch(function () { return { ok: false, fallback: true }; }); })
+    }).then(function (r) { return r.json(); })
       .then(function (j) {
-        if (!j || j.fallback || !j.taskId) return null;
+        if (j && j.fallback) return null;
+        if (!j || !j.taskId) return {ok:false,error:j && j.error || "Няма потвърждение за задачата."};
         taskId = j.taskId; extra.taskId = taskId;
         if (typeof extra.onTask === "function") extra.onTask(taskId);
         return token().then(function (tok) {
@@ -1089,7 +1140,7 @@
     return sbReady.then(function () {
       if (!runtimeCfg || !runtimeCfg.available || wordInput(history)) return askSiteJson(history, extra);
       return askSiteStream(history, extra).then(function (j) { return j || askSiteJson(history, extra); }, function () {
-        if (!extra.taskId) return askSiteJson(history, extra);
+        if (!extra.taskId) return {ok:false, code:"onyx_uncertain", error:"Няма потвърждение. Проверете в CRM, преди да опитате отново."};
         return { ok: false, error: "Връзката прекъсна, докато DeepShark отговаряше. Проверете в CRM дали действието не е вече изпълнено, преди да опитате отново." }; /* задачата вече е започнала – не се изпраща втори път */
       });
     });
@@ -1187,7 +1238,7 @@
     fitChatViewport();
   }
   var STORE = "nd-ash-chat";
-  function chatChannel() { return /\/mobile\/ted\//.test(location.pathname) ? "ted-web" : /\/mobile\/crm\//.test(location.pathname) ? "crm" : "site"; }
+  function chatChannel() { return /\/mobile\/ted\//.test(location.pathname) ? "ted-web" : /^\/mobile\/crm(?:\/|$)/.test(location.pathname) ? "crm" : "site"; }
   function crmThreads() { return inCrmPath() && !window.NDAshNoWidget; }
   if (!crmThreads()) try { hist = JSON.parse(sessionStorage.getItem(STORE) || "[]") || []; } catch (e) { hist = []; }
   function save() { if (crmThreads()) { if (desk) desk.saveShared(hist); return; } try { sessionStorage.setItem(STORE, JSON.stringify(hist.slice(-30).map(function (m) { return { role: m.role, text: m.text, files: (m.files || []).slice(0,6), ui_blocks: m.ui_blocks }; }))); } catch (e) {} }
@@ -1516,6 +1567,7 @@
     var st = box.querySelector(".st"), fill = box.querySelector("i"), tries = 0, stopped = false;
     function step() {
       if (stopped) return;
+      if (origin && origin.user && window.ND?.user?.id !== origin.user) { end(); return; }
       token().then(function (tk) {
         return fetch("/api/tools", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + tk }, cache: "no-store", body: JSON.stringify({ tool: "documents.translate", input: { job_id: jb.job_id, max_ms: 240000 } }) });
       }).then(function (r) { return r.json().catch(function () { return { ok: false, error: "HTTP " + r.status }; }).then(function (v) { v.http = r.status; return v; }); }).then(function (v) {
@@ -1536,6 +1588,7 @@
           return fileCard(esc(f.download_url), esc(f.name));
         }).join("") + (res.warnings && res.warnings.length ? '<div style="margin-top:6px;font-size:12px;opacity:.75">' + esc(res.warnings.slice(0, 4).join(" · ")) + "</div>" : "");
         tedPdfActions(st, "translation");
+        if (origin && origin.onFiles) { origin.onFiles(files); end(); return; }
         if (origin && (origin.scope === null || origin.scope !== fileScope() || !hist.includes(origin.message))) { end(); return; }
         rememberFiles(files.map(function (f) { return { kind: "pdf", name: f.name, mime: "application/pdf", path: f.path }; }));
         var ha = origin ? origin.message : hist.filter(function (m) { return m && m.role === "assistant"; }).slice(-1)[0];
@@ -3094,17 +3147,24 @@
         });
         box.appendChild(d);
       }
-      function go(voice, checked) {
+      function resumeChat() {
+        if (busy || deskBusy || curCase || !ta.isConnected || me !== chatSkill || isN8n() || ta.value || files.length) return;
+        var pending = pendingTurn(fileScope());
+        if (pending) go(null,null,pending);
+      }
+      ta._resumeChat = resumeChat;
+      setTimeout(resumeChat,0);
+      function go(voice, checked, resume) {
         /* докато тече запис: „Изпрати“/Enter спира записа и праща гласа – никога текста „● Записвам…“ */
         if (!voice && rec && rec.state === "recording") { mic.onclick(); return; }
-        var text = ta.value.trim(); if (!voice && /^●\s*Записвам/.test(text)) { ta.value = ""; return; }
+        var text = resume ? resume.text : ta.value.trim(); if (!resume && !voice && /^●\s*Записвам/.test(text)) { ta.value = ""; return; }
         if ((!text && !files.length && !voice) || busy) return;
         if (!curCase && crmThreads() && (!desk || !desk.sharedReady || !desk.sharedReady())) {
           if (!desk || !desk.sharedReady) api.add("a", "Изчакайте да се зареди историята на разговорите.");
           return;
         }
         var outgoing = text;
-        if (!voice && inCrmPath() && !window.NDAshNoWidget && (me.id === "chat" || me.id === "n8n")) {
+        if (!resume && !voice && inCrmPath() && !window.NDAshNoWidget && (me.id === "chat" || me.id === "n8n")) {
           if (!checked && !/^\/graphic-card(?:\s|$)/i.test(text) && /^(?:[/@]|command-(?:menu|cheat)\b)/i.test(text)) {
             if (ta._tedMenuPending) return;
             ta._tedMenuPending = true;
@@ -3143,10 +3203,10 @@
             }
           }
         }
-        if (desk && !voice && (text.startsWith("/") || staffCtx && me.id==="chat") && desk.usePrivateCommand(text,files.length>0)) return;
-        if (!voice && staffCtx && !files.length && tedShortcut(text)) { ta.value = ""; ta.style.height = ""; return; }
-        if (!voice && me.id === "chat" && !files.length && tedPhotoFollowup(text)) { ta.value = ""; ta.style.height = ""; return; }
-        lastTry = voice ? { voice: voice, files: [], text: "" } : { voice: null, files: files.slice(), text: text };
+        if (!resume && desk && !voice && (text.startsWith("/") || staffCtx && me.id==="chat") && desk.usePrivateCommand(text,files.length>0)) return;
+        if (!resume && !voice && staffCtx && !files.length && tedShortcut(text)) { ta.value = ""; ta.style.height = ""; return; }
+        if (!resume && !voice && me.id === "chat" && !files.length && tedPhotoFollowup(text)) { ta.value = ""; ta.style.height = ""; return; }
+        lastTry = resume ? null : voice ? { voice: voice, files: [], text: "" } : { voice: null, files: files.slice(), text: text };
         busy = true; deskBusy = true; if(desk)desk.changed(); ta.value = ""; ta.style.height = ""; var fs = files; files = []; showFiles();
         var ub = api.add("u", voice ? "🎤 Гласово съобщение (" + voice.dur + ")" : fmt(text || "Прикачени файлове") + (fs.length ? "\n📎 " + fs.map(function (f) { return esc(f.name); }).join(", ") : ""));
         var w = api.add("a", voice ? "Слушам" : "Мисля…", "wait"); if (!isN8n()) waitNote(w);
@@ -3156,7 +3216,7 @@
         var LATE = "Отговорът се забави твърде дълго и спря. Проверете в CRM дали действието не е вече изпълнено, преди да опитате отново.";
         function releaseRequest(){deskBusy=false;cancelDesk=null;if(desk)desk.changed();}
         cancelDesk=function(){if(settled)return;if(runTaskId)runtimeControl(runTaskId,"stop").catch(function(){});ctrl.abort();fail("Заявката е прекъсната.");};
-        var killer = setTimeout(function () { ctrl.abort(); fail(LATE); }, isN8n() ? 299000 : (effortSlow() ? 480000 : 180000));
+        var killer = setTimeout(function () { ctrl.abort(); fail(LATE); }, isN8n() ? 299000 : 1800000);
         function fail(msg, transcript, j) {
           if (settled) return; settled = true; clearTimeout(killer); releaseRequest();
           if (transcript) ub.innerHTML = "🎤 „" + esc(transcript) + "“";
@@ -3190,7 +3250,7 @@
           var cur = { role: "user", text: voice ? "(гласово съобщение)" : (outgoing || "Анализирай прикачените файлове."), files: fd.filter(Boolean).concat(voice ? [{ mime: voice.mime, data: voice.data }] : []) };
           /* в казус историята идва от паметта на сървъра – пращаме само текущото съобщение */
           var send = (curCase ? [] : hist.slice(-14).map(function (m) { return { role: m.role, text: m.text }; })).concat([cur]);
-          return previewPromise.then(function(){if (wordBatch && (settled || ctrl.signal.aborted || skill !== me)) return fail("Изпращането е спряно. Отворете отново чата с Onyx."); return ask(send, { mode: curMode || me.mode || "", case_id: curCase ? curCase.id : "", signal: ctrl.signal, onWait: function (status) { if (!settled && w.classList.contains("wait") && !voice) w.textContent = waitLabel(status); }, onTask: function (id) { runTaskId = id; }, onEvent: function (ev, payload, acc) {
+          return previewPromise.then(function(){if (settled || ctrl.signal.aborted || skill !== me) return fail("Изпращането е спряно. Отворете отново чата с Onyx."); return ask(send, { resume:resume, question:text || cur.text, scope:me === chatSkill && !curCase && crmThreads() ? fileScope() : null, mode: curMode || me.mode || "", case_id: curCase ? curCase.id : "", signal: ctrl.signal, onWait: function (status) { if (!settled && w.classList.contains("wait") && !voice) w.textContent = status === "reconnecting" ? "Възстановявам връзката с Onyx…" : waitLabel(status); }, onTask: function (id) { runTaskId = id; }, onEvent: function (ev, payload, acc) {
             if (settled) return;
             if (ev === "token" && acc) { w.classList.remove("wait"); w.textContent = acc; followChat(); }
             if (ev === "approval" && payload && payload.approval) {
@@ -3335,7 +3395,7 @@
           t0 = Date.now(); stopAll();
           mic.classList.add("rec"); mic.innerHTML = I.stop; ta.classList.add("rec"); ta.readOnly = true; ta.value = "● Записвам 0:00";
           tick = setInterval(function () { ta.value = "● Записвам " + dur(); if (Date.now() - t0 > 120000) rec.stop(); }, 500);
-        }).catch(function () { api.add("a", "Няма достъп до микрофона. Разрешете микрофона за този сайт в настройките на браузъра."); });
+        }).catch(function (e) { endRec(); api.add("a", microphoneError(e)); });
       };
       ta.onkeydown = function (e) { if (e.key === "Enter" && !e.shiftKey && !e.isComposing && prefs.enterSend) { e.preventDefault(); go(); } };
       ta.oninput = function () { ta.style.height = "auto"; ta.style.height = Math.min(120, ta.scrollHeight) + "px"; followChat(); };
@@ -3386,7 +3446,7 @@
     ["inquiry", "Отговори на запитване", "Готов отговор на клиентско запитване", "📨 <b>Отговор на запитване</b>. Поставете текста на запитването (или кажете за кой клиент/имот е) – ще проверя данните в CRM и ще дам готов отговор с факти, 1–2 подходящи предложения и покана за оглед.", "📨"]
   ];
   var MODE_BY = {}; MODES.forEach(function (m) { MODE_BY[m[0]] = m; });
-  staffCtx = /\/mobile\/crm\//.test(location.pathname) || (function () { try { return !!localStorage.getItem(SB_KEY_STORE); } catch (e) { return false; } })();
+  staffCtx = /^\/mobile\/crm(?:\/|$)/.test(location.pathname) || (function () { try { return !!localStorage.getItem(SB_KEY_STORE); } catch (e) { return false; } })();
   var MODE_KEY = "nd-ted-mode", curMode = ""; try { curMode = sessionStorage.getItem(MODE_KEY) || ""; if (!MODE_BY[curMode]) curMode = ""; } catch (e) {}
   function setMode(id) { curMode = MODE_BY[id] ? id : ""; try { if (curMode) sessionStorage.setItem(MODE_KEY, curMode); else sessionStorage.removeItem(MODE_KEY); } catch (e) {} renderRoleBtn(); }
   function renderRoleBtn() { var b = foot && foot.querySelector(".nda-case-btn.role"); if (!b) return; var m = MODE_BY[curMode]; b.innerHTML = (m ? m[4] + " <b>" + esc(m[1].split(" – ")[0]) + "</b>" : (inCrmPath() ? '<svg viewBox="0 0 24 24" fill="currentColor"><path d="m12 1 2.8 7.8L23 12l-8.2 3.2L12 23l-2.8-7.8L1 12l8.2-3.2Z"/></svg>Умения и роли' : "✨ Умения и роли")) + " ▾"; b.classList.toggle("on", !!m); }
@@ -3493,7 +3553,7 @@
     };
   }
   var api = { add: function (r, h, c) { return add(r, h, c); }, esc: esc, list: function () { return list; } };
-  function inCrmPath() { return /\/mobile\/crm\//.test(location.pathname); }
+  function inCrmPath() { return /^\/mobile\/crm(?:\/|$)/.test(location.pathname); }
   function homeSkill() { return inCrmPath() && prefs.crmEngine === "n8n" ? n8nSkill : chatSkill; } /* основен е Тед на CRM (сайта); агентът в n8n е избор от менюто и се помни */
   function skillLabel(s) { return s === n8nSkill && inCrmPath() ? "n8n · " + n8nModelName() : s === chatSkill && inCrmPath() ? ONYX_NAME : s.name; }
   function pickOnyx() {
@@ -3670,7 +3730,7 @@
   function boot() {
     if (booted) return; booted = true;
     var st = document.createElement("style"); st.textContent = css; document.head.appendChild(st);
-    var gptCss = document.createElement("link"); gptCss.rel = "stylesheet"; gptCss.href = "/mobile/ted-chatgpt.css?v=27chatgpt27-lg42"; document.head.appendChild(gptCss);
+    var gptCss = document.createElement("link"); gptCss.rel = "stylesheet"; gptCss.href = "/mobile/ted-chatgpt.css?v=27chatgpt27-lg43"; document.head.appendChild(gptCss);
     var m5css = document.createElement("style");
     m5css.textContent = "html body .nda-win .nda-m.a .ted-map,html body .nda-win .nda-m.a .ted-web,html body .nda-win .nda-m.a .ted-canvas{background:#ffffff!important;border:1px solid #e5e7eb!important;border-radius:14px!important;color:#0f172a!important;font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif!important;padding:12px!important}" +
       "html body .nda-win .nda-m.a .ted-web iframe{width:100%!important;min-height:290px!important;border:1px solid #e5e7eb!important;border-radius:10px!important;background:#ffffff!important}" +
@@ -3726,7 +3786,7 @@
       if(!setBox.hidden){setBox.hidden=true;gear.classList.remove("on");gear.focus();return}
       closeChat();
     });
-    if (/\/mobile\/crm\//.test(location.pathname)) { fab.style.bottom = "calc(96px + env(safe-area-inset-bottom,0px))"; fab.style.zIndex = "45";
+    if (/^\/mobile\/crm(?:\/|$)/.test(location.pathname)) { fab.style.bottom = "calc(96px + env(safe-area-inset-bottom,0px))"; fab.style.zIndex = "45";
       var sync = function () { fab.style.visibility = document.documentElement.classList.contains("locked") ? "hidden" : ""; };
       new MutationObserver(sync).observe(document.documentElement, { attributes: true, attributeFilter: ["class"] }); sync();
       /* „Начало“ на телефона не се превърта – долу бутонът закриваше „Последни дейности“; там стои горе вдясно, върху снимката на хедъра */
@@ -3753,7 +3813,7 @@
       }
     }
     inboxStart();
-    var gptReady = import("/mobile/ted-chatgpt.mjs?v=27chatgpt27-lg42").then(function (gpt) {
+    var gptReady = import("/mobile/ted-chatgpt.mjs?v=27chatgpt27-lg43").then(function (gpt) {
       gpt.mountShell({ historyAction: crmThreads() ? function (name) { if (desk) desk.open(name); else api.add("a", "Историята още не е заредена."); } : null,
         win: win, token: token, prefs: prefs, savePrefs: savePrefs, closeChat: closeChat, openDotCall: openDotCall, pickChat: function () { if (foot && foot._pick) foot._pick(); }, openTedTool: openTedTool, draft: function (t) { var ta = foot && foot.querySelector("textarea"); if (ta) { ta.value = t; ta.focus(); } } });
       gpt.attachPlusMenu(win, token, function () { if (foot && foot._pick) foot._pick(); });
@@ -3765,15 +3825,15 @@
       sheet.rel="stylesheet";sheet.href="/mobile/ted-desk.css?v=27chatgpt20";
       const styled=new Promise((resolve,reject)=>{sheet.onload=resolve;sheet.onerror=reject;});
       document.head.append(sheet);
-      Promise.all([gptReady, import("/mobile/ted-desk.mjs?v=27chatgpt24-485b"),styled]).then(function(parts){
-        var gptAgain=document.createElement("link");gptAgain.rel="stylesheet";gptAgain.href="/mobile/ted-chatgpt.css?v=27chatgpt27-lg42";document.head.appendChild(gptAgain);
+      Promise.all([gptReady, import("/mobile/ted-desk.mjs?v=27chatgpt27-lg43"),styled]).then(function(parts){
+        var gptAgain=document.createElement("link");gptAgain.rel="stylesheet";gptAgain.href="/mobile/ted-chatgpt.css?v=27chatgpt27-lg43";document.head.appendChild(gptAgain);
         desk=parts[1].mount({
           initialChatLink,win,foot,list,menu,fab,token,fmt,esc,plain,fileData,tedImages,api,BOT,prefs,VOICES,STYLES,
           inCrmPath,savePrefs,previewVoice,loadModels,curModel,n8nModelName,chatSkill,n8nSkill,N8N_MODELS,n8nModelId,
           homeSkill,setSkill,openTedTool,setMode,MODES,openUi,embedded,skills,stopAll,followChat,paintMsg,renderUiBlocks,
           get skill(){return skill;},get history(){return hist;},get group(){return curCase;},
           get busy(){return deskBusy;}, get model(){return modelId;},get mode(){return curMode;},
-          setHistory:function(data){hist=data;}, setCase:setCase,
+          setHistory:function(data){hist=data;setTimeout(function(){var ta=foot.querySelector("textarea");if(ta && ta._resumeChat) ta._resumeChat();},0);}, setCase:setCase,
           chooseModel:pickOnyx, chooseN8n:pickN8nModel, isOnyx:isOnyx, level:level, levelButton:levelButton, waitNote:waitNote, onyxOff:function(){return onyxOff;},
           legacy:function(tab){setTab=tab;loadModels().then(function(){renderSettings();setBox.hidden=false;});},
           close:closeChat
@@ -3803,6 +3863,7 @@
     }
   }
   function closeDotCall() {
+    dotCall.generation = (dotCall.generation || 0) + 1;
     var room = dotCall.room; dotCall.room = null;
     try { if (room && room.disconnect) room.disconnect(); } catch (e) {}
     (dotCall.tracks || []).forEach(function (t) { try { t.stop(); } catch (e) {} });
@@ -3820,6 +3881,13 @@
       s.onerror = function () { bad(new Error("LiveKit")); };
       document.head.appendChild(s);
     });
+  }
+  function microphoneError(e) {
+    if (/^(NotAllowedError|PermissionDeniedError|SecurityError)$/.test(e && e.name))
+      return "Няма достъп до микрофона. Разрешете го в настройките на браузъра.";
+    if (e && e.name === "NotFoundError") return "Не е намерен микрофон.";
+    if (e && e.name === "NotReadableError") return "Микрофонът е зает. Затворете другите приложения за разговори.";
+    return e && /[а-я]/i.test(e.message) ? e.message : "Гласовата връзка не успя. Проверете микрофона и интернет връзката.";
   }
   function openDotCall() {
     if (!dotCall.box) {
@@ -3849,36 +3917,42 @@
       });
     }
     closeDotCall();
+    var generation = dotCall.generation;
     dotCall.box.hidden = false; setDotStatus("Искам достъп до микрофона…");
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { setDotStatus("Този браузър не поддържа микрофон."); return; }
     navigator.mediaDevices.getUserMedia({ audio: true }).then(function (stream) {
-      dotCall.tracks = stream.getTracks();
+      stream.getTracks().forEach(function (track) { track.stop(); });
+      if (generation !== dotCall.generation) return;
       setDotStatus("Вземам ключ за разговора…");
       return token().then(function (tok) {
         return fetch("/api/assistant", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + tok }, body: JSON.stringify({ action: "voice_token" }) })
           .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { j._http = r.status; return j; }); });
       });
     }).then(function (j) {
+      if (generation !== dotCall.generation) return;
       if (!j || !j.ok || !j.token || !/^wss:\/\//.test(String(j.url || ""))) throw new Error((j && j.error) || "Гласовият разговор не е достъпен.");
       setDotStatus("Свързване с Onyx…");
       return loadLivekit().then(function (LK) {
+        if (generation !== dotCall.generation) return;
         var room = new LK.Room(); dotCall.room = room;
         room.on(LK.RoomEvent.TrackSubscribed, function (track) {
           if (track.kind === "audio" || track.kind === LK.Track.Kind.Audio) { var el = track.attach(); el.autoplay = true; el.setAttribute("playsinline", ""); dotCall.box.appendChild(el); }
         });
         room.on(LK.RoomEvent.Disconnected, function () { if (dotCall.room === room) closeDotCall(); });
-        return room.connect(j.url, j.token).then(function () { return room.localParticipant.setMicrophoneEnabled(true); }).then(function () { setDotStatus("На живо · говорете", true); });
+        return room.connect(j.url, j.token).then(function () { if (dotCall.room !== room) return room.disconnect(); return room.localParticipant.setMicrophoneEnabled(true); }).then(function () { if (dotCall.room === room) setDotStatus("На живо · говорете", true); });
       });
     }).catch(function (e) {
-      var denied = e && (e.name === "NotAllowedError" || e.name === "PermissionDeniedError");
-      setDotStatus(denied ? "Няма достъп до микрофона. Разрешете микрофона за този сайт в настройките на браузъра." : ((e && e.message) || "Гласовият разговор не успя."));
+      if (generation !== dotCall.generation) return;
+      closeDotCall();
+      dotCall.box.hidden = false;
+      setDotStatus(microphoneError(e));
     });
   }
   /* the old desktop CRM (#/crm…) has its own assistant panel connected to the same API */
-  function hideOnCrmRoute() { var crm = /^#\/crm/.test(location.hash || "") && !/\/mobile\/crm\//.test(location.pathname); fab.style.display = crm ? "none" : ""; if (crm) win.hidden = true; }
+  function hideOnCrmRoute() { var crm = /^#\/crm/.test(location.hash || "") && !/^\/mobile\/crm(?:\/|$)/.test(location.pathname); fab.style.display = crm ? "none" : ""; if (crm) win.hidden = true; }
 
   window.NDAsh = {
-    ask: ask, token: token, esc: esc, fmt: fmt, renderUiBlocks: renderUiBlocks, uniqueUiBlocks: uniqueUiBlocks, paintMsg: paintMsg, hydrateRich: hydrateRich, css: css,
+    ask: ask, askOnyx: askSiteJson, trJob: trJob, pendingTurn: pendingTurn, fileData: fileData, token: token, esc: esc, fmt: fmt, renderUiBlocks: renderUiBlocks, uniqueUiBlocks: uniqueUiBlocks, paintMsg: paintMsg, hydrateRich: hydrateRich, css: css,
     addSkill: function (s, first) { if (s && s.embed) { embedded.push(s); embedded.sort(function (a, b) { return (a.order || 9) - (b.order || 9); }); return; } if (typeof first === "number") skills.splice(Math.min(first, skills.length), 0, s); else if (first) skills.unshift(s); else skills.push(s); if (booted && !skill) setSkill(homeSkill()); },
     open: function () { boot(); fab.click(); },
     _fileCommand: fileCommand,

@@ -226,7 +226,7 @@ async function openDrawer(page, size) {
   assert.match(mobileInfo.seeAll, /Вижте всички/);
   assert.match(mobileInfo.neu, /Нов/);
   assert.ok(mobileInfo.search && mobileInfo.settings);
-  assert.match(String(mobileInfo.bg), /twilight-villa-sidebar\.webp/);
+  assert.match(String(mobileInfo.bg), /linear-gradient\(rgba\(102, 144, 230/);
   assert.doesNotMatch(String(mobileInfo.neuBg).toLowerCase(), /lime|#b6ff|#c6ff|rgb\(198,\s*255/);
   assert.ok(mobileInfo.dock, "lg38 dock missing");
   await mobile.page.screenshot({ path: path.join(OUT, "sidebar-mobile.png") });
@@ -348,7 +348,7 @@ async function openDrawer(page, size) {
   });
   assert.ok(deskInfo.width > 200, "desktop sidebar width " + deskInfo.width);
   assert.deepEqual(deskInfo.labels, ["Начало", "Моите DOT", "Повече"]);
-  assert.match(String(deskInfo.bg), /twilight-villa-sidebar\.webp/);
+  assert.match(String(deskInfo.bg), /linear-gradient\(rgba\(102, 144, 230/);
   await desk.page.screenshot({ path: path.join(OUT, "sidebar-desktop.png") });
   await desk.page.locator('.nda-side [data-act="collapse"]').click();
   await desk.page.waitForTimeout(300);

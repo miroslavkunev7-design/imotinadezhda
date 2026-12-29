@@ -1,7 +1,7 @@
 /* Тед в CRM · вграден и разгънат режим. Частният Dot никога не използва
    общия контролер за изпращане, кеш, споделена памет или външни агенти. */
 import { dotSkills, runDotSkill, ownerCommand } from './ted-skills.mjs?v=26owners1';
-import {mountPlugins,pluginMenu} from './ted-plugins.mjs';
+import {mountPlugins,pluginMenu} from './ted-plugins.mjs?v=lg43';
 import {pluginIcon} from './ted-plugin-icons.mjs';
 import {matchesPlugin,runPlugin} from './ted-plugin-commands.mjs';
 export function mount(bridge) {
@@ -448,7 +448,7 @@ function tgSettings(root, ctx, section) {
             card.append(node('p','hint',desc || 'Има запазена връзка.'));
             actions.append(button('Провери',()=>change('check',{id},'Да проверя ли достъпа чрез '+label+'?',()=>true,'Услугата потвърди достъпа.')));
             if (id==='telegram') actions.append(button('Намери чата',()=>change('tg.find_chat',{},
-              'Тед ще прочете последните обновления на бота и ще запази чата с последната команда /start или последното съобщение. Да продължа ли?',
+              'DeepShark ще прочете последните обновления на бота и ще запази чата с последната команда /start или последното съобщение. Да продължа ли?',
               l=>!!l.telegram?.chat,'Чатът е запазен. Провери името му.')));
           }
           actions.append(button('Премахни',()=>change(id==='meta'?'meta.disconnect':'tg.disconnect',{},
@@ -467,7 +467,7 @@ function tgSettings(root, ctx, section) {
         if(id==='mcp' && !broken){
           const catalog=node('details','scopes');
           catalog.append(node('summary','hint','Допълнителни приложения чрез MCP'),
-            node('p','hint','Нужен е адрес на съвместим MCP сървър с вече разрешен достъп. Тед ще провери наличните инструменти. Не въвеждай парола или главен ключ.'));
+            node('p','hint','Нужен е адрес на съвместим MCP сървър с вече разрешен достъп. DeepShark ще провери наличните инструменти. Не въвеждай парола или главен ключ.'));
           for(const [key,name] of Object.entries({canva:'Canva',tiktok:'TikTok',metricool:'Metricool',higgsfield:'Higgsfield',replit:'Replit',onepassword:'1Password',composio:'Composio',pipedream:'Pipedream'})){
             const row=node('div','actions');
             const saved=info.items?.find(i=>i.name?.toLowerCase()===name.toLowerCase());
@@ -497,8 +497,8 @@ function tgSettings(root, ctx, section) {
         holder.append(input);form.append(holder);fields[key]=input;
       }
       const consent=hook?'Адресът се записва в CRM, без да се задейства автоматизацията.':
-        mcp?'Тед ще се свърже със сървъра, ще прочете списъка с инструменти и ще запази настройките.':
-        'Тед ще провери ключа чрез '+(meta?'Meta':'Telegram')+' и ще го запази за твоя профил в CRM.';
+        mcp?'DeepShark ще се свърже със сървъра, ще прочете списъка с инструменти и ще запази настройките.':
+        'DeepShark ще провери ключа чрез '+(meta?'Meta':'Telegram')+' и ще го запази за твоя профил в CRM.';
       form.append(node('p','hint',consent));
       if (mcp || hook) {
         add('name','Име на връзката');if(preset)fields.name.value=preset;
@@ -2518,7 +2518,7 @@ function privateThread(root,ctx,thread,temporary) {
   async function personalSkills(){
     if(!principal()||!isDot()||privateBusy())return;
     const user=owner,view=controller;
-    const r=panel('Моите умения от Тед');
+    const r=panel('Моите умения от DeepShark');
     const active=()=>r.isConnected&&!win.hidden&&principal()&&user===owner&&isDot()&&view===controller;
     row(r,'tools','Към командите на Dot',skillsView);
     const status=node(r,'p','tg-muted','Зареждам личните ти умения…');
@@ -2536,7 +2536,7 @@ function privateThread(root,ctx,thread,temporary) {
       if(!active())return;
       if(!data.ok||!Array.isArray(data.items))throw Error('list');
       const all=data.items.filter(x=>['rule','skill'].includes(x?.kind)&&typeof x.text==='string'&&x.text.trim()&&x.text.length<=2400);
-      status.textContent=all.length?'Избери инструкция, за да я прегледаш. Само избраният текст ще се добави към черновата.':'Още нямаш лични умения и правила в Тед. За да добавиш умение, в чата с Тед напиши „Запази като умение“ и опиши стъпките.';
+      status.textContent=all.length?'Избери инструкция, за да я прегледаш. Само избраният текст ще се добави към черновата.':'Още нямаш лични умения и правила в DeepShark. За да добавиш умение, в чата с Тед напиши „Запази като умение“ и опиши стъпките.';
       for(const [kind,title] of [['skill','Умения'],['rule','Правила']]){
         const items=all.filter(x=>x.kind===kind);
         if(!items.length)continue;
@@ -2545,9 +2545,9 @@ function privateThread(root,ctx,thread,temporary) {
           if(!active()||privateBusy())return;
           const detail=panel(kind==='skill'?'Използвай умение':'Използвай правило');
           const valid=()=>detail.isConnected&&!win.hidden&&principal()&&user===owner&&isDot()&&view===controller;
-          row(detail,'tools','Моите умения от Тед',personalSkills);
+          row(detail,'tools','Моите умения от DeepShark',personalSkills);
           const f=input(detail,'Инструкция за задачата',item.text,'instruction',7,6000);
-          node(detail,'p','tg-muted','Можеш да редактираш копието. Оригиналът в Тед остава същият. Прегледай задачата преди да я изпратиш или планираш.');
+          node(detail,'p','tg-muted','Можеш да редактираш копието. Оригиналът в DeepShark остава същият. Прегледай задачата преди да я изпратиш или планираш.');
           const apply=background=>{
             if(!valid()||privateBusy())return;
             const value=f.value.trim();
@@ -2571,7 +2571,7 @@ function privateThread(root,ctx,thread,temporary) {
   function skillsView(){
     const r=panel('Умения на Dot');r.classList.add('tg-skills');
     node(r,'p','tg-muted','Избери команда, допълни я при нужда и я изпрати. Тези действия се обработват в личния Dot.');
-    row(r,'user','Моите умения от Тед',personalSkills,'Избери лично правило или запазена инструкция');
+    row(r,'user','Моите умения от DeepShark',personalSkills,'Избери лично правило или запазена инструкция');
     node(r,'div','tg-kicker','Вградени команди · '+dotSkills.length);
     for(const s of dotSkills)
       row(r,'tools',s.command+' · '+s.title,()=>{
@@ -2773,7 +2773,7 @@ function privateThread(root,ctx,thread,temporary) {
     const t=current('chat');
     if(!t||bridge.group)return false;
     t.messages=cleanMessages(history);
-    if(t.title==='Нов чат'&&t.messages.length)t.title=titleFrom(t.messages.find(m=>m.role==='user')?.text||'Тед');
+    if(t.title==='Нов чат'&&t.messages.length)t.title=titleFrom(t.messages.find(m=>m.role==='user')?.text||'DeepShark');
     t.at=Date.now();write('chat');changed();return true
   }
   const titleFrom=t=>String(t||'Нов чат').replace(/\s+/g,' ').slice(0,72);
@@ -2792,7 +2792,7 @@ function privateThread(root,ctx,thread,temporary) {
     alive=false;owner='';controller?.destroy();controller=null;stopAll();win.hidden=true;
     win.replaceChildren();fab.hidden=true;document.documentElement.classList.remove('tg-locked');
     for(const k of Object.keys(stores))delete stores[k];
-    try{sessionStorage.removeItem('nd-ash-chat');sessionStorage.removeItem('nd-ted-mode');localStorage.removeItem('nd-ted-case')}catch{}
+    try{for(const key of Object.keys(sessionStorage))if(key.startsWith('nd-onyx:'))sessionStorage.removeItem(key);sessionStorage.removeItem('nd-ash-chat');sessionStorage.removeItem('nd-ted-mode');localStorage.removeItem('nd-ted-case')}catch{}
     location.reload();
   }
   let initPromise;
@@ -3326,7 +3326,7 @@ function privateThread(root,ctx,thread,temporary) {
     page.hidden=false;
     page.innerHTML='<div class="nda-setnav"><button type="button" class="tg-row" data-back>← Назад към чата</button></div><div data-plug style="flex:1;overflow:auto"></div>';
     el(page,'[data-back]').onclick=()=>{page.hidden=true;};
-    try{const gpt=await import('/mobile/ted-chatgpt.mjs?v=27chatgpt27-lg42');gpt.renderPluginsPage(el(page,'[data-plug]'),token,win);}
+    try{const gpt=await import('/mobile/ted-chatgpt.mjs?v=27chatgpt27-lg43');gpt.renderPluginsPage(el(page,'[data-plug]'),token,win);}
     catch{toast('Плъгините не се заредиха.');}
   }
   async function settingsPage(){
@@ -3335,7 +3335,7 @@ function privateThread(root,ctx,thread,temporary) {
     if(!page){page=node(win,'div','nda-page');}
     page.hidden=false;
     try{
-      const gpt=await import('/mobile/ted-chatgpt.mjs?v=27chatgpt27-lg42');
+      const gpt=await import('/mobile/ted-chatgpt.mjs?v=27chatgpt27-lg43');
       gpt.mountShell({win,token,prefs,savePrefs,closeChat:bridge.close,openTedTool,draft});
       const side=el(win,'.nda-side [data-act="settings"]');
       if(side)side.click();
@@ -3487,7 +3487,7 @@ function privateThread(root,ctx,thread,temporary) {
   function init(){
     if(win.classList.contains('tg-app'))return;
     win.classList.add('tg-app','tg-full','nda-gpt');
-    if(!document.querySelector('link[href*="ted-chatgpt.css"]')){const gpt=document.createElement('link');gpt.rel='stylesheet';gpt.href='/mobile/ted-chatgpt.css?v=27chatgpt27-lg42';document.head.append(gpt);}
+    if(!document.querySelector('link[href*="ted-chatgpt.css"]')){const gpt=document.createElement('link');gpt.rel='stylesheet';gpt.href='/mobile/ted-chatgpt.css?v=27chatgpt27-lg43';document.head.append(gpt);}
     side=node(win,'aside','tg-side');side.setAttribute('aria-label','История и проекти');
     shade=btn(win,null,'Скрий менюто',()=>drawer(false),'tg-shade');
     pane=node(win,'div','tg-pane');
@@ -3567,7 +3567,7 @@ function privateThread(root,ctx,thread,temporary) {
       }else if(hash==='#ted-dot')enterDot();else connect().then(()=>switchTo('chat'));
     }
     addEventListener('hashchange',linked);linked(true);size();changed();
-    import('/mobile/ted-chatgpt.mjs?v=27chatgpt27-lg42').then(function(gpt){ if(gpt.unifyShell) gpt.unifyShell(win); }).catch(function(){});
+    import('/mobile/ted-chatgpt.mjs?v=27chatgpt27-lg43').then(function(gpt){ if(gpt.unifyShell) gpt.unifyShell(win); }).catch(function(){});
   }
   function usePrivateCommand(text,attachments=false){
     const property=ownerCommand(text);

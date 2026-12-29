@@ -50,6 +50,7 @@ function createFixture() {
         return respond(row?[row]:[]);
       }
     }
+    if (pathname === "/api/tools" && JSON.parse(opt.body).tool === "documents.find") return respond({ok:true,result:{documents:[]}});
     const profile = roles[String(auth).replace(/^Bearer /,"")];
     if (origin === base && opt.headers?.apikey === "fake-anon") {
       if (pathname === "/auth/v1/user") {
@@ -67,13 +68,14 @@ function createFixture() {
   };
   const model = {id:"onyx-7.3",provider:"onyx",name:"Onyx 7.3"};
   const adapters = {
+    "./_ted-projects.js":{},
     "node:crypto":require("node:crypto"),
     "../packages/memory/pii.js":require("../packages/memory/pii.js"),
     "../packages/safety/index.js":{rateLimit:{check:()=>({ok:true})}},
     "../packages/ai/index.js":{fencingAppendix:()=>"",compact:messages=>({messages})},
     "./_supabase-env.js":{anon:()=>"fake-anon",url:()=>base,serviceRole:()=>"fake-server"},
-    "./_chat-history.js":{append:async(...args)=>state.history.push(args)},
-    "./_ted-memory.js":{load:async()=>({enabled:true}),save:async(...args)=>state.memory.push(args),contextText:()=>""},
+    "./_chat-history.js":{chrono:require("../api/_chat-history.js").chrono,append:async(...args)=>state.history.push(args)},
+    "./_ted-memory.js":{failedAnswer:require("../api/_ted-memory.js").failedAnswer,load:async()=>({enabled:true}),save:async(...args)=>state.memory.push(args),contextText:()=>""},
     "./_runtime-proxy.js":{
       isAction:action=>action==="runtime_start",
       handlePost:async(req,res,body)=>{

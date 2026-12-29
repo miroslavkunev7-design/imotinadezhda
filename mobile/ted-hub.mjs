@@ -1,4 +1,4 @@
-/* DeepShark Apps Hub + Plugins directory + Connect sheet. v=27chatgpt27-lg42 */
+/* DeepShark Apps Hub + Plugins directory + Connect sheet. v=27chatgpt27-lg43 */
 const PIN_KEY = "deepshark-hub-pins";
 const HUB_TILES = [
   { id: "space", title: "Пространство", icon: "space" },
@@ -115,7 +115,9 @@ async function fetchJson(url, opts) {
   try {
     const r = await fetch(url, opts);
     const j = await r.json().catch(() => ({ ok: false }));
-    if (j && typeof j === "object") j._http = r.status;
+    if (!j || typeof j !== "object") return {ok:false, _http:r.status};
+    j._http = r.status;
+    if (!r.ok) j.ok = false;
     return j;
   } catch (e) { return { ok: false }; }
 }
@@ -129,7 +131,7 @@ export async function loadPluginRows(token) {
   const headers = { Authorization: "Bearer " + (tk || ""), "Content-Type": "application/json" };
   const plugins = await fetchJson("/api/assistant?action=plugins_list", { method: "GET", headers });
   const list = (plugins && (plugins.plugins || plugins.items)) || [];
-  return Array.isArray(list) ? list : [];
+  return plugins && plugins.ok !== false && plugins._http === 200 && Array.isArray(list) ? list.filter(p => p && (p.id || p.provider || p.plugin_id)) : [];
 }
 
 export async function loadConnectorStatus(token) {
@@ -183,11 +185,13 @@ function bindMic(root) {
   if (!mic || !input) return;
   mic.onclick = () => {
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!SR) { input.focus(); return; }
+    const fail = () => { input.placeholder = "Проверете достъпа до микрофона"; input.focus(); };
+    if (!SR) return fail();
     const rec = new SR();
     rec.lang = "bg-BG";
+    rec.onerror = fail;
     rec.onresult = (e) => { input.value = (e.results[0] && e.results[0][0] && e.results[0][0].transcript) || ""; input.dispatchEvent(new Event("input")); };
-    try { rec.start(); } catch (e) { input.focus(); }
+    try { rec.start(); } catch (e) { fail(); }
   };
 }
 
@@ -312,6 +316,7 @@ export function showHub(win, ctx) {
 function pluginTile(p, row) {
   const connected = !!(row && row.connected === true);
   const perm = (row && row.permission_mode) || "ask";
+  if (!row) return '<article class="nda-plug-tile" aria-disabled="true"><span class="nda-plug-tile-ico">' + brandIcon(p.id) + '</span><b>' + esc(p.name) + '</b><small>Недостъпен</small></article>';
   if (!connected) {
     return '<article class="nda-plug-tile" data-id="' + esc(p.id) + '"><span class="nda-plug-tile-ico">' + brandIcon(p.id) + '</span><b>' + esc(p.name) + '</b><button type="button" class="nda-plug-connect" data-connect="' + esc(p.id) + '">🔌 Свържи</button></article>';
   }
@@ -328,11 +333,15 @@ export async function showPluginsDirectory(win, token, ctx) {
     '<div class="nda-plug-scroll"><div class="nda-plug-grid" data-grid></div></div></div>';
   const close = () => { if (ctx.hidePage) ctx.hidePage(win); else { page.hidden = true; win.classList.remove("nda-hub-open", "nda-subpage"); } };
   page.querySelector("[data-plug-close]").onclick = close;
+  const grid = page.querySelector("[data-grid]");
+  const current = () => grid.isConnected && !page.hidden;
   let live = await loadPluginRows(token);
+  if (!current()) return;
   function rowOf(id) {
-    return live.find((p) => pluginKey(p.id || p.provider) === id || p.provider === id || p.id === id) || null;
+    return live.find((p) => pluginKey(p.id || p.provider || p.plugin_id) === id || p.provider === id || p.id === id) || null;
   }
   function paint() {
+    if (!current()) return;
     const term = ((page.querySelector(".nda-plug-search input") || {}).value || "").toLowerCase().trim();
     const rows = orderedCatalog().filter((p) => !term || (p.name + " " + p.subtitle + " " + p.sheet).toLowerCase().indexOf(term) >= 0);
     page.querySelector("[data-grid]").innerHTML = rows.map((p) => pluginTile(p, rowOf(p.id))).join("") || '<p class="nda-plug-empty">Няма съвпадения.</p>';
@@ -359,12 +368,26 @@ export async function showPluginsDirectory(win, token, ctx) {
     const id = btn.getAttribute("data-connect") || btn.getAttribute("data-id");
     const p = CATALOG.find((x) => x.id === id);
     if (!p) return;
-    const row = rowOf(id) || {};
+    const row = rowOf(id);
+    if (!row) return;
     if (row.connected === true && !btn.hasAttribute("data-connect")) return;
     if (row.oauth_url || row.auth_type === "oauth2") {
       const started = await assistantPost(token, { action: "plugins_oauth_start", provider: row.provider || id, plugin_id: id });
       const url = started && (started.url || started.auth_url || started.oauth_url);
-      if (url) { try { window.open(url, "_blank", "noopener"); } catch (err) {} await refresh(); return; }
+      if (!current()) return;
+      if (started.ok !== false && /^https:\/\//i.test(url || "")) {
+        const link = document.createElement("a");
+        link.href = url;
+        link.rel = "noopener noreferrer";
+        link.target = "_blank";
+        link.textContent = "Продължете към входа в " + p.name;
+        link.className = "nda-dot-work-btn";
+        btn.replaceWith(link);
+        window.addEventListener("focus", () => { if (current()) refresh(); }, {once:true});
+        link.click();
+      }
+      else btn.textContent = "Входът не успя. Опитайте отново.";
+      return;
     }
     openConnectModal(win, Object.assign({}, p, row, { id: p.id, name: p.name }), token, refresh);
   };
@@ -395,18 +418,23 @@ export function openConnectModal(win, plugin, token, onDone) {
   box.querySelector("[data-close]").onclick = close;
   form.onsubmit = async (e) => {
     e.preventDefault();
+    const submit = form.querySelector("[type=submit]");
+    if (submit.disabled) return;
+    submit.disabled = true;
     const payload = {};
     fields.forEach((f) => { payload[f.id] = form.elements[f.id] ? form.elements[f.id].value : ""; });
     st.textContent = "Свързване…";
     const j = await assistantPost(token, { action: "plugins_connect", provider: plugin.provider || plugin.id, plugin_id: plugin.id, auth_type: plugin.auth_type, fields: payload, username: payload.username, password: payload.password, token: payload.token });
     fields.forEach((f) => { if (form.elements[f.id]) form.elements[f.id].value = ""; });
-    if (!j || j.ok === false || j._http === 400 || j._http === 422) {
+    if (!form.isConnected || box.hidden) return;
+    if (!j || j.ok === false || j._http >= 400) {
+      submit.disabled = false;
       st.textContent = fieldErrors(j);
       return;
     }
     st.textContent = "Свързан";
     if (onDone) onDone(plugin);
-    setTimeout(close, 420);
+    setTimeout(() => { if (form.isConnected) close(); }, 420);
   };
 }
 

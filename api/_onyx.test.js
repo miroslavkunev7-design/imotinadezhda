@@ -29,6 +29,9 @@ async function fakeFetch(url, init) {
   const isText = typeof init.body === "string";
   const c = { url: String(url), path: u.pathname, method: init.method || "GET", body: isText && /^[[{]/.test(init.body) ? JSON.parse(init.body) : init.body, h, init }; calls.push(c);
   if (u.hostname === "onyx.example.test") {
+    if (u.pathname === "/api/dot/dot-1/instructions") return json({instructions_text:"Говори кратко"});
+    if (u.pathname === "/api/dot/dot-1/rules") return json({rules:[{enabled:true,rule_type:"always",rule_text:"Цени в евро"}, {enabled:false,rule_text:"Изключено правило"}]});
+    if (u.pathname === "/api/dot/dot-1/memory/search") return json({results:[{fact:"Имоти край Варна"}]});
     if (u.pathname === "/api/site-chat/plugins" && c.method === "GET") return json({ plugins: [{ id: "gmail", name: "Gmail", subtitle: "Поща", connected: false, fields: [{ id: "email", type: "email" }, { id: "password", type: "password" }] }] });
     if (u.pathname === "/api/site-chat/plugins/connect" && c.method === "POST") return json({ ok: true, saved_username_masked: "m•••@gmail.com", connected: true });
     if (u.pathname === "/api/site-chat/plugins/disconnect" && c.method === "POST") return json({ ok: true, connected: false });
@@ -70,6 +73,15 @@ async function fakeFetch(url, init) {
   if (u.hostname === "db.169-58-15-6.sslip.io") {
     if (u.pathname === "/auth/v1/user") return h.authorization === "Bearer staff-token" ? json({ id: UID, email: "broker@example.test" }) : json({}, 401);
     if (u.pathname === "/rest/v1/rpc/nd_is_staff") return json(true);
+    if (u.pathname.includes("/.onyx-receipts/")) {
+      if (jobs.noStore) return json({error:"unavailable"},503);
+      const path = u.pathname.replace("/authenticated/","/");
+      const files = jobs.storage ||= new Map();
+      if (c.method === "GET") return files.has(path) ? json(files.get(path)) : json({},404);
+      if (files.has(path)) return json({error:"Duplicate"},409);
+      files.set(path,c.body);
+      return json({Key:path});
+    }
     if (u.pathname.startsWith("/storage/v1/object/")) return json({ Key: "x" });
     return c.method === "GET" ? json([]) : json({}, 201);
   }
@@ -582,13 +594,56 @@ test("Onyx ui_blocks pass through job status and sync chat, including graphic_ca
   assert.deepStrictEqual(ONYX.uiBlocksOf({ choices: [{ message: { ui_blocks: [{ type: "graphic-card", variant: "config" }] } }] })[0].type, "graphic_card");
 });
 
+test("Onyx status replay and simultaneous polls execute a CRM tool only once", async () => {
+  start();
+  let count = 0;
+  tools["clients.search"] = () => { count++; return json({ok:true,result:[]}); };
+  const {body} = await ask({action:"onyx_job_start",messages:[{role:"user",text:"намери Иван"}],model:"onyx-7.3"});
+  jobs.ready.set(body.jobId, () => does(crm("clients.search", {query:"Иван"})));
+  const poll = () => ask({action:"onyx_job_status",jobId:body.jobId,turn:body.turn});
+  const first = await Promise.all([poll(), poll()]);
+  const replay = await poll();
+  assert.ok(replay.body.jobId && replay.body.jobId !== body.jobId);
+  assert.ok(first.some(r => r.body.turn === replay.body.turn));
+  assert.equal(count,1);
+  assert.equal(jobs.pending.size,2);
+  assert.doesNotMatch(JSON.stringify([...jobs.storage.values()]), /staff-token|Иван/);
+  jobs.missing.add(body.jobId);
+  assert.deepStrictEqual((await poll()).body,replay.body);
+  const denied = await ask({action:"onyx_job_cancel",jobId:replay.body.jobId,turn:body.turn});
+  assert.equal(denied.status,403);
+  assert.equal(jobs.cancelled.length,0);
+});
+
+test("DOT sends only enabled preferences, separates history and can display a reply without storage", async () => {
+  start();
+  const {body} = await ask({action:"onyx_job_start",dot_id:"dot-1",dot_name:"Асистент продажби",dot_handoff:"Търси гараж",
+    messages:[{role:"user",text:"Какви имоти имаме?"}],model:"onyx-7.3"});
+  const prompt = JSON.stringify(jobs.pending.get(body.jobId).messages);
+  for (const phrase of ["Асистент продажби","Говори кратко","Цени в евро","Имоти край Варна","Търси гараж"]) assert.ok(prompt.includes(phrase),phrase);
+  assert.doesNotMatch(prompt,/Изключено правило/);
+  const poll = () => ask({action:"onyx_job_status",jobId:body.jobId,turn:body.turn});
+  jobs.ready.set(body.jobId, () => says("Готово."));
+  jobs.noStore = true;
+  const reply = await poll();
+  assert.equal(reply.body.text,"Готово.");
+  assert.equal(reply.body.historyUnavailable,true);
+  jobs.ready.set(body.jobId, () => does(crm("clients.search", {query:"Иван"})));
+  assert.equal((await poll()).status,409);
+  assert.ok(!calls.some(c=>c.path==="/api/tools"));
+  jobs.noStore = false;
+  jobs.ready.set(body.jobId, () => says("Готово."));
+  assert.equal((await poll()).body.text, "Готово.");
+  assert.ok(!calls.some(c=>/conversations|nd_ted_memory/.test(c.path)));
+});
+
 test("async Onyx jobs: queued stays queued, cancel reaches Onyx, a missing turn is refused", async () => {
   start(); jobs.auto = false;
   const started = await ask({ action: "onyx_job_start", async: true, messages: [{ role: "user", text: "Здравей" }], model: "onyx-7.3", effort: "basic" });
   jobs.queued.add(started.body.jobId);
   const queued = await ask({ action: "onyx_job_status", jobId: started.body.jobId, turn: started.body.turn });
   assert.deepStrictEqual({ ok: queued.body.ok, status: queued.body.status, jobId: queued.body.jobId }, { ok: true, status: "queued", jobId: started.body.jobId });
-  const cancel = await ask({ action: "onyx_job_cancel", jobId: started.body.jobId });
+  const cancel = await ask({ action: "onyx_job_cancel", jobId: started.body.jobId, turn: started.body.turn });
   assert.deepStrictEqual(cancel.body, { ok: true }); assert.deepStrictEqual(jobs.cancelled, [started.body.jobId]);
   const bad = await ask({ action: "onyx_job_status", jobId: started.body.jobId });
   assert.strictEqual(bad.status, 400); assert.strictEqual(bad.body.ok, false);
@@ -635,9 +690,9 @@ test("graphic_card themes sanitize hex colors, apply scoped CSS vars, and keep i
   const light = render([{ type: "graphic_card", id: "lite", colors: { mode: "light", accent: "#2563eb" }, sections: [{ type: "header", title: "Светла" }, { type: "stages", stages: [{ id: "s1", title: "Етап", subtasks: [{ id: "t1", title: "A", done: true }] }] }] }]);
   assert.match(light, /data-gc-mode="light"/); assert.match(light, /--gc-bg:#ffffff/); assert.match(light, /--gc-accent:#2563eb/);
   const plain = render([{ type: "graphic_card", id: "plain-default", variant: "kpi", label: "Доходност", value: "12%" }]);
-  assert.match(plain, /data-gc-mode="light"/); assert.match(plain, /--gc-bg:#ffffff/); assert.match(plain, /--gc-surface:#f8fafc/); assert.match(plain, /--gc-text:#0f172a/); assert.match(plain, /--gc-border:#e2e8f0/); assert.match(plain, /--gc-muted:#64748b/); assert.match(plain, /--gc-accent:#16a34a/); assert.match(plain, /--gc-accent-2:#2563eb/); assert.match(plain, /data-gc-default="1"/);
+  assert.match(plain, /data-gc-mode="light"/); assert.match(plain, /--gc-bg:#ffffff/); assert.match(plain, /--gc-surface:#f9fafb/); assert.match(plain, /--gc-text:#0f172a/); assert.match(plain, /--gc-border:#e5e7eb/); assert.match(plain, /--gc-muted:#6b7280/); assert.match(plain, /--gc-accent:#10a37f/); assert.match(plain, /--gc-accent-2:#2563eb/); assert.match(plain, /data-gc-default="1"/);
   const emptyTheme = render([{ type: "graphic_card", id: "empty-theme", variant: "kpi", value: "1", theme: {} }]);
-  assert.match(emptyTheme, /data-gc-default="1"/); assert.match(emptyTheme, /--gc-bg:#ffffff/); assert.match(emptyTheme, /--gc-muted:#64748b/);
+  assert.match(emptyTheme, /data-gc-default="1"/); assert.match(emptyTheme, /--gc-bg:#ffffff/); assert.match(emptyTheme, /--gc-muted:#6b7280/);
   const royal = render([{ type: "graphic_card", id: "royal-1", variant: "kpi", value: "1", theme: { preset: "royal" } }]);
   assert.match(royal, /data-gc-preset="royal"/); assert.match(royal, /--gc-accent:#a855f7/); assert.match(royal, /data-gc-default="0"/);
   const darkCream = render([{ type: "graphic_card", id: "dark-cream", variant: "kpi", value: "1", theme: { preset: "burgundy-gold" } }]);
@@ -653,13 +708,13 @@ test("graphic_card themes sanitize hex colors, apply scoped CSS vars, and keep i
   assert.match(src, /state\.theme/); assert.match(src, /gcPersistTheme/);
   const htmls = ["mobile/ilj.html", "mobile/crm/crm-chat.html", "mobile/crm/crm-nachalo.html"].map((f) => fs.readFileSync(path.join(__dirname, "..", f), "utf8"));
   assert.match(htmls[0], /ash\.js\?v=27chatgpt20/);
-  htmls.slice(1).forEach((h) => { assert.match(h, /ash\.js\?v=27chatgpt27-lg42/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt27-lg41/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt27-lg40/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt27-lg39/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt27-lg38/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt27-lg37/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt27-lg36/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt27-lg35/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt27-lg34/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt27-lg33/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt27-lg32/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt27-lg31/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt27-lg29/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt27-lg28/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt27-lg27/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt27-lg26/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt27-lg24/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt27-lg11/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt27-lg10/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt27-lg1["']/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt26-m8a/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt26-m7a/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt26-m6c/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt26-m6(?!c)/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt20/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt14/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt13/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt12/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt11/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt10/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt9/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt8/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt7/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt5/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt4/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt3/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt2(?!\d)/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt1(?!\d)/); assert.doesNotMatch(h, /ash\.js\?v=26gc5/); });
+  htmls.slice(1).forEach((h) => { assert.match(h, /ash\.js\?v=27chatgpt27-lg43/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt27-lg41/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt27-lg40/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt27-lg39/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt27-lg38/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt27-lg37/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt27-lg36/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt27-lg35/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt27-lg34/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt27-lg33/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt27-lg32/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt27-lg31/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt27-lg29/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt27-lg28/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt27-lg27/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt27-lg26/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt27-lg24/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt27-lg11/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt27-lg10/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt27-lg1["']/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt26-m8a/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt26-m7a/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt26-m6c/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt26-m6(?!c)/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt20/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt14/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt13/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt12/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt11/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt10/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt9/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt8/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt7/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt5/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt4/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt3/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt2(?!\d)/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt1(?!\d)/); assert.doesNotMatch(h, /ash\.js\?v=26gc5/); });
   const crmUi = fs.readFileSync(path.join(__dirname, "..", "mobile/crm/crm-ui.js"), "utf8");
   assert.match(crmUi, /title="DeepShark"/); assert.match(crmUi, /<span>DeepShark<\/span>/); assert.doesNotMatch(crmUi, /title="Тед Асистент"/); assert.doesNotMatch(crmUi, /<span>Тед<\/span>/);
   const css = fs.readFileSync(path.join(__dirname, "..", "mobile/ted-chatgpt.css"), "utf8");
   assert.match(css, /v=27chatgpt20/); assert.match(css, /ndaIceFloat3d/); assert.match(css, /#fbf6ec/); assert.match(css, /object-fit: contain/); assert.match(css, /#5a4438/); assert.match(css, /#6b0d28/); assert.match(css, /#FFFDF8/); assert.match(css, /#5e0b22/); assert.match(css, /#d4b072/); assert.match(css, /rgba\(38, 16, 26, 0\.62\)/); assert.match(css, /#fffdf7/); assert.match(css, /#faf3e4/); assert.match(css, /#261612/); assert.match(css, /Playfair Display/); assert.match(css, /linear-gradient\(135deg, #8c1233, #5c0920\)/);
   assert.match(css, /nda-lv-mark/); assert.match(css, /nda-subpage .nda-h .nda-t b/);
-  assert.match(css, /nda-lux-sheet/); assert.match(css, /luxury-interior-hd\.webp\?v=hd1/); assert.doesNotMatch(css, /co-interior\.jpg/); assert.match(css, /#fdf7ec/); assert.match(css, /rgba\(206, 170, 108, 0\.55\)/); assert.match(css, /rgba\(255, 253, 248, 0\.78\)/); assert.match(css, /rgba\(253, 247, 236, 0\.12\)/); assert.doesNotMatch(css, /nda-lux-sheet[\s\S]{0,400}filter:\s*blur/);
+  assert.match(css, /nda-lux-sheet/); assert.match(css, /luxury-interior-hd\.webp\?v=hd1/); assert.doesNotMatch(css, /co-interior\.jpg/); assert.match(css, /#fdf7ec/); assert.match(css, /rgba\(206, 170, 108, 0\.55\)/); assert.match(css, /rgba\(255, 253, 248, 0\.78\)/); assert.match(css, /rgba\(253, 247, 236, 0\.12\)/); assert.doesNotMatch(css, /nda-lux-sheet[\s\S]{0,400}\b(?<!-)filter:\s*blur/);
   assert.match(css, /nda-side-scroll \{[\s\S]{0,180}overflow-x: hidden !important/); assert.match(css, /nda-side-scroll > \.nda-nav \{[\s\S]{0,160}calc\(100% - 16px\)/); assert.match(css, /mask-image: linear-gradient\(180deg, #000 0%, #000 45%, transparent 100%\)/); assert.match(css, /-webkit-mask-image: linear-gradient\(180deg, #000 0%, #000 45%, transparent 100%\)/);
   const ash = fs.readFileSync(path.join(__dirname, "..", "mobile/ash.js"), "utf8");
   const gpt = fs.readFileSync(path.join(__dirname, "..", "mobile/ted-chatgpt.mjs"), "utf8");

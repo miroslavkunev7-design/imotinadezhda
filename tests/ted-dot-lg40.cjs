@@ -83,19 +83,19 @@ function stagePayload(body) {
   if (p.endsWith("/memory")) {
     return { ok: true, total_messages: 12, total_facts: 1, total_summaries: 2, facts: [{ id: "f1", fact: "Работим с Варна", category: "crm", pinned: true }] };
   }
-  if (/\/tasks\/[^/]+\/runs$/.test(p)) return { ok: true, runs: [{ status: "ok", criteria_met: true, output: "Готово" }] };
-  if (/\/tasks\/[^/]+\/run$/.test(p)) return { ok: true, criteria_met: true, output: "Критериите са изпълнени" };
+  if (/\/tasks\/[^/]+\/runs$/.test(p)) return { ok: true, runs: [{ status: "ok", criteria_met: {met:true}, result_text:"Готово" }] };
+  if (/\/tasks\/[^/]+\/run$/.test(p)) return { ok: true, run: {criteria_met: {met:true}, result_text: "Три оферти"} };
   if (p.endsWith("/tasks")) {
-    return { ok: true, tasks: [{ id: "task1", title: "Сутрешен отчет", criteria: "Има 3 оферти", schedule_kind: "daily", enabled: true, last_run: { status: "ok" } }] };
+    return { ok: true, tasks: [{ id: "task1", title: "Сутрешен отчет", criteria: "Има 3 оферти", schedule_type: "daily", schedule_expr:"08:30", enabled: true, latest_run: { status: "ok" } }] };
   }
-  if (/\/lists\/[^/]+\/items$/.test(p)) return { ok: true, items: [{ id: "it1", title: "Обади се на Мария", checked: false, priority: "high" }] };
-  if (p.endsWith("/lists")) return { ok: true, lists: [{ id: "list1", title: "Огледи", items: [{ id: "it1", title: "Обади се на Мария", checked: false, priority: "high" }] }] };
-  if (p.endsWith("/instructions")) return { ok: true, instructions: "Говори кратко и ясно." };
-  if (p.endsWith("/rules")) return { ok: true, rules: [{ id: "r1", kind: "always", text: "Питай преди обаждане", enabled: true, priority: 1 }] };
+  if (/\/lists\/[^/]+\/items$/.test(p)) return { ok: true, items: [{ id: "it1", title: "Обади се на Мария", checked: false, priority: 2 }] };
+  if (p.endsWith("/lists")) return { ok: true, lists: [{ id: "list1", title: "Огледи", items: [{ id: "it1", title: "Обади се на Мария", checked: false, priority: 2 }] }] };
+  if (p.endsWith("/instructions")) return { ok: true, instructions_text: "Говори кратко и ясно." };
+  if (p.endsWith("/rules")) return { ok: true, rules: [{ id: "r1", rule_type: "always", rule_text: "Питай преди обаждане", enabled: true, priority: 1 }] };
   if (p.endsWith("/activity/mark-read")) return { ok: true };
   if (p.endsWith("/activity")) return { ok: true, unread: 1, activity: [{ id: "ev1", text: "Задачата е изпълнена", read: false }] };
   if (p.endsWith("/proactivity/check")) return { ok: true, summary: "Няма спешни сигнали." };
-  if (p.endsWith("/proactivity")) return { ok: true, level: "balanced", quiet_hours: { start: "22:00", end: "08:00" }, daily_cap: 5 };
+  if (p.endsWith("/proactivity")) return { ok: true, prefs:{proactivity_level: "high", quiet_hours_start:"21:30",quiet_hours_end:"08:00",allow_handoff_alerts:false, daily_cap: 7} };
   return { ok: true };
 }
 
@@ -198,10 +198,27 @@ async function openApp(browser, size) {
   await mobile.page.waitForSelector("[data-mem-list] .nda-dot-card");
   await mobile.page.screenshot({ path: path.join(OUT, "dot-memory.png") });
 
+  const writes = [];
+  mobile.page.on("request", r => {
+    if (r.method()!=="POST" || !r.url().endsWith("/api/assistant")) return;
+    const body = r.postDataJSON();
+    if (body.action==="dot_api" && body.method!=="GET") writes.push(body);
+  });
+  const page = mobile.page;
   await mobile.page.locator('[data-dot-tab="tasks"]').click();
   await mobile.page.waitForSelector("[data-task-id]");
   await mobile.page.screenshot({ path: path.join(OUT, "dot-tasks.png") });
 
+  await page.locator("[data-task-id] [data-run]").click();
+  await page.locator("[data-run-out] .ok").waitFor();
+  assert.match(await page.locator("[data-run-out]").innerText(),/Три оферти/);
+  await page.locator("[data-task-new]").click();
+  await page.fill("[data-task-form] [name=title]","Справка");
+  await page.fill("[data-task-form] [name=criteria]","Нови имоти");
+  await page.selectOption("[data-task-form] [name=schedule]","weekly");
+  await page.locator("[data-task-form] [type=submit]").click();
+  await page.locator("[data-task-form]").waitFor({state:"hidden"});
+  assert.deepEqual(writes.at(-1).payload,{title:"Справка",criteria:"Нови имоти",schedule_type:"weekly",schedule_expr:"mon 09:00",timezone:"Europe/Sofia",enabled:true});
   await mobile.page.locator('[data-dot-tab="lists"]').click();
   await mobile.page.waitForSelector("[data-list-id]");
   await mobile.page.screenshot({ path: path.join(OUT, "dot-lists.png") });
@@ -210,6 +227,12 @@ async function openApp(browser, size) {
   await mobile.page.waitForSelector("[data-rule-id]");
   await mobile.page.screenshot({ path: path.join(OUT, "dot-rules.png") });
 
+  assert.equal(await page.inputValue("[data-ins-form] textarea"),"Говори кратко и ясно.");
+  await page.fill("[data-rule-add] [name=text]","Кратко");
+  await page.locator("[data-rule-add] [type=submit]").click();
+  await page.waitForFunction(()=>document.querySelector("[data-rule-add] [name=text]")?.value==="");
+  assert.equal(writes.at(-1).payload.rule_type,"always");
+  assert.equal(writes.at(-1).payload.rule_text,"Кратко");
   await mobile.page.locator('[data-dot-tab="activity"]').click();
   await mobile.page.waitForSelector("[data-feed] .nda-dot-card");
   const activityShot = path.join(OUT, "dot-activity.png");
@@ -218,6 +241,14 @@ async function openApp(browser, size) {
   await mobile.page.waitForSelector("[data-pro-form]");
   const proShot = path.join(OUT, "dot-proactivity.png");
   await mobile.page.screenshot({ path: proShot });
+  assert.equal(await page.inputValue("[data-pro-form] [name=level]"),"high");
+  assert.equal(await page.isChecked("[data-pro-form] [name=alert_handoffs]"),false);
+  await page.selectOption("[data-pro-form] [name=level]","low");
+  await page.locator("[data-pro-form] [type=submit]").click();
+  await page.waitForFunction(()=>document.querySelector("[data-pro-form] [name=level]")?.value==="high");
+  assert.equal(writes.at(-1).payload.proactivity_level,"low");
+  assert.equal(writes.at(-1).payload.quiet_hours_start,"21:30");
+  assert.equal(writes.at(-1).payload.allow_handoff_alerts,false);
   const sharp = require("sharp");
   const left = await sharp(activityShot).resize(390, 844, { fit: "cover" }).png().toBuffer();
   const right = await sharp(proShot).resize(390, 844, { fit: "cover" }).png().toBuffer();

@@ -13583,9 +13583,9 @@ html body .nda-win .nda-dot-handoff {
   html body .nda-win.nda-keyboard-open .nda-dot-sapphire {
     padding-bottom: calc(72px + env(safe-area-inset-bottom, 0px)) !important;
   }
-  html body .nda-win.nda-keyboard-open .nda-dot-hero-btn,
-  html body .nda-win.nda-keyboard-open .nda-dot-hero-btn canvas,
-  html body .nda-win.nda-keyboard-open .nda-dot-hero-btn img {
+  html body .nda-win.nda-viewport-shrunk .nda-dot-hero-btn,
+  html body .nda-win.nda-viewport-shrunk .nda-dot-hero-btn canvas,
+  html body .nda-win.nda-viewport-shrunk .nda-dot-hero-btn img {
     width: 112px !important;
     height: 98px !important;
   }
@@ -14132,20 +14132,42 @@ html body .nda-win .nda-dot-tab {
   padding: 0 9px !important;
   font: 700 12px/1 system-ui, sans-serif !important;
 }
+html body .nda-win .nda-dot-tabs {
+  flex: 0 0 auto !important;
+  flex-wrap: wrap !important;
+  justify-content: center !important;
+  overflow: visible !important;
+  padding: 8px 10px 6px !important;
+}
 @media (max-width: 899px) {
+  html body .nda-win .nda-dot-tab { padding-inline: 8px !important; }
+}
+@media (max-height: 520px) {
   html body .nda-win .nda-dot-tabs {
+    overflow-x: auto !important;
     flex-wrap: nowrap !important;
     justify-content: flex-start !important;
-    overflow-x: auto !important;
-    padding: 8px 16px 6px !important;
   }
 }
-@media (min-width: 900px) {
-  html body .nda-win .nda-dot-tabs {
-    flex-wrap: wrap !important;
-    justify-content: center !important;
-    overflow-x: visible !important;
-    overflow-y: visible !important;
-    padding: 8px 10px 6px !important;
-  }
+
+/* lg43 · Composer and scroll controls in the CRM and DOT chat */
+html body .nda-win.nda-gpt .nda-main .nda-jump[hidden],
+html body .nda-win .nda-dot-chat .nda-dot-composer [hidden] { display:none !important; }
+html body .nda-win .nda-dot-chat .nda-dot-composer textarea[data-dot-input] {
+  flex:1 1 0; min-width:0; min-height:30px; max-height:112px;
+  resize:none; box-sizing:border-box; padding:3px 0; margin:0;
+  background:transparent !important; border:0 !important; box-shadow:none !important;
+  color:#fff !important; -webkit-text-fill-color:#fff; font:500 17px/24px system-ui;
 }
+html body .nda-win .nda-dot-chat .nda-dot-composer textarea::placeholder {
+  color:rgba(255,255,255,.82); -webkit-text-fill-color:rgba(255,255,255,.82);
+}
+html body .nda-win .nda-dot-chat form.nda-dot-composer { height:auto !important; min-height:54px; }
+html body .nda-win .nda-dot-chat .nda-dot-file-chip {
+  max-width:32%; text-overflow:ellipsis; white-space:nowrap; overflow:hidden;
+  border:1px solid #ffffff66; border-radius:14px; padding:6px; background:#174498; color:white;
+}
+html body .nda-win .nda-dot-chat .nda-dot-mic.rec {background:#af1c39;border-radius:50%}
+html body .nda-win .nda-dot-panel .nda-dot-bubble { overflow-wrap:anywhere; }
+html body .nda-win .nda-dot-panel .nda-dot-bubble a { color:inherit; text-decoration:underline; }
+html body .nda-win .nda-dot-panel .nda-dot-bubble img { max-width:100%; height:auto; }

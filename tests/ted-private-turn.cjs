@@ -58,6 +58,7 @@ function harness(overrides={}) {
   };
   const shared = name => async (...args) => {state.shared.push({name,args});return {};};
   const deps = {
+    "./_ted-projects.js":{},
     "./_supabase-env.js":{url:()=>local,anon:()=>"anon"},
     "./_gem.js":{
       transcribe:async file => {state.audio.push(file);if(state.voiceErr) throw state.voiceErr;return "Запомни като умение: поверителен глас";},
@@ -88,8 +89,8 @@ function harness(overrides={}) {
       return {ok:!state.limited && !(x.bucket==="tools" && state.toolsLimited)};
     }}},
     "./_runtime-proxy.js":{isAction:a=>a==="runtime_start",handlePost:shared("runtime")},
-    "./_ted-memory.js":{load:shared("load"),save:shared("save"),contextText:()=>""},
-    "./_chat-history.js":{append:shared("history"),load:shared("read-history")},
+    "./_ted-memory.js":{failedAnswer:require("../api/_ted-memory.js").failedAnswer,load:shared("load"),save:shared("save"),contextText:()=>""},
+    "./_chat-history.js":{chrono:require("../api/_chat-history.js").chrono,append:shared("history"),load:shared("read-history")},
     "./_ted-learning.js":{turn:shared("learn"),isCommand:()=>false,context:shared("context")},
     "./_n8n-agent.js":{isN8n:id=>id==="n8n",enabled:()=>true,inbox:shared("inbox"),ask:shared("ask"),proxy:shared("proxy")},
     "./_ted-modes.js":{ALL:"",prompt:()=>"",detect:()=>""},
