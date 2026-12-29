@@ -13,7 +13,7 @@ const assert=require("node:assert/strict");
       const b=route.request().postDataJSON();
       if(!b?.chat_check)return route.fallback();
       calls.push(b);
-      const text={chat:"43",context:"51",dot:"17"}[b.chat_check.step];
+      const text={chat:"43,00",context:"51",dot:"17.00"}[b.chat_check.step];
       await route.fulfill({json:{ok:true,text}});
     });
     await page.evaluate(()=>location.hash="#ted-check");

@@ -965,6 +965,12 @@ test("usage is counted at price 0; the token is in no answer, log or request to 
   assert.ok(!calls.filter((c) => !c.url.startsWith("https://onyx.example.test/")).some((c) => JSON.stringify([c.url, c.h, String(c.body && JSON.stringify(c.body))]).includes(TOKEN)));
 });
 
+test("numeric chat checks accept comma or point and reject wrong or ambiguous results",()=>{
+  const {correct}=require("./_chat-check.js");
+  for (const text of ["17","17.00","17,00"," 17.0 ","**17.00**","17."]) assert.equal(correct(text,"dot"),true,text);
+  for (const text of ["**17","17**","-17","−17.00","17.01","17,10","17 или 5","12+5 = 17","17%","1700","",null]) assert.equal(correct(text,"dot"),false,String(text));
+});
+
 test("staff chat check uses real job handling, read-only messages and fixed prompts",async()=>{
   const questions=require("../mobile/ted-check.json");
   const check=(step, messages)=>ask({action:"onyx_job_start",model:"onyx-7.3",chat_check:{run:"001122334455",step},
@@ -973,14 +979,14 @@ test("staff chat check uses real job handling, read-only messages and fixed prom
   start();
   assert.equal((await check("chat",[{role:"user",text:"Добави сделка."}])).status,400);
   assert.equal(jobs.pending.size,0);
-  for(const [step,answer] of [["chat","43"],["context","51"],["dot","17"]]){
+  for(const [step,answer] of [["chat","43,00"],["context","51"],["dot","17.00"]]){
     start(says(answer));
-    const messages=step==="context"?[user("chat"),{role:"assistant",text:"43"},user("context")]:[user(step)];
+    const messages=step==="context"?[user("chat"),{role:"assistant",text:"43,00"},user("context")]:[user(step)];
     const {body}=await check(step,messages);
     assert.ok(body.jobId,JSON.stringify(body));
     const sent=jobs.pending.get(body.jobId);
     assert.ok(!sent.tools?.length);
-    if(step==="context") assert.ok(sent.messages.some(m=>m.role==="assistant"&&m.content==="43"));
+    if(step==="context") assert.ok(sent.messages.some(m=>m.role==="assistant"&&m.content==="43,00"));
     if(step==="dot") assert.ok(JSON.stringify(sent.messages).includes("Цени в евро"));
     const result=await ask({action:"onyx_job_status",jobId:body.jobId,turn:body.turn});
     assert.equal(result.body.text,answer);

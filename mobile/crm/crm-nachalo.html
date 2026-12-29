@@ -499,7 +499,7 @@ html.leaving #stage{opacity:0;transform:translateY(-6px);transition:opacity .17s
 <script>
 (function () {
   function checkChat() {
-    if (location.hash === "#ted-check") import("/mobile/ted-check.mjs?v=1").then(function (m) { m.openCheck(); })
+    if (location.hash === "#ted-check") import("/mobile/ted-check.mjs?v=2").then(function (m) { m.openCheck(); })
       .catch(function () { ND.say("Проверката не се зареди. Презаредете страницата."); });
   }
   addEventListener("hashchange", checkChat);

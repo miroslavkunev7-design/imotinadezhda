@@ -2,8 +2,9 @@
 import { dotApiId } from "./ted-dot-workspace.mjs?v=27chatgpt27-lg43";
 
 function valid(text, answer) {
-  const values = text.match(/\d+/g) || [];
-  return values.length === 1 && values[0] === String(answer) && !/[-−]\s*\d/.test(text);
+  if (text.length>48) return false;
+  const number=text.trim().match(/^(\*\*|)([0-9]+)(?:[.,]0+)?\1\.?$/);
+  return !!number && number[2]===String(answer);
 }
 
 export async function openCheck() {

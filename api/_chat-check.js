@@ -14,7 +14,7 @@ function prepare(body) {
   const messages = [];
   if (step === "context") {
     if (rows[0]?.text !== questions.chat || rows[1]?.role !== "assistant" || !correct(rows[1]?.text, "chat")) return null;
-    messages.push({role:"user", text:questions.chat},{role:"assistant", text:"43"});
+    messages.push({role:"user", text:questions.chat},{role:"assistant", text:rows[1].text.trim()});
   }
   messages.push({role:"user",text:questions[step]});
   const input = {action:"", model:"onyx-7.3",effort:"light",messages};
@@ -27,8 +27,9 @@ function prepare(body) {
   return {input, check:{run,step}};
 }
 function correct(text,step) {
-  const digits=String(text || "").match(/\d+/g) || [];
-  return digits.length===1 && digits[0]===String(expected[step]) && !/[-−]\s*\d/.test(text);
+  if (typeof text !== "string" || text.length>48) return false;
+  const number=text.trim().match(/^(\*\*|)([0-9]+)(?:[.,]0+)?\1\.?$/);
+  return !!number && number[2]===String(expected[step]);
 }
 function report(check, response) {
   if (!check) return;
@@ -40,4 +41,4 @@ function report(check, response) {
   const storage = response?.historyUnavailable ? " storage_unavailable" : "";
   console.log("nd_chat_check_v1 " + run + " " + step + " " + outcome + storage);
 }
-module.exports={prepare,report};
+module.exports={prepare,report,correct};
