@@ -1029,7 +1029,7 @@
           personalization:desk ? desk.style() : undefined, page:document.title, model:ONYX_ID,
           effort:apiEffort(), level:apiEffort(), mode:extra.mode || undefined, case_id:extra.case_id || undefined,
           project_id:proj && proj.id || extra.project_id || undefined, project_name:proj && proj.name || extra.project_name || undefined,
-          dot_id:extra.dot || undefined, dot_name:extra.dotName, dot_description:extra.dotDescription, dot_handoff:extra.handoff, channel:extra.dot ? "dot" : chatChannel()});
+          chat_check:extra.chatCheck, dot_id:extra.dot || undefined, dot_name:extra.dotName, dot_description:extra.dotDescription, dot_handoff:extra.handoff, channel:extra.dot ? "dot" : chatChannel()});
       }
       while (j && j.jobId && j.turn && j.ok !== false && !cancelled) {
         jobId = j.jobId; turn = j.turn;
@@ -3952,7 +3952,7 @@
   function hideOnCrmRoute() { var crm = /^#\/crm/.test(location.hash || "") && !/^\/mobile\/crm(?:\/|$)/.test(location.pathname); fab.style.display = crm ? "none" : ""; if (crm) win.hidden = true; }
 
   window.NDAsh = {
-    ask: ask, askOnyx: askSiteJson, trJob: trJob, pendingTurn: pendingTurn, fileData: fileData, token: token, esc: esc, fmt: fmt, renderUiBlocks: renderUiBlocks, uniqueUiBlocks: uniqueUiBlocks, paintMsg: paintMsg, hydrateRich: hydrateRich, css: css,
+    ask: ask, askOnyx: askSiteJson, supportsChatCheck:true, trJob: trJob, pendingTurn: pendingTurn, fileData: fileData, token: token, esc: esc, fmt: fmt, renderUiBlocks: renderUiBlocks, uniqueUiBlocks: uniqueUiBlocks, paintMsg: paintMsg, hydrateRich: hydrateRich, css: css,
     addSkill: function (s, first) { if (s && s.embed) { embedded.push(s); embedded.sort(function (a, b) { return (a.order || 9) - (b.order || 9); }); return; } if (typeof first === "number") skills.splice(Math.min(first, skills.length), 0, s); else if (first) skills.unshift(s); else skills.push(s); if (booted && !skill) setSkill(homeSkill()); },
     open: function () { boot(); fab.click(); },
     _fileCommand: fileCommand,

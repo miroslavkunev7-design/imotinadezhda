@@ -660,6 +660,14 @@ module.exports = async (req, res) => {
     asyncOnyx = true;
     b.action = "";
   }
+  let check;
+  if (asyncOnyx && b.chat_check != null) {
+    if (!tenant.staff) return send(res,403,{ok:false,error:"Необходим е служебен профил."});
+    const prepared = require("./_chat-check.js").prepare(b);
+    if (!prepared) return send(res,400,{ok:false,error:"Невалиден тест. Презаредете страницата."});
+    check = prepared.check;
+    b = prepared.input;
+  }
   const dotTurn = asyncOnyx && !!b.dot_id;
   if (dotTurn && (!tenant.staff || typeof b.dot_id !== "string" || !/^[a-zA-Z0-9_-][a-zA-Z0-9._-]{0,79}$/.test(b.dot_id)))
     return send(res, 403, {ok:false, error:"Изберете достъпен DOT от служебния си профил."});
@@ -795,7 +803,7 @@ module.exports = async (req, res) => {
     const answer = await personalize(prior.concat({role:"user", text:raw, files:b.attachments}),b.transcript);
     if (answer) return send(res,200,answer);
   } else if (tenant.staff && (!b.action || b.action === "chat") && !current?.files?.some?.(f => /^audio\//.test(f?.mime))) {
-    const answer = await personalize(rawChat);
+    const answer = check ? null : await personalize(rawChat);
     if (answer) return send(res,200,answer);
   }
   const channel = typeof b.channel === "string" ? b.channel.slice(0, 40) : "ted";
@@ -855,6 +863,7 @@ module.exports = async (req, res) => {
       const ctx = unpackCtx(packed.ctx, token, origin);
       /* моделът не довърши отговора: ясна заявка за превод се довършва от сайта */
       const rescue = async () => {
+        if (packed.check) return false;
         const text = await TURN.finishTranslation(packed.lastUserText, ctx, (c) => runTool(c, ctx)).catch(() => null);
         if (!text) return false;
         if (!packed.dotTurn) await HIST.append(token, tenantId, user.id, [{ role: "user", text: packed.lastUserText }, { role: "assistant", text }], packed.channel || "ted").catch(() => null);
@@ -870,6 +879,7 @@ module.exports = async (req, res) => {
             Array.isArray(job.json.ui_blocks)) result.ui_blocks = job.json.ui_blocks;
         const siteLogin = siteLoginOf(result) || siteLoginOf(job.json);
         const parsed = ONYX.readCompletion(result);
+        if (packed.check && parsed.calls.length) return respond(409,{ok:false,status:"error",error:"Тестът не допуска изпълнение на действия."});
         const next = await ONYX.applyCompletion(packed.loop, parsed, TURN.guard((c) => runTool(c, ctx), ctx, packed.lastUserText, packed.previous), packed.last);
         packed.ctx = packCtx(ctx);
         if (!next.done) {
@@ -890,7 +900,7 @@ module.exports = async (req, res) => {
         }
         if (packed.memEnabled && packed.lastUserText) { await MEM.save(token, user.id, packed.caseId, packed.lastUserText, out, { meta: { mode: packed.mode || null, model: model.id }, tenantId, local: true }).catch(() => null); if (packed.caseId && packed.kase) await MEM.maybeSummarize(token, packed.caseId, LLM).catch(() => null); }
         const uiBlocks = next.ui_blocks && next.ui_blocks.length ? next.ui_blocks : undefined;
-        if (!packed.dotTurn && packed.lastUserText) await HIST.append(token, tenantId, user.id, [{ role: "user", text: packed.lastUserText }, { role: "assistant", text: out, ui_blocks: uiBlocks }], packed.channel || "ted").catch(() => null);
+        if (!packed.dotTurn && !packed.check && packed.lastUserText) await HIST.append(token, tenantId, user.id, [{ role: "user", text: packed.lastUserText }, { role: "assistant", text: out, ui_blocks: uiBlocks }], packed.channel || "ted").catch(() => null);
         const note = packed.n8nNote ? packed.n8nNote + " – отговори " + model.name : model.replaced ? "Избраният преди модел вече не се предлага – отговори " + model.name : null;
         const text = out + (ctx.sources && ctx.sources.length ? "\n\nИзточници:\n" + ctx.sources.filter((x, i0, a) => x.url && a.findIndex((y) => y.url === x.url) === i0).slice(0, 6).map((x) => "• " + (x.title || x.url) + " – " + x.url).join("\n") : "");
         return respond(200, { ok: true, status: "done", reply: text, text, ui_blocks: uiBlocks || null, images: next.images || null, files: next.files || null, matched: packed.matched, learningUnavailable: packed.learningUnavailable, jobs: ctx.jobs.length ? ctx.jobs : undefined, transcript: packed.transcript, choices: ctx.choices || null, actions: ctx.actions, staff: true, listings: ctx.listings || null, video: ctx.video || null, ui: ctx.ui || null, email: ctx.email || null, mode: packed.mode || null, model: model.id, model_name: model.name, fallback: note, site_login_required: siteLogin || undefined, events: siteLogin ? [siteLogin] : undefined });
@@ -913,6 +923,7 @@ module.exports = async (req, res) => {
           actions:ctx.actions, choices:ctx.choices, jobs:ctx.jobs, transcript:packed.transcript, historyUnavailable:true} };
       } catch { return uncertain; }
     });
+    if (packed.check) require("./_chat-check.js").report(packed.check,answer.body);
     return send(res, answer.status, answer.body);
   }
   if (b.action === "n8n_chat") {
@@ -1565,7 +1576,7 @@ module.exports = async (req, res) => {
   const lastUser = clean.filter((m) => m.role === "user").slice(-1)[0];
   /* експертната роля: избраната в чата или разпозната от въпроса (всички роли са вградени в „Чат с Тед“) */
   const mode = ctx.staff ? (String(b.mode || "").slice(0, 32) || MODES.detect(lastUser ? lastUser.text : "")) : "";
-  const mem = ctx.staff && !dotTurn ? await MEM.load(ctx.token, user.id, caseId, lastUser ? lastUser.text : "", tenantId, { local: true }) : { enabled: false, facts: [], recent: [], related: [] };
+  const mem = ctx.staff && !dotTurn && !check ? await MEM.load(ctx.token, user.id, caseId, lastUser ? lastUser.text : "", tenantId, { local: true }) : { enabled: false, facts: [], recent: [], related: [] };
   const convo = HIST_CHRONO(caseId && mem.kase && mem.recent.length ? MEM.historyMsgs(mem).concat(clean.slice(-1)) : clean);
   /* „Да“ след подготвен имейл → изпраща се веднага (без AI – бързо, без лимит, точно показаното) */
   const AFFIRM = /^\s*(да|да,?\s*(изпрати|прати|изпращай|го изпрати|го прати)(\s+го)?|изпрати(\s+го)?|прати(\s+го)?|ок|окей|потвърждавам|давай|yes)\s*[.!]*\s*$/i;
@@ -1601,7 +1612,7 @@ module.exports = async (req, res) => {
     const question = PROMPT.question({ text: lastUser && lastUser.text, before: earlier.slice(-2).map((m) => m.text).join("\n"), email: user.email, page: b.page, mode: MODES.prompt(mode), prefs: prefs.prompt, style: style + dotProfile, mem, files: read.block });
     const asked = { role: "user", text: question, files: ONYX.chatFiles(lastUser && lastUser.files) };
     if (asyncOnyx) {
-      const loop = ONYX.beginChat({ system: systemPrompt(), msgs: PROMPT.history(earlier).concat(asked), tools: PROMPT.TOOLS, effort, budgetMs: ONYX.effortSlow(effort) ? 480000 : 180000, ...onyxProject() });
+      const loop = ONYX.beginChat({ system: systemPrompt(), msgs: PROMPT.history(earlier).concat(asked), tools: check ? [] : PROMPT.TOOLS, effort, budgetMs: ONYX.effortSlow(effort) ? 480000 : 180000, ...onyxProject() });
       const turn = ONYX.chatTurn(loop, false);
       let messages = turn.messages;
       if (firstDocs) {
@@ -1624,8 +1635,9 @@ module.exports = async (req, res) => {
           return send(res,413,{ok:false,error:"Заявката с DOCX надхвърля 2 MB. Намалете размера на файла или разговора."});
       }
       const jobId = await ONYX.jobStart(job);
+      if (check) require("./_chat-check.js").report(check,{ok:true,status:"queued"});
       loop.conv.forEach((m) => { if (m && m.files) delete m.files; });
-      return send(res, 200, { ok: true, jobId, status: "queued", turn: packTurn({ uid: user.id, tenantId, dotTurn, expires: Date.now() + require("./_onyx-receipt.js").TTL, jobId, loop, last: turn.last, ctx: packCtx(ctx), lastUserText: lastUser && lastUser.text, previous, mode, caseId, kase: !!(caseId && mem.kase), memEnabled: !!mem.enabled, channel, notes: read.notes, transcript, n8nNote, replaced: !!model.replaced, matched: prefs.matched, learningUnavailable: prefs.unavailable || undefined, effort, ...onyxProject() }) });
+      return send(res, 200, { ok: true, jobId, status: "queued", turn: packTurn({ uid: user.id, tenantId, dotTurn, check, expires: Date.now() + require("./_onyx-receipt.js").TTL, jobId, loop, last: turn.last, ctx: packCtx(ctx), lastUserText: lastUser && lastUser.text, previous, mode, caseId, kase: !!(caseId && mem.kase), memEnabled: !!mem.enabled, channel, notes: read.notes, transcript, n8nNote, replaced: !!model.replaced, matched: prefs.matched, learningUnavailable: prefs.unavailable || undefined, effort, ...onyxProject() }) });
     }
     const chatOpts = { system: systemPrompt(), privateTurn: !!style, msgs: PROMPT.history(earlier).concat(asked), tools: PROMPT.TOOLS, run: TURN.guard((c) => runTool(c, ctx), ctx, lastUser && lastUser.text, previous), effort, budgetMs: Math.min(lim.totalMs, T_END - 15000 - Date.now()), uid: user.id, tenantId, taskClass: LLM.classifyTask({ text: lastUser && lastUser.text, files: lastUser && lastUser.files }), ...onyxProject() };
     const text = await LLM.chat(model, chatOpts);
@@ -1645,6 +1657,7 @@ module.exports = async (req, res) => {
     return send(res, 200, { ok: true, ...prefsMeta(), jobs: ctx.jobs.length ? ctx.jobs : undefined, text: out + (ctx.sources && ctx.sources.length ? "\n\nИзточници:\n" + ctx.sources.filter((x, i0, a) => x.url && a.findIndex((y) => y.url === x.url) === i0).slice(0, 6).map((x) => "• " + (x.title || x.url) + " – " + x.url).join("\n") : ""), ui_blocks: uiBlocks || null, images: chatOpts.images || null, files: chatOpts.files || null, transcript, choices: ctx.choices || null, actions: ctx.actions, staff: ctx.staff, listings: ctx.listings || null, video: ctx.video || null, ui: ctx.ui || null, email: ctx.email || null, mode: mode || null, model: model.id, model_name: model.name, fallback: note, site_login_required: siteLogin || undefined, events: siteLogin ? [siteLogin] : undefined });
   } catch (e) {
     const failed = ONYX.failure(e, { n8n: N8N.enabled(), before: n8nNote, effort, actions: ctx.actions, done: TURN.changed(ctx.actions), unsure: ctx.unsure });
+    if (check) require("./_chat-check.js").report(check, failed.body);
     if (!/^(busy|too_long|not_configured)$/.test(e.onyx || "")) await require("./_monitor.js").report({ event: "assistant_error", errorCode: e.onyx ? "onyx_" + e.onyx : "assistant_failed", endpoint: "/api/assistant", requestId: String(req.headers["x-vercel-id"] || "") }).catch(() => null);
     return send(res, failed.status, Object.assign(failed.body, { transcript, staff: ctx.staff }));
   }

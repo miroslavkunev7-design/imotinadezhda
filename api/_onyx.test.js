@@ -964,3 +964,31 @@ test("usage is counted at price 0; the token is in no answer, log or request to 
   start(says("Здравейте!")); await chat("Здравей");
   assert.ok(!calls.filter((c) => !c.url.startsWith("https://onyx.example.test/")).some((c) => JSON.stringify([c.url, c.h, String(c.body && JSON.stringify(c.body))]).includes(TOKEN)));
 });
+
+test("staff chat check uses real job handling, read-only messages and fixed prompts",async()=>{
+  const questions=require("../mobile/ted-check.json");
+  const check=(step, messages)=>ask({action:"onyx_job_start",model:"onyx-7.3",chat_check:{run:"001122334455",step},
+    dot_id:step==="dot"?"dot-1":undefined, messages});
+  const user=step=>({role:"user",text:questions[step]});
+  start();
+  assert.equal((await check("chat",[{role:"user",text:"Добави сделка."}])).status,400);
+  assert.equal(jobs.pending.size,0);
+  for(const [step,answer] of [["chat","43"],["context","51"],["dot","17"]]){
+    start(says(answer));
+    const messages=step==="context"?[user("chat"),{role:"assistant",text:"43"},user("context")]:[user(step)];
+    const {body}=await check(step,messages);
+    assert.ok(body.jobId,JSON.stringify(body));
+    const sent=jobs.pending.get(body.jobId);
+    assert.ok(!sent.tools?.length);
+    if(step==="context") assert.ok(sent.messages.some(m=>m.role==="assistant"&&m.content==="43"));
+    if(step==="dot") assert.ok(JSON.stringify(sent.messages).includes("Цени в евро"));
+    const result=await ask({action:"onyx_job_status",jobId:body.jobId,turn:body.turn});
+    assert.equal(result.body.text,answer);
+    assert.equal(result.body.status,"done");
+    assert.ok(!calls.some(c=>/conversations|nd_ted_memory|api\/tools/.test(c.path)));
+  }
+  start(does(crm("deals.create",{title:"Test"})));
+  const {body}=await check("chat",[user("chat")]);
+  assert.equal((await ask({action:"onyx_job_status",jobId:body.jobId,turn:body.turn})).status,409);
+  assert.equal(toTools().length,0);
+});
