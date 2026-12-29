@@ -1012,7 +1012,7 @@ html.desk .ocols.reading .od-ph{display:none}
 <!-- ============ BOTTOM NAVIGATION (fixed) ============ -->
 <div class="toast" id="toast" role="status"></div>
 <script src="crm-router.js?v=20261215nav3"></script>
-<script src="crm-data.js"></script>
+<script src="crm-data.js?v=20261230r1"></script>
 <script src="crm-me.js?v=20261215nav3"></script>
 <script src="crm-ui.js?v=27chatgpt20"></script>
 <script src="crm-lux.js?v=20261215nav2"></script>
@@ -1022,7 +1022,7 @@ html.desk .ocols.reading .od-ph{display:none}
 <script src="crm-inquiries.js?v=20261215nav3"></script>
 <script src="crm-chatheads.js"></script>
 <script src="crm-dictate.js?v=20261215nav3"></script>
-<script src="/mobile/ash.js?v=27chatgpt27-lg43"></script>
+<script src="/mobile/ash.js?v=27chatgpt27-lg44"></script>
 <script src="crm-assistant.js"></script>
 <script src="crm-collect.js"></script>
 <script src="crm-video.js"></script>
@@ -1132,6 +1132,29 @@ html.desk .ocols.reading .od-ph{display:none}
       :'<div class="empty" role="status">'+(mailState==='loading'?'Зареждане на писмата…':mailState==='error'?'Писмата не се заредиха. Обновете страницата и опитайте отново.':flag==='unread'?'Няма непрочетени писма.':flag==='att'?'Няма писма с прикачени файлове.':folder==='sent'?'Още няма изпратени писма от пощата.':'Няма писма. Писмата до '+esc(MAILBOX)+' идват тук автоматично.')+'</div>';
     sizeCards();syncChips();
   }
+  var loadingMail=0,mailWrites=new Map();
+  function writeMail(m,change){
+    var current=mailWrites.get(m.id);
+    // Finish marking as read before moving the message, even on a slow connection.
+    var job=Promise.resolve(current).catch(function(){return m}).then(function(previous){
+      var next=Object.assign({},previous||m,change);
+      return ND.put('mail',next,{existing:true,form:true});
+    }).then(function(saved){
+      mails=mails.map(function(x){return x.id===saved.id?saved:x});
+      renderList();badge();return saved;
+    }).finally(function(){if(mailWrites.get(m.id)===job)mailWrites.delete(m.id)});
+    mailWrites.set(m.id,job);
+    return job;
+  }
+  function mailNotice(id,failed){
+    var box=$('odet');
+    $('ocols').classList.add('reading');
+    box.dataset.mail=id;
+    box._files=[];
+    history.replaceState(null,'',location.pathname+location.search+'#'+encodeURIComponent(id));
+    box.innerHTML='<header class="od-h"><button type="button" class="back" data-collapse aria-label="Назад към писмата">'+ic('chevron-left')+'</button><h2>Поща</h2></header>'+
+      '<div class="empty" role="status">'+(failed?'Писмото не се зареди. <button type="button" data-retry>Опитайте отново</button>':'Зареждане на писмото…')+'</div>';
+  }
   function renderDet(){
     var m=mails.filter(function(x){return x.id===sel})[0],box=$('odet');
     $('ocols').classList.toggle('reading',!!m);
@@ -1166,31 +1189,43 @@ html.desk .ocols.reading .od-ph{display:none}
     record('Сделка','crm-sdelki.html#id=',m.deal_id);
     if(links.childElementCount)box.querySelector('.od-mail').after(links);
     
-    if(m.folder==='in'&&!m.read){m.read=true;ND.put('mail',m).catch(function(){});renderList();badge()}
+    if(m.folder==='in'&&!m.read&&!mailWrites.has(m.id)){
+      writeMail(m,{read:true}).catch(function(){if(sel===m.id)say('Писмото не е отбелязано като прочетено.')});
+    }
   }
   /* отваряне на писмо: заема цялата карта (списъкът се скрива), „‹“ връща към писмата */
   function select(id,scroll){
+    var request=++loadingMail;
     sel=id;renderList();
-    var cur=mails.filter(function(x){return x.id===id})[0];
-    if(cur&&cur._light&&ND.mailFull){
+    var cur=mails.find(function(x){return x.id===id});
+    if(id&&(!cur||cur._light)&&ND.mailFull){
+      mailNotice(id,false);
       ND.mailFull(id).then(function(full){
-        if(!full||sel!==id)return;
-        mails=mails.map(function(x){return x.id===id?full:x});
-        renderDet();
-      }).catch(function(){renderDet()});
+        if(sel!==id||request!==loadingMail)return;
+        if(!full||full.folder==='trash')return mailNotice(id,true);
+        if(cur)mails=mails.map(function(x){return x.id===id?full:x});
+        else mails.push(full);
+        renderList();renderDet();
+      }).catch(function(){if(sel===id&&request===loadingMail)mailNotice(id,true)});
     }else renderDet();
     setTimeout(function(){var st=document.getElementById('stage');if(desk&&st)st.scrollTop=0;else window.scrollTo({top:0,behavior:'smooth'})},30);
   }
   $('olist').addEventListener('click',function(e){var c=e.target.closest('.oc');if(c)select(c.dataset.id,true)});
   $('olist').addEventListener('keydown',function(e){if((e.key==='Enter'||e.key===' ')&&e.target.classList.contains('oc')){e.preventDefault();e.target.click()}});
   $('odet').addEventListener('click',function(e){
-    var m=mails.filter(function(x){return x.id===sel})[0];if(!m)return;
+    if(e.target.closest('[data-retry]')){select(sel,true);return}
     if(e.target.closest('[data-collapse]')){var id=sel;sel=null;renderList();renderDet();var original=$('olist').querySelector('[data-id="'+CSS.escape(id)+'"]');if(original)original.focus({preventScroll:true});return}
+    var m=mails.find(function(x){return x.id===sel});
+    if(!m||m._light||$('odet').dataset.mail!==m.id)return;
     if(e.target.closest('[data-reply]')){openF('reply',m);return}
     if(e.target.closest('[data-fwd]')){openF('fwd',m);return}
     var f=e.target.closest('[data-file]');if(f){var a=$('odet')._files[+f.dataset.file];if(a)ND.fileUrl(a.path).then(function(u){if(u)window.open(u,'_blank')});return}
     var d=e.target.closest('[data-del]');if(d){if(!d.dataset.ok){d.dataset.ok='1';say('Натиснете кошчето още веднъж, за да изтриете писмото');setTimeout(function(){delete d.dataset.ok},2600);return}
-      m.folder='trash';ND.put('mail',m).then(function(){say('Писмото е изтрито')}).catch(function(){});sel=null;renderList();renderDet()}
+      delete d.dataset.ok;d.disabled=true;
+      writeMail(m,{folder:'trash'}).then(function(){
+        if(sel===m.id){sel=null;renderDet()}
+        say('Писмото е преместено в кошчето');
+      }).catch(function(){d.disabled=false;say('Преместването не е потвърдено. Проверете пощата.')})}
   });
   function badge(){try{if(window.NDInquiries&&NDInquiries.mailBadge)NDInquiries.mailBadge(mails.filter(function(m){return m.folder==='in'&&!m.read}).length)}catch(x){}}
 
@@ -1198,18 +1233,20 @@ html.desk .ocols.reading .od-ph{display:none}
   function load(){return ND.ready().then(function(){return ND.load('mail')}).then(function(l){
     mailState='ready';mails=l.sort(function(a,b){return String(b.at||'').localeCompare(String(a.at||''))});
     if(sel&&!mails.some(function(m){return m.id===sel}))sel=null;
-    var h=(location.hash||'').slice(1);
-    if(h&&!$('odet').dataset.mail){var target=mails.find(function(m){return m.id===h||encodeURIComponent(m.id)===h});
-      sel=target?target.id:null;if(!target)say('Писмото не е намерено в тази поща.')}
+    var h=mailRoute();
+    if(h&&!sel)sel=h;
     renderList();
     if(sel)select(sel);
     else renderDet();
     badge();
   })}
+  function mailRoute(){
+    var h=location.hash.slice(1);
+    if(h.indexOf('id=')===0)return new URLSearchParams(h).get('id')||'';
+    try{return decodeURIComponent(h)}catch(ignore){return h}
+  }
   window.addEventListener('hashchange',function(){
-    var h=location.hash.slice(1),target=mails.find(function(m){return m.id===h||encodeURIComponent(m.id)===h});
-    if(h&&!target)say('Писмото не е намерено в тази поща.');
-    select(target?target.id:null,true);
+    if(mailState==='ready')select(mailRoute()||null,true);
   });
   var syncing=false;
   function sync(manual){

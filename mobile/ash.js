@@ -1667,19 +1667,33 @@
     var h = String(escaped || "").replace(/\s*\((?:doc_|client_)?id[:\s`]*[0-9a-f-]{20,40}`?\)/gi, "").replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>"); /* вътрешните номера не се показват */
     var slots = [];
     function hold(html) { slots.push(html); return "\u0000L" + (slots.length - 1) + "\u0000"; }
-    h = h.replace(/!?\[([^\]]{1,120})\]\(((?:https?:|data:image\/|\/(?:sm|f)\/)[^)\s]+)\)/g, function (m, a, u) {
+    // Keep CRM routes on the current site even when the answer comes from
+    // another screen. Only link actual CRM pages, never arbitrary relative paths.
+    function crmUrl(value) {
+      return /^(?:(?:\.\/|\/mobile\/crm\/)?crm-(?:nachalo|imoti|klienti|brokeri|kalendar|kompanii|sdelki|dogovori|naemi|nc|poshta|chat)\.html)(?:[?#][^\s<>"']*)?$/.test(value)
+        ? "/mobile/crm/" + value.replace(/^(?:\.\/|\/mobile\/crm\/)/, "") : "";
+    }
+    h = h.replace(/!?\[([^\]]{1,120})\]\(((?:https?:|data:image\/|\/(?:sm|f)\/|(?:\.\/|\/mobile\/crm\/)?crm-)[^)\s]+)\)/g, function (m, a, u) {
+      if (/^(?:\.\/|\/mobile\/crm\/)?crm-/.test(u)) {
+        u = crmUrl(u);
+        if (!u) return m;
+        return hold('<a class="nda-dl nda-chat-link" href="' + u + '" target="_blank" rel="noopener">' + a + "</a>");
+      }
       var au = tedAudioSlot(u); if (au) return hold(au);
       u = srvUrl(u); if (isPicUrl(u)) return hold(picHtml(u, a));
       if (isFileUrl(u.replace(/&amp;/g, "&")) && docExt(u, a)) return hold(fileCard(u, a));
-      return hold('<a class="nda-dl" href="' + u + '" target="_blank" rel="noopener">' + (/\.pdf/i.test(a + u) ? "📄 " : "🔗 ") + a + "</a>");
+      return hold('<a class="nda-dl nda-chat-link" href="' + u + '" target="_blank" rel="noopener">' + (/\.pdf/i.test(a + u) ? "📄 " : "🔗 ") + a + "</a>");
     });
-    h = h.replace(/(^|[\s(>])((?:https?:\/\/|\/(?:sm|f)\/)[^\s<)"']+)/g, function (m, pre, u) {
-      var au = tedAudioSlot(u); if (au) return pre + au;
-      var tail = (/[.,;:!]+$/.exec(u) || [""])[0]; u = srvUrl(tail ? u.slice(0, -tail.length) : u);
+    h = h.replace(/(^|[\s(>])((?:https?:\/\/|\/(?:sm|f)\/|(?:\.\/|\/mobile\/crm\/)?crm-)[^\s<)"']+)/g, function (m, pre, u) {
+      var tail = (/[.,;:!…]+$/.exec(u) || [""])[0]; u = srvUrl(tail ? u.slice(0, -tail.length) : u);
+      if (/^(?:\.\/|\/mobile\/crm\/)?crm-/.test(u)) {
+        u = crmUrl(u);
+        if (!u) return m;
+      }
+      var au = tedAudioSlot(u); if (au) return pre + au + tail;
       if (isPicUrl(u)) return pre + picHtml(u, "Снимка") + tail;
       if (isFileUrl(u.replace(/&amp;/g, "&")) && docExt(u)) return pre + fileCard(u, "") + tail;
-      u += tail;
-      return pre + '<a class="nda-dl" href="' + u + '" target="_blank" rel="noopener">' + u.replace(/^https?:\/\//, "").slice(0, 60) + (u.length > 68 ? "…" : "") + "</a>";
+      return pre + '<a class="nda-dl nda-chat-link" href="' + u + '" target="_blank" rel="noopener">' + u.replace(/^https?:\/\//, "").slice(0, 60) + (u.length > 68 ? "…" : "") + "</a>" + tail;
     });
     return h.replace(/\u0000L(\d+)\u0000/g, function (_, i) { return slots[+i] || ""; });
   }
@@ -3730,7 +3744,7 @@
   function boot() {
     if (booted) return; booted = true;
     var st = document.createElement("style"); st.textContent = css; document.head.appendChild(st);
-    var gptCss = document.createElement("link"); gptCss.rel = "stylesheet"; gptCss.href = "/mobile/ted-chatgpt.css?v=27chatgpt27-lg43"; document.head.appendChild(gptCss);
+    var gptCss = document.createElement("link"); gptCss.rel = "stylesheet"; gptCss.href = "/mobile/ted-chatgpt.css?v=27chatgpt27-lg44"; document.head.appendChild(gptCss);
     var m5css = document.createElement("style");
     m5css.textContent = "html body .nda-win .nda-m.a .ted-map,html body .nda-win .nda-m.a .ted-web,html body .nda-win .nda-m.a .ted-canvas{background:#ffffff!important;border:1px solid #e5e7eb!important;border-radius:14px!important;color:#0f172a!important;font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif!important;padding:12px!important}" +
       "html body .nda-win .nda-m.a .ted-web iframe{width:100%!important;min-height:290px!important;border:1px solid #e5e7eb!important;border-radius:10px!important;background:#ffffff!important}" +
@@ -3813,7 +3827,7 @@
       }
     }
     inboxStart();
-    var gptReady = import("/mobile/ted-chatgpt.mjs?v=27chatgpt27-lg43").then(function (gpt) {
+    var gptReady = import("/mobile/ted-chatgpt.mjs?v=27chatgpt27-lg44").then(function (gpt) {
       gpt.mountShell({ historyAction: crmThreads() ? function (name) { if (desk) desk.open(name); else api.add("a", "Историята още не е заредена."); } : null,
         win: win, token: token, prefs: prefs, savePrefs: savePrefs, closeChat: closeChat, openDotCall: openDotCall, pickChat: function () { if (foot && foot._pick) foot._pick(); }, openTedTool: openTedTool, draft: function (t) { var ta = foot && foot.querySelector("textarea"); if (ta) { ta.value = t; ta.focus(); } } });
       gpt.attachPlusMenu(win, token, function () { if (foot && foot._pick) foot._pick(); });
@@ -3825,8 +3839,8 @@
       sheet.rel="stylesheet";sheet.href="/mobile/ted-desk.css?v=27chatgpt20";
       const styled=new Promise((resolve,reject)=>{sheet.onload=resolve;sheet.onerror=reject;});
       document.head.append(sheet);
-      Promise.all([gptReady, import("/mobile/ted-desk.mjs?v=27chatgpt27-lg43"),styled]).then(function(parts){
-        var gptAgain=document.createElement("link");gptAgain.rel="stylesheet";gptAgain.href="/mobile/ted-chatgpt.css?v=27chatgpt27-lg43";document.head.appendChild(gptAgain);
+      Promise.all([gptReady, import("/mobile/ted-desk.mjs?v=27chatgpt27-lg44"),styled]).then(function(parts){
+        var gptAgain=document.createElement("link");gptAgain.rel="stylesheet";gptAgain.href="/mobile/ted-chatgpt.css?v=27chatgpt27-lg44";document.head.appendChild(gptAgain);
         desk=parts[1].mount({
           initialChatLink,win,foot,list,menu,fab,token,fmt,esc,plain,fileData,tedImages,api,BOT,prefs,VOICES,STYLES,
           inCrmPath,savePrefs,previewVoice,loadModels,curModel,n8nModelName,chatSkill,n8nSkill,N8N_MODELS,n8nModelId,

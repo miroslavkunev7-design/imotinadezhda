@@ -391,30 +391,49 @@
         return o;
       });
     },
-    put: function (kind, obj) {
+    put: function (kind, obj, options) {
       var write = function (dataObj) {
         var data = JSON.parse(clean(dataObj));
         var row = { data: data };
         if (dataObj.id) row.id = String(dataObj.id);
-        return client().from(TABLE[kind]).upsert(row).select("id,created_at").single().then(function (r) {
-          if (r.error) { say("Не е записано: " + r.error.message); throw r.error; }
+        var table = client().from(TABLE[kind]), request;
+        if (options && options.existing) {
+          // A stale form must not recreate a removed row or overwrite a newer revision.
+          if (!row.id) return Promise.reject(new Error("Липсва номер на записа."));
+          request = table.update({ data: data }).eq("id", row.id);
+          if (dataObj._updated) request = request.eq("updated_at", dataObj._updated);
+        } else request = table.upsert(row);
+        return request.select("id,created_at,updated_at").single().then(function (r) {
+          if (r.error || !r.data) {
+            var err = r.error || new Error("Записът не е потвърден.");
+            if (!options || !options.form) say("Не е записано: " + err.message);
+            throw err;
+          }
           dataObj.id = r.data.id;
+          if (options && r.data.updated_at) dataObj._updated = r.data.updated_at;
           (snap[kind] = snap[kind] || {})[dataObj.id] = clean(dataObj);
           return dataObj;
         });
       };
       if (kind === "mail" && obj && obj._light && obj.id) {
         return ND.mailFull(obj.id).then(function (full) {
-          if (!full) return write(obj);
+          if (!full) throw new Error("Писмото не е достъпно. Обновете пощата.");
           ["folder", "read", "answered", "answered_at"].forEach(function (k) { if (obj[k] !== undefined) full[k] = obj[k]; });
           return write(full);
         });
       }
       return write(obj);
     },
-    del: function (kind, id) {
-      return client().from(TABLE[kind]).delete().eq("id", String(id)).then(function (r) {
-        if (r.error) { say("Не е изтрито: " + r.error.message); throw r.error; }
+    del: function (kind, id, options) {
+      var request = client().from(TABLE[kind]).delete().eq("id", String(id));
+      if (options && options.updated) request = request.eq("updated_at", options.updated);
+      if (options && options.verify) request = request.select("id").single();
+      return request.then(function (r) {
+        if (r.error || (options && options.verify && String(r.data && r.data.id) !== String(id))) {
+          var err = r.error || new Error("Изтриването не е потвърдено.");
+          if (!options || !options.form) say("Не е изтрито: " + err.message);
+          throw err;
+        }
         if (snap[kind]) delete snap[kind][id];
       });
     },
@@ -477,7 +496,8 @@
   });
   function newId() { return (Date.now().toString(36) + Math.random().toString(36).slice(2, 10)); }
   function clean(o) {
-    return JSON.stringify(o, function (k, v) { return k === "id" || k.charAt(0) === "_" ? undefined : v; });
+    // Only the row ID lives outside "data". Nested IDs identify employees, files, etc.
+    return JSON.stringify(o, function (k, v) { return (this === o && k === "id") || k.charAt(0) === "_" ? undefined : v; });
   }
 
   /* "Моят профил" on every page: shows the signed-in account and offers sign-out */

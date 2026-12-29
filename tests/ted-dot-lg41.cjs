@@ -160,7 +160,7 @@ module.exports = {openApp, openDots};
 if (require.main === module) (async () => {
   fs.mkdirSync(OUT, { recursive: true });
   const html = fs.readFileSync(path.join(root, "mobile/crm/crm-nachalo.html"), "utf8");
-  assert.match(html, /ash\.js\?v=27chatgpt27-lg43/);
+  assert.match(html, /ash\.js\?v=27chatgpt27-lg44/);
   assert.ok(fs.existsSync(path.join(root, "mobile/assets/dot/shapes/robot-512.webp")));
   assert.ok(fs.existsSync(path.join(root, "mobile/assets/dot/panel/custom-color-wheel.webp")));
   assert.ok(fs.existsSync(path.join(root, "mobile/assets/dot/robot-head-640-alpha.webp")));
@@ -296,9 +296,16 @@ if (require.main === module) (async () => {
       if (body.action === "onyx_job_status" && body.jobId === "dot-test-1") {
         polls.push(body.turn);
         if (polls.length === 1) return route.abort("connectionreset");
-        return route.fulfill({json:{ok:true,status:"done",text:"Здравей! Как мога да помогна?"}});
+        return route.fulfill({json:{ok:true,status:"done",text:"Здравей! Как мога да помогна? [Сделки](crm-sdelki.html#id=deal1)"}});
       }
       return route.fallback();
+    });
+    await page.evaluate(() => {
+      const set = Storage.prototype.setItem;
+      Storage.prototype.setItem = function(key, value) {
+        if (key.startsWith("deepshark-dot-threads:")) throw new DOMException("Test", "QuotaExceededError");
+        return set.call(this, key, value);
+      };
     });
     await page.locator("[data-dot-input]").fill("Здравей");
     await page.locator("[data-dot-composer]").evaluate((form) => form.requestSubmit());
@@ -306,6 +313,8 @@ if (require.main === module) (async () => {
     await page.locator(".nda-dot-turn.a .nda-dot-bubble").filter({hasText:"Как мога да помогна?"}).waitFor();
     assert.equal(starts.length,1);
     assert.deepEqual(polls,["signed-1","signed-1"]);
+    await page.getByText("Неуспешен запис на устройството.",{exact:false}).waitFor();
+    assert.equal(await page.locator(".nda-dot-turn.a a.nda-dl").last().getAttribute("href"),"/mobile/crm/crm-sdelki.html#id=deal1");
     assert.equal(starts[0].dot_id,DOT_A);
     assert.equal(starts[0].messages.filter(m=>m.text==="Здравей").length,1);
     const bubbles = await page.evaluate(() => {

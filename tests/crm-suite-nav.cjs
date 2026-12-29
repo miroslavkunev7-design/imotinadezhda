@@ -51,7 +51,7 @@ async function probe(browser,file,[width,height],enabled) {
       if(!enabled && (p.endsWith("/nd-suite.css") || p.endsWith("/nd-record-card.css"))) return route.fulfill({ contentType:"text/css", body:"" });
       if(!enabled && p.endsWith("/nd-record-card.js")) return route.fulfill({ contentType:"application/javascript",body:"" });
       if(p.endsWith("/crm-data.js")) return route.fulfill({ contentType:"application/javascript",body:"("+sampleData.toString()+")()" });
-      if(p.endsWith(".js") && !/\/(?:crm-(?:zoomfix|v3-head|router|ui|lux|inquiries|imoti-tabs|klienti-tabs|kal-types)|nd-(?:card-nav|listing-card|head-logo|detail-controls|record-card))\.js$/.test(p))
+      if(p.endsWith(".js") && !/\/(?:crm-(?:zoomfix|v3-head|router|ui|lux|inquiries|imoti-tabs|klienti-tabs|kal-types|record-write)|nd-(?:card-nav|listing-card|head-logo|detail-controls|record-card))\.js$/.test(p))
         return route.fulfill({ contentType:"application/javascript",body:"" });
       if(fs.existsSync(p) && fs.statSync(p).isFile()) return route.fulfill({path:p});
       return route.fulfill({status:404});

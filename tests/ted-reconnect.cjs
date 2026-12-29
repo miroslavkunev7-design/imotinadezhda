@@ -8,7 +8,7 @@ const { openApp } = require("./ted-dot-lg41.cjs");
   try {
     const {page} = await openApp(browser, [390,844]);
     const question = "Колко е 17 плюс 26?";
-    const answer = "Сборът е 43.";
+    const answer = "Сборът е 43. [Календар](/mobile/crm/crm-kalendar.html#id=ev1) и crm-imoti.html#p2, после https://imotinadezhda.bg/mobile/crm/crm-klienti.html#c3.";
     const starts = [], polls = [];
     let ready = false;
     await page.route("**/api/assistant", route => {
@@ -40,7 +40,11 @@ const { openApp } = require("./ted-dot-lg41.cjs");
     ready = true;
     await page.waitForFunction(() => window.NDAsh);
     await page.locator(".nda-fab:visible, #ndside .sb-ted:visible").first().click();
-    await page.locator(".nda-m.a").filter({hasText:answer}).waitFor();
+    const response = page.locator(".nda-m.a").filter({hasText:"Сборът е 43."});
+    await response.waitFor();
+    assert.deepEqual(await response.locator("a.nda-dl").evaluateAll(links=>links.map(a=>a.getAttribute("href"))),
+      ["/mobile/crm/crm-kalendar.html#id=ev1","/mobile/crm/crm-imoti.html#p2","https://imotinadezhda.bg/mobile/crm/crm-klienti.html#c3"]);
+    assert.equal(await response.locator("a.nda-dl").last().evaluate(a=>a.nextSibling?.textContent?.trim()),".");
     assert.equal(starts.length,1);
     assert.equal(starts[0].messages.at(-1).text,question);
     assert.equal(starts[0].effort,"high");

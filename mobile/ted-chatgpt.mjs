@@ -788,7 +788,7 @@ function paintHome(win) {
   if (!home) {
     home = document.createElement("div");
     home.className = "nda-home";
-    home.innerHTML = '<p class="nda-hello">Здравей отново, Миро ✨</p><h1 class="nda-greet nda-glass-text">Откъде да започнем?</h1><div class="nda-tips"></div>';
+    home.innerHTML = '<p class="nda-hello">Здравей отново ✨</p><h1 class="nda-greet nda-glass-text">Откъде да започнем?</h1><div class="nda-tips"></div>';
     const tips = home.querySelector(".nda-tips");
     [["📊 Интерактивна план-карта", "/graphic-card Направи план за оглед"], ["🖥️ Облачен компютър", "Отвори облачния компютър"], ["⚖️ Правна проверка на имот", "Направи правна проверка на имот"], ["🌐 Сайт и обяви", "Отвори imotinadezhda.bg и помогни със сайта и обявите"], ["💻 Кодекс", "Отвори режим Кодекс: Basic · Pro · Ultra · UltraCode"]].forEach(([label, q]) => {
       const b = document.createElement("button");
@@ -800,6 +800,11 @@ function paintHome(win) {
     const foot = win.querySelector(".nda-foot");
     if (foot) main.insertBefore(home, list || foot); else main.appendChild(home);
   }
+  const meta = window.ND?.user?.user_metadata;
+  const firstName = String(window.ND?.broker?.name || meta?.first_name || meta?.full_name || "").trim().split(/\s+/)[0];
+  const hello = home.querySelector(".nda-hello");
+  const welcome = "Здравей отново" + (firstName && firstName.length <= 30 && !firstName.includes("@") ? ", " + firstName : "") + " ✨";
+  if (hello && hello.textContent !== welcome) hello.textContent = welcome;
   const onlyIntro = list && ![...list.querySelectorAll(".nda-m.u")].length && [...list.querySelectorAll(".nda-m.a")].every((m) => /С какво да помогна|Здравейте! Аз съм/.test(m.textContent || ""));
   const page = win.querySelector(".nda-page");
   const pageOpen = !!(page && !page.hidden);
@@ -1323,8 +1328,22 @@ function writeJson(key, value) {
 }
 function readLocalDots() { return (readJson(LOCAL_DOTS_KEY + ":" + (window.ND?.user?.id || "guest"), []) || []).map(normalizeAgent).filter((a) => a.id); }
 function writeLocalDots(rows) { writeJson(LOCAL_DOTS_KEY + ":" + (window.ND?.user?.id || "guest"), rows); }
-function readThreads() { return readJson(DOT_THREADS_KEY + ":" + (window.ND?.user?.id || "guest"), {}) || {}; }
-function writeThreads(map) { writeJson(DOT_THREADS_KEY + ":" + (window.ND?.user?.id || "guest"), map); }
+// Do not lose the visible answer or its context when storage is disabled/full.
+const unsavedThreads = new Map();
+const threadKey = () => DOT_THREADS_KEY + ":" + (window.ND?.user?.id || "guest");
+function readThreads() {
+  const key = threadKey();
+  return unsavedThreads.get(key) || readJson(key, {}) || {};
+}
+function writeThreads(map) {
+  const key = threadKey();
+  try {
+    localStorage.setItem(key, JSON.stringify(map));
+    unsavedThreads.delete(key);
+  } catch {
+    unsavedThreads.set(key, map);
+  }
+}
 function threadOf(id) { return (readThreads()[id] || []).slice(); }
 function saveThread(id, rows) {
   const map = readThreads();
@@ -1484,7 +1503,7 @@ function paintDotPanel(win) {
     panel.innerHTML = '<p class="nda-dot-welcome">Напишете съобщение до ' + escapeHtml((agent && agent.name) || "Dot") + ".</p>";
     return;
   }
-  const more = win._dotHistory && win._dotHistory.has_more
+  const more = win._dotHistory?.has_more && win._dotHistory.next_cursor && rows.length < 400
     ? '<button type="button" class="nda-dot-more" data-dot-more>Зареди по-стари съобщения</button>'
     : "";
   const html = rows.map((m) => {
@@ -1496,6 +1515,13 @@ function paintDotPanel(win) {
     ? '<div class="nda-dot-turn a nda-dot-thinking" data-dot-thinking><div class="nda-dot-think-pill"><span class="nda-dot-think-dots" aria-hidden="true"><i></i><i></i><i></i></span><span>' + escapeHtml((agent && agent.name) || "Dot") + " мисли...</span></div></div>"
     : "";
   panel.innerHTML = more + html + think;
+  if (unsavedThreads.has(threadKey())) {
+    const status = document.createElement("p");
+    status.className = "nda-dot-welcome";
+    status.setAttribute("role", "status");
+    status.textContent = "Неуспешен запис на устройството. Новите съобщения може да не се виждат след презареждане.";
+    panel.appendChild(status);
+  }
   window.NDAsh.hydrateRich?.(panel);
   const latest = rows.at(-1);
   if (!thinking && latest?.choices?.options) {
@@ -1519,8 +1545,9 @@ function paintDotPanel(win) {
 }
 async function hydrateDotHistory(win, token, agent) {
   const owner = window.ND?.user?.id;
+  const panel = win.querySelector("[data-dot-panel]");
   const got = await loadDotHistory(token, agent);
-  if (win._activeDot?.id !== agent.id || owner !== window.ND?.user?.id) return;
+  if (!panel?.isConnected || win._activeDot?.id !== agent.id || owner !== window.ND?.user?.id) return;
   if (!got || !got.ok || !got.messages.length) {
     win._dotHistory = { has_more: false, next_cursor: "" };
     return;
@@ -1536,12 +1563,22 @@ async function hydrateDotHistory(win, token, agent) {
 }
 async function loadOlderDotHistory(win, token, agent) {
   const cursor = win._dotHistory && win._dotHistory.next_cursor;
-  if (!cursor) return;
+  if (!cursor || win._dotHistory.loading) return;
+  const state = win._dotHistory;
+  state.loading = true;
   const owner = window.ND?.user?.id;
   const panel = win.querySelector("[data-dot-panel]");
-  const oldHeight = panel?.scrollHeight || 0;
-  const got = await loadDotHistory(token, agent, cursor);
-  if (win._activeDot?.id !== agent.id || owner !== window.ND?.user?.id || !got?.ok) return;
+  const moreButton = panel?.querySelector("[data-dot-more]");
+  if (moreButton) moreButton.disabled = true;
+  const got = await loadDotHistory(token, agent, cursor).catch(() => null);
+  state.loading = false;
+  if (!panel?.isConnected || win._dotHistory !== state || win._activeDot?.id !== agent.id || owner !== window.ND?.user?.id) return;
+  if (!got?.ok) {
+    const retry = panel.querySelector("[data-dot-more]");
+    if (retry) { retry.disabled = false; retry.textContent = "По-старите съобщения не се заредиха. Опитай пак"; }
+    return;
+  }
+  const oldHeight = panel.scrollHeight, oldTop = panel.scrollTop;
   if (!got || !got.messages.length) {
     win._dotHistory = { has_more: false, next_cursor: "" };
     paintDotPanel(win);
@@ -1552,7 +1589,7 @@ async function loadOlderDotHistory(win, token, agent) {
   saveThread(agent.id, merged);
   win._dotHistory = { has_more: got.has_more && merged.length < 400, next_cursor: got.next_cursor };
   paintDotPanel(win);
-  if (panel) panel.scrollTop = Math.max(0, panel.scrollHeight - oldHeight);
+  if (panel) panel.scrollTop = Math.max(0, panel.scrollHeight - oldHeight + oldTop);
   const more = win.querySelector("[data-dot-more]");
   if (more) more.onclick = () => loadOlderDotHistory(win, token, agent);
 }
@@ -1591,6 +1628,7 @@ async function sendDotComposer(win, token, resume) {
   const pending = win._dotPending ||= new Map();
   const controller = new AbortController();
   pending.set(agent.id, controller);
+  input.dispatchEvent(new Event("input"));
   let sent = !!resume, translations = [];
   try {
     const target = !resume && text.startsWith("@") && (win._dotAgents || []).filter(a=>a.id !== agent.id && !a.hidden)
@@ -1647,7 +1685,7 @@ async function sendDotComposer(win, token, resume) {
     pending.delete(agent.id);
     if (current()) {
       if (sent) paintDotPanel(win);
-      const bubble = win.querySelector("[data-dot-panel] .nda-dot-turn.a:last-child .nda-dot-bubble");
+      const bubble = win.querySelector("[data-dot-panel] .nda-dot-turn.a:last-of-type .nda-dot-bubble");
       const next = () => {
         if (!translations.length || !bubble || window.ND?.user?.id !== owner) return;
         window.NDAsh.trJob(bubble, translations.shift(), next, {user: owner, onFiles: files => {

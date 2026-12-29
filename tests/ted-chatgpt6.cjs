@@ -188,7 +188,7 @@ async function runSize(browser, size) {
     assert.ok(Number(home.greetWeight) >= 700, "greeting weight " + home.greetWeight);
     assert.ok(px(home.greetSize) >= 31, "greeting size " + home.greetSize);
     assert.match(String(home.greetClip), /text/);
-    assert.match(String(home.hello), /Здравей отново, Миро/);
+    assert.match(String(home.hello), /Здравей отново, Тестов/);
     assert.match(String(home.composerBg), /rgba\(18,\s*28,\s*58|rgba\(255,\s*255,\s*255/i, "frosted composer missing: " + home.composerBg);
     assert.match(String(home.voiceBg), /225,\s*29,\s*72|#e11d48|159,\s*18,\s*57|#9f1239|255,\s*107,\s*122/i, "voice button missing: " + home.voiceBg);
     assert.ok(px(home.composerRadius) >= 28, "composer radius " + home.composerRadius);

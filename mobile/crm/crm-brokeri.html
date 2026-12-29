@@ -900,7 +900,7 @@ html.desk .bm-right .bsec:first-child,html.desk .bpair .bsec{margin-top:12px}
 <script src="crm-router.js?v=20261215nav3"></script>
 <script src="ted-react.js?v=20261214dw2"></script>
 <script src="nd-records.js?v=20261215nav3"></script>
-<script src="crm-data.js"></script>
+<script src="crm-data.js?v=20261230r1"></script>
 <script src="crm-me.js?v=20261215nav3"></script>
 <script src="crm-ui.js?v=27chatgpt20"></script>
 <script src="crm-lux.js?v=20261215nav2"></script>
@@ -910,7 +910,7 @@ html.desk .bm-right .bsec:first-child,html.desk .bpair .bsec{margin-top:12px}
 <script src="crm-inquiries.js?v=20261215nav3"></script>
 <script src="crm-chatheads.js"></script>
 <script src="crm-dictate.js?v=20261215nav3"></script>
-<script src="/mobile/ash.js?v=27chatgpt27-lg43"></script>
+<script src="/mobile/ash.js?v=27chatgpt27-lg44"></script>
 <script src="crm-assistant.js"></script>
 <script src="crm-collect.js"></script>
 <script src="crm-video.js"></script>
@@ -1207,16 +1207,16 @@ html.desk .bm-right .bsec:first-child,html.desk .bpair .bsec{margin-top:12px}
   render();fit();
   try{document.fonts.ready.then(render)}catch(e){}
   $('b-new').addEventListener('click',function(){
-    var U=window.NDUI;
+    var U=window.NDUI,draftId=ND.newId();
     U.open({title:'Нов брокер',icon:'user-plus',photo:'nd/ph06.jpg',required:['nb-name'],
       html:U.group('Основна информация','user','nd/ph15.jpg',U.fld({id:'nb-name',label:'Име и фамилия',icon:'user-round',required:true,wide:true})+U.fld({id:'nb-title',label:'Длъжност / титла',icon:'id-card',ph:'напр. Брокер – продажби'})+
         U.fld({id:'nb-role',label:'Роля',icon:'shield',type:'select',value:'Брокер',options:ROLES})+U.fld({id:'nb-phone',label:'Телефон',icon:'phone',type:'tel'})+
         U.fld({id:'nb-mail',label:'Имейл',icon:'mail',type:'email'})+U.fld({id:'nb-office',label:'Офис',icon:'pin',type:'select',value:'Шумен',options:['Шумен','Варна','Бургас']})+
         U.fld({id:'nb-cat',label:'Направление',icon:'tag',type:'select',value:'both',options:[['both','Продажби и наеми'],['sales','Продажби'],['rent','Наеми']]}),{lw:130}),
       validate:function(g){var m=g('nb-mail');if(m&&!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(m))return 'Проверете имейла.'},
-      onSave:function(g){var b={id:ND.newId(),name:g('nb-name'),title:g('nb-title')||g('nb-role'),role:g('nb-role'),pos:g('nb-role'),phone:g('nb-phone'),email:g('nb-mail'),office:g('nb-office'),
+      onSave:function(g){var b={id:draftId,name:g('nb-name'),title:g('nb-title')||g('nb-role'),role:g('nb-role'),pos:g('nb-role'),phone:g('nb-phone'),email:g('nb-mail'),office:g('nb-office'),
           photo:'avatar-blank.svg',thumb:'avatar-blank.svg',rating:5,reviews:0,sales:g('nb-cat')!=='rent',rent:g('nb-cat')!=='sales',active:true,perms:[],restr:[],clients:[],deals:0,listings:0};
-        brokers.push(b);return ND.sync('brokers',brokers).then(function(){render();say('Брокерът е добавен');setTimeout(function(){openB(b.id)},260)})}});
+        return ND.put('brokers',b).then(function(saved){brokers.push(saved);render();say('Брокерът е добавен');setTimeout(function(){openB(b.id)},260)})}});
   });
   ND.busy(1);
   ND.ready().then(function(){return ND.pref('favs-brokers',null)}).then(function(f){if(f&&typeof f==='object'){favs=f;try{localStorage.setItem('crm-broker-favs',JSON.stringify(favs))}catch(x){}}}).then(function(){return Promise.all([ND.load('brokers'),ND.load('clients')])}).then(function(r){

@@ -1101,7 +1101,8 @@ html.desk .ewin .mscroll{overflow:hidden}
 <script src="crm-router.js?v=20261215nav3"></script>
 <script src="ted-react.js?v=20261214dw2"></script>
 <script src="nd-records.js?v=20261215nav3"></script>
-<script src="crm-data.js"></script>
+<script src="crm-data.js?v=20261230r1"></script>
+<script src="crm-record-write.js?v=1"></script>
 <script src="crm-me.js?v=20261215nav3"></script>
 <script src="crm-ui.js?v=27chatgpt20"></script>
 <script src="crm-lux.js?v=20261215nav2"></script>
@@ -1112,7 +1113,7 @@ html.desk .ewin .mscroll{overflow:hidden}
 <script src="crm-chatheads.js"></script>
 <script src="crm-dictate.js?v=20261215nav3"></script>
 <script src="crm-kal-types.js"></script>
-<script src="/mobile/ash.js?v=27chatgpt27-lg43"></script>
+<script src="/mobile/ash.js?v=27chatgpt27-lg44"></script>
 <script src="crm-assistant.js"></script>
 <script src="crm-collect.js"></script>
 <script src="crm-video.js"></script>
@@ -1169,12 +1170,30 @@ html.desk .ewin .mscroll{overflow:hidden}
     ['task','Отчет месец '+MONTHS[week0.getMonth()],4,'14:00','15:00','','','']
   ].map(function(r,i){return {id:'d'+i,type:r[0],title:r[1],date:day(r[2]),from:r[3],to:r[4],client:r[5],prop:r[6],desc:r[7],extra:''}});
   var events=[];
-  function persist(){if(window.ND)ND.sync('events',events).catch(function(){})}
-  /* отметката на задачата: изпълнена ↔ неизпълнена (пази се в събитието като done) */
-  function toggleDone(b){if(!b)return;var ev=events.filter(function(x){return x.id===b.dataset.id})[0];if(!ev)return;
-    ev.done=!ev.done;if(ev.done)ev.doneAt=new Date().toISOString();else delete ev.doneAt;
-    b.classList.toggle('done',ev.done);var c=b.querySelector('.kchk');c.textContent=ev.done?'✅':'';c.setAttribute('aria-checked',String(ev.done));
-    c.setAttribute('aria-label',ev.done?'Изпълнена – отбележи като неизпълнена':'Отбележи като изпълнена');c.title=ev.done?'Изпълнена':'Отбележи като изпълнена';persist()}
+  var eventWrite=NDRecordWrite($('ewin'),'ev'), draftEventId, toggling=new Set();
+  // Update just this task. A rejected write leaves the check mark unchanged.
+  async function toggleDone(b){
+    if(!b||eventWrite.busy()||toggling.has(b.dataset.id))return;
+    var ev=events.find(function(x){return x.id===b.dataset.id});
+    if(!ev)return;
+    var next=Object.assign({},ev,{done:!ev.done});
+    if(next.done)next.doneAt=new Date().toISOString();else delete next.doneAt;
+    toggling.add(ev.id);b.setAttribute('aria-busy','true');
+    try{
+      await ND.put('events',next,{existing:true,form:true});
+    }catch(error){
+      say('Промяната не е потвърдена. Проверете задачата и опитайте отново.');return;
+    }finally{
+      toggling.delete(ev.id);b.removeAttribute('aria-busy');
+    }
+    var focused=b.contains(document.activeElement);
+    events=events.map(function(x){return x.id===next.id?next:x});
+    render();
+    if(focused){
+      var row=Array.from($('k-grid').querySelectorAll('.kev')).find(function(x){return x.dataset.id===next.id});
+      if(row)row.querySelector('.kchk').focus({preventScroll:true});
+    }
+  }
   document.addEventListener('keydown',function(e){var c=e.target&&e.target.closest&&e.target.closest('.kchk');if(c&&(e.key===' '||e.key==='Enter')){e.preventDefault();e.stopPropagation();toggleDone(c.closest('.kev'))}},true);
 
   /* ---------- scaling ---------- */
@@ -1408,12 +1427,14 @@ html.desk .ewin .mscroll{overflow:hidden}
   $('ev-from').addEventListener('change',function(){var i=times.indexOf(this.value);if(mins($('ev-to').value)<=mins(this.value))$('ev-to').value=times[Math.min(i+2,times.length-1)]});
   var eventCloseTimer;
   function openE(id,preset,from){
+    if(eventWrite.busy()||toggling.has(id))return;
+    eventWrite.reset();draftEventId=id||('e'+ND.newId());
     clearTimeout(eventCloseTimer);
     companyDraft=preset&&preset.company||null;elast=from||document.activeElement;editId=id;var e=id?events.filter(function(x){return x.id===id})[0]:null;preset=preset||{};
     $('ev-title').textContent=e?'Редакция на събитие':'Ново събитие / Задача';
     $('ev-del').hidden=!e;$('ev-err').textContent='';
     [].forEach.call(evcv.querySelectorAll('.bad'),function(x){x.classList.remove('bad')});
-    $('ev-name').value=e?e.title:'';$('ev-desc').value=e?e.desc:'';$('ev-extra').value=e?(e.fields&&e.fields[typeOf(e.type).fields[0]])||e.extra||'':'';$('ev-dyn').innerHTML='';selType=null;pendingVals=e&&e.fields||null;
+    $('ev-name').value=e&&e.title||'';$('ev-desc').value=e&&e.desc||'';$('ev-extra').value=e?(e.fields&&e.fields[typeOf(e.type).fields[0]])||e.extra||'':'';$('ev-dyn').innerHTML='';selType=null;pendingVals=e&&e.fields||null;
     $('ev-date').value=e?e.date:(preset.date||iso(today));
     $('ev-from').value=e?e.from:(preset.from||'10:00');
     var fi=times.indexOf($('ev-from').value);$('ev-to').value=e?e.to:times[Math.min(fi+2,times.length-1)];
@@ -1448,9 +1469,11 @@ html.desk .ewin .mscroll{overflow:hidden}
     if(ty&&!$('nr-event').firstChild)setTimeout(function(){$('ev-name').focus({preventScroll:true})},80);
   }
   function closeE(){
+    if(eventWrite.busy())return;
+    eventWrite.reset();
     tpick.hidden=true;
     ewin.classList.remove('show');eback.classList.remove('show');root.classList.remove('locked');
-    if(editId&&calendarRouteId(location.hash.slice(1))===editId)history.replaceState(history.state,'',location.pathname+location.search);
+    if((editId&&calendarRouteId(location.hash.slice(1))===editId)||(!editId&&(location.hash==='#new'||companyDraft)))history.replaceState(history.state,'',location.pathname+location.search);
     clearTimeout(eventCloseTimer);
     eventCloseTimer=setTimeout(function(){ewin.hidden=true;eback.hidden=true;setEFull(false)},230);
     if(elast&&elast.focus&&document.contains(elast))elast.focus({preventScroll:true});
@@ -1465,8 +1488,8 @@ html.desk .ewin .mscroll{overflow:hidden}
       ewin.style.width=w+'px';ewin.style.height=h+'px';ewin.style.left=((vw-w)/2)+'px';ewin.style.top=Math.max(6,(ah-h)/2)+'px';evcv.style.zoom=z;
     }else{ewin.style.width=ewin.style.height=ewin.style.left=ewin.style.top='';var zz=ewin.clientWidth/1024;evcv.style.zoom=zz;ewin.style.setProperty('--ez',zz)}
   }
-  evcv.addEventListener('submit',function(ev){
-    ev.preventDefault();if($('nr-event').firstChild)return;
+  evcv.addEventListener('submit',async function(ev){
+    ev.preventDefault();if(eventWrite.busy()||$('nr-event').firstChild)return;
     var errs=[];[].forEach.call(evcv.querySelectorAll('.bad'),function(x){x.classList.remove('bad')});
     if(!selType){errs.push('изберете тип');$('ev-tsel').classList.add('bad')}
     if(!$('ev-name').value.trim()){errs.push('въведете заглавие');$('ev-name').classList.add('bad')}
@@ -1475,7 +1498,7 @@ html.desk .ewin .mscroll{overflow:hidden}
     if(errs.length){$('ev-err').textContent='Моля, '+errs.join(', ')+'.';return}
     var old=editId?events.filter(function(x){return x.id===editId})[0]||{}:{},fv=dynVals(),bk=$('ev-broker').value,me=window.ND&&ND.user&&ND.user.id;
     /* всички останали полета на събитието (напр. възложено на брокер от Тед) се пазят */
-    var rec=Object.assign({},old,{id:editId||('e'+Date.now()),type:selType,title:$('ev-name').value.trim(),date:$('ev-date').value,from:$('ev-from').value,to:$('ev-to').value,
+    var rec=Object.assign({},old,{id:draftEventId,type:selType,title:$('ev-name').value.trim(),date:$('ev-date').value,from:$('ev-from').value,to:$('ev-to').value,
       client:$('ev-client').value,prop:$('ev-prop').value,broker:bk,desc:$('ev-desc').value.trim(),extra:$('ev-extra').value.trim(),fields:fv});
     /* избран друг брокер → задачата се възлага на него и я вижда и той (иначе я вижда само авторът) */
     Object.keys(linkInfo).forEach(function(k){
@@ -1486,15 +1509,19 @@ html.desk .ewin .mscroll{overflow:hidden}
     var agent=related('broker');
     if(agent&&agent.user_id&&agent.user_id!==me){rec.assignee=agent.user_id;rec.assignee_name=bk}
     else if(agent&&agent.user_id===me||old.broker!==bk||old.broker_id&&old.broker_id!==rec.broker_id){delete rec.assignee;delete rec.assignee_name}
+    if(!await eventWrite.run(function(){return ND.put('events',rec,{existing:!!editId,form:true})}))return;
     if(editId){events=events.map(function(x){return x.id===editId?rec:x})}else events.push(rec);
-    persist();
+    if(selectedDay)selectedDay=rec.date;
     var d=parse(rec.date);if(d<cur||d>=new Date(cur.getFullYear(),cur.getMonth(),cur.getDate()+7))cur=monday(d);
     kFill();render();closeE();say(editId?'Събитието е обновено':'Събитието е запазено в календара');
   });
-  $('ev-del').addEventListener('click',function(){
-    var b=this;if(!b.dataset.ok){b.dataset.ok='1';b.lastChild.textContent='Потвърди';setTimeout(function(){delete b.dataset.ok;b.lastChild.textContent='Изтрий'},2500);return}
-    delete b.dataset.ok;b.lastChild.textContent='Изтрий';
-    events=events.filter(function(x){return x.id!==editId});persist();render();closeE();say('Събитието е изтрито')});
+  $('ev-del').addEventListener('click',async function(){
+    var item=events.find(function(x){return x.id===editId});
+    if(!item||!eventWrite.confirm(item.id))return;
+    if(!await eventWrite.run(function(){return ND.del('events',item.id,{verify:true,updated:item._updated,form:true})},true))return;
+    events=events.filter(function(x){return x.id!==item.id});
+    render();closeE();say('Събитието е изтрито');
+  });
   $('ev-cancel').addEventListener('click',closeE);
   $('ev-full').addEventListener('click',function(){setEFull(!efull)});
   $('ev-close').addEventListener('click',closeE);eback.addEventListener('click',closeE);
@@ -1525,7 +1552,11 @@ html.desk .ewin .mscroll{overflow:hidden}
       selectedDay=dateParam;cur=monday(parse(dateParam));kcover.hidden=true;
     }
     render();
-    if(targetEvent&&kMatch(targetEvent))openE(targetEvent.id,null,$('nd-date'));
+    // A link from Home, mail or a notification addresses an already accessible
+    // event. The list filter (or a pending broker lookup) must not swallow it.
+    if(targetEvent)openE(targetEvent.id,null,$('nd-date'));
+    else if(anchor==='new')openE(null,{date:selectedDay||iso(today)},$('nd-date'));
+    else if(eid)say('Няма достъпно събитие с този номер.');
     else if(query.get('company'))ND.load('companies').then(function(rows){
       if(location.hash.slice(1)!==anchor)return;
       var co=rows.find(function(c){return c.id===query.get('company')});

@@ -14205,3 +14205,36 @@ html body .nda-win .nda-dot-workspace .nda-dot-modal-card {
   box-sizing:border-box; max-height:100%; overflow-y:auto; overscroll-behavior:contain;
 }
 html body .nda-win .nda-dot-modal-card > * { flex-shrink:0; }
+
+/* Storage errors and retries stay legible over the CRM home photograph. */
+html body .nda-win .nda-dot-panel .nda-dot-welcome:is([role="alert"],[role="status"]) {
+  display:block;
+  width:fit-content;
+  max-width:min(100%, 38rem);
+  margin:12px auto;
+  padding:10px 14px;
+  box-sizing:border-box;
+  background:rgba(8,26,70,.89);
+  border:1px solid #ffffff50;
+  border-radius:16px;
+  color:#fff5da;
+  font:500 14px/1.45 system-ui,sans-serif !important;
+  overflow-wrap:anywhere;
+}
+html body .nda-win.nda-gpt :is(.nda-dot-panel .nda-dot-bubble, .nda-m.a) a.nda-dl.nda-chat-link {
+  display:inline-block;
+  max-width:100%;
+  box-sizing:border-box;
+  padding:8px 13px;
+  min-height:40px;
+  background:#113c86 !important;
+  color:#fff !important;
+  border:1px solid #aacaff !important;
+  text-shadow:none !important;
+  text-decoration:underline;
+  text-underline-offset:3px;
+  white-space:normal;
+  overflow-wrap:anywhere;
+  vertical-align:middle;
+}
+html body .nda-win.nda-gpt a.nda-chat-link:focus-visible { outline:3px solid #ffe6aa; outline-offset:2px; }
