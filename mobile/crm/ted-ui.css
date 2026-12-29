@@ -27,7 +27,7 @@
 .dw-meta a{flex:1;color:#611027;font-weight:750}
 .dw-feed,.dw-panel,.dw-drive,.dw-confirm{overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#b79262 #fcf8f2}
 .dw-feed{flex:1;min-height:0;padding:.6em;display:block;background:linear-gradient(150deg,#f9f2ea,#fff)}
-.dw .dw-welcome{margin:1em auto;padding:1em;background:linear-gradient(90deg,#fffcf8 20%,#fffcf8ec 58%,#fffcf8a6),url(assets/nd/ph18.webp) center/cover;border-radius:.65em;border:var(--line)}
+.dw .dw-welcome{margin:1em auto;padding:1em;background:linear-gradient(90deg,#fffcf8 20%,#fffcf8ec 58%,#fffcf8a6),url(assets/nd/ph18.jpg) center/cover;border-radius:.65em;border:var(--line)}
 .dw-welcome strong{font-size:1.26em;color:var(--wine)}
 .dw-welcome p{margin:.5em 0 1em}
 .dw-msg{white-space:pre-wrap;margin:0 auto .65em 0;max-width:94%;width:fit-content;border-radius:.8em .8em .8em .12em;padding:.6em .8em;color:#3a2326;background:#fff;border:var(--line)}
