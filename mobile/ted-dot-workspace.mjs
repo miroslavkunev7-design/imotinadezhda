@@ -194,6 +194,12 @@ async function paintTasks(host, token, agent) {
       const run = await dotApi(token, "POST", "/api/dot/" + encodeURIComponent(id) + "/tasks/" + encodeURIComponent(tid) + "/run", {});
       button.disabled = false;
       if (failed(out, run, true)) return;
+      const status = run.run?.status || run.status;
+      if (status) card.querySelector(".nda-dot-badge").textContent = taskStatus(status);
+      if (status === "running" || status === "queued") {
+        out.textContent = "Задачата е приета. Проверете резултата в „История“.";
+        return;
+      }
       const verdict = run.run?.criteria_met ?? run.criteria_met;
       const met = verdict === true || verdict?.met === true;
       const output = run.output || run.result || run.text || (run.run && (run.run.result_text || run.run.error || run.run.output || run.run.result)) || run.error || "Няма потвърден резултат.";
@@ -206,11 +212,21 @@ async function paintTasks(host, token, agent) {
     } else if (e.target.closest("[data-runs]")) {
       const box = card.querySelector("[data-run-hist]");
       const runs = await dotApi(token, "GET", "/api/dot/" + encodeURIComponent(id) + "/tasks/" + encodeURIComponent(tid) + "/runs");
-      const rows = rowsOf(runs, ["runs", "items", "history"]);
       box.hidden = false;
-      box.innerHTML = rows.map((r) => '<div class="nda-dot-run"><b>' + esc(r.status || r.state || "run") + "</b> · " + esc(r.criteria_met === true || r.criteria_met?.met === true ? "критерии да" : "критерии не") + "<pre>" + esc(r.result_text || r.error || r.output || r.result || r.text || "") + "</pre></div>").join("") || empty("Няма изпълнения.");
+      if (failed(box, runs, true)) return;
+      const rows = rowsOf(runs, ["runs", "items", "history"]);
+      box.innerHTML = rows.map(r => {
+        const verdict = r.criteria_met?.met ?? r.criteria_met;
+        const note = typeof verdict === "boolean" ? (verdict ? " · Критериите са изпълнени" : " · Критериите не са изпълнени") : "";
+        return '<div class="nda-dot-run"><b>' + esc(taskStatus(r.status || r.state)) + "</b>" + note +
+          "<pre>" + esc(r.result_text || r.error || r.output || r.result || r.text || "") + "</pre></div>";
+      }).join("") || empty("Няма предишни изпълнения.");
     }
   };
+}
+function taskStatus(status) {
+  return ({ok:"Готово", succeeded:"Изпълнена", running:"Изпълнява се", queued:"Изчаква", failed:"Неуспешна",
+    cancelled:"Спряна", canceled:"Спряна"})[status] || status || "Няма данни";
 }
 function taskCard(t) {
   const id = t.id || t.task_id;
@@ -220,7 +236,7 @@ function taskCard(t) {
     "<b>" + esc(t.title || t.name || "Задача") + "</b>" +
     "<small>" + esc(scheduleLabel(t)) + " · " + esc(t.enabled === false ? "изключена" : "включена") + "</small>" +
     "<p>" + esc(t.criteria || t.success_criteria || t.acceptance || "") + "</p>" +
-    '<span class="nda-dot-badge">' + esc(status) + "</span>" +
+    '<span class="nda-dot-badge">' + esc(taskStatus(status)) + "</span>" +
     '<div class="nda-dot-card-actions">' + btn("Изпълни сега", "data-run") + btn("История", "data-runs") + btn("Редакция", "data-edit") + btn("Изтрий", "data-del") + "</div>" +
     '<div data-run-out hidden></div><div data-run-hist hidden></div></article>';
 }

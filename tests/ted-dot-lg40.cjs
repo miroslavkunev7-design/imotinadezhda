@@ -84,7 +84,7 @@ function stagePayload(body) {
     return { ok: true, total_messages: 12, total_facts: 1, total_summaries: 2, facts: [{ id: "f1", fact: "Работим с Варна", category: "crm", pinned: true }] };
   }
   if (/\/tasks\/[^/]+\/runs$/.test(p)) return { ok: true, runs: [{ status: "ok", criteria_met: {met:true}, result_text:"Готово" }] };
-  if (/\/tasks\/[^/]+\/run$/.test(p)) return { ok: true, run: {criteria_met: {met:true}, result_text: "Три оферти"} };
+  if (/\/tasks\/[^/]+\/run$/.test(p)) return { ok: true, run: {status:"succeeded", criteria_met: {met:true}, result_text: "Три оферти"} };
   if (p.endsWith("/tasks")) {
     return { ok: true, tasks: [{ id: "task1", title: "Сутрешен отчет", criteria: "Има 3 оферти", schedule_type: "daily", schedule_expr:"08:30", enabled: true, latest_run: { status: "ok" } }] };
   }
@@ -212,6 +212,10 @@ async function openApp(browser, size) {
   await page.locator("[data-task-id] [data-run]").click();
   await page.locator("[data-run-out] .ok").waitFor();
   assert.match(await page.locator("[data-run-out]").innerText(),/Три оферти/);
+  assert.equal(await page.locator("[data-task-id] > .nda-dot-badge").innerText(),"Изпълнена");
+  await page.locator("[data-task-id] [data-runs]").click();
+  await page.waitForSelector("[data-run-hist] .nda-dot-run");
+  assert.match(await page.locator("[data-run-hist]").innerText(),/Критериите са изпълнени/);
   await page.locator("[data-task-new]").click();
   await page.fill("[data-task-form] [name=title]","Справка");
   await page.fill("[data-task-form] [name=criteria]","Нови имоти");

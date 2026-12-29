@@ -14171,3 +14171,37 @@ html body .nda-win .nda-dot-chat .nda-dot-mic.rec {background:#af1c39;border-rad
 html body .nda-win .nda-dot-panel .nda-dot-bubble { overflow-wrap:anywhere; }
 html body .nda-win .nda-dot-panel .nda-dot-bubble a { color:inherit; text-decoration:underline; }
 html body .nda-win .nda-dot-panel .nda-dot-bubble img { max-width:100%; height:auto; }
+
+/* Keep workspace labels legible against the light parts of the CRM home photo. */
+html body .nda-win .nda-dot-work {
+  padding: 14px;
+  border-radius: 22px;
+  border: 1px solid rgba(208,228,255,.32);
+  background: linear-gradient(150deg,rgba(8,31,86,.74),rgba(6,22,63,.68));
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.16);
+  -webkit-backdrop-filter: blur(20px);
+  backdrop-filter: blur(20px);
+  overflow-wrap: anywhere;
+  color-scheme: dark;
+}
+html body .nda-win .nda-dot-work-head { margin: 0 0 14px; font-size: 17px; }
+html body .nda-win .nda-dot-work .nda-dot-card > small { display:block; margin:4px 0 8px; line-height:1.45; }
+html body .nda-win .nda-dot-work .nda-dot-card p { margin:6px 0; }
+html body .nda-win .nda-dot-work [data-task-new] { margin-bottom:12px; }
+html body .nda-win .nda-dot-work pre {
+  font: inherit; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere;
+}
+html body .nda-win .nda-dot-work .nda-dot-form input:not([type=checkbox]),
+html body .nda-win .nda-dot-work .nda-dot-form textarea,
+html body .nda-win .nda-dot-work .nda-dot-form select {
+  min-width: 0; box-sizing: border-box; font-family: inherit !important; font-size: 16px !important;
+  background: rgba(3,18,59,.42) !important;
+}
+html body .nda-win .nda-dot-work select option { background:#102858; color:white; }
+html body .nda-win .nda-dot-work .nda-dot-form button { flex-shrink:0; }
+html body .nda-win .nda-dot-work [role=alert] { padding:10px; background:#782437; border-radius:10px; }
+html body .nda-win .nda-dot-workspace .nda-dot-modal-card {
+  background: rgba(10,32,89,.94) !important; color-scheme:dark;
+  box-sizing:border-box; max-height:100%; overflow-y:auto; overscroll-behavior:contain;
+}
+html body .nda-win .nda-dot-modal-card > * { flex-shrink:0; }
