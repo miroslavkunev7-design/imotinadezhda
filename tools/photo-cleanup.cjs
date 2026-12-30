@@ -114,7 +114,6 @@ async function processListing(row,own,stats,apply) {
 }
 async function run(apply=false) {
 
-  const model=apply ? require("./chat-model-check.cjs").language().catch(()=>console.log("Language check unavailable")) : null;
   const own=await contacts();
   const list=(await rows("nd_properties","id,updated_at,data")).filter(r=>r.data&&pics(r.data).length).sort((a,b)=>Number(+b.data.num===174)-Number(+a.data.num===174));
   const stats={images:list.reduce((n,r)=>n+pics(r.data).length,0),complete:0,checked:0,saved:0,skipped:0,views:0,phones:0,errors:{}};
@@ -133,7 +132,6 @@ async function run(apply=false) {
   await Promise.all(Array.from({length:3},worker));
   console.log("Photo run complete",JSON.stringify(stats));
   if(apply)await verify();
-  await model;
 }
 // Re-read the current rows and private receipts after the migration, including drafts.
 async function verify(){
@@ -166,4 +164,4 @@ async function verify(){
   return totals;
 }
 module.exports={run,processListing,verify};
-if(require.main===module)run(process.argv.includes("--apply")).catch(e=>{console.error("Photo run error",errCode(e));process.exitCode=1;});
+if(require.main===module)(process.argv.includes("--verify")?verify():run(process.argv.includes("--apply"))).catch(e=>{console.error("Photo run error",errCode(e));process.exitCode=1;});
