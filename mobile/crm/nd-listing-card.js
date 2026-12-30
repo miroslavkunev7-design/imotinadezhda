@@ -90,7 +90,7 @@
         return "<span>" + (ICONS[f.icon] ? '<img src="' + ICONS[f.icon] + '" alt=""/>' : glyph(f.icon || "south")) + esc(f.text) + "</span>";
       }).join("") + "</div>" : "") + "</div>" +
       (gallery ? '<div class="ndp-track" role="group" aria-label="Галерия"><button type="button" class="ndp-zone prev" aria-label="Предишна снимка">' + glyph("left") + '</button><button type="button" class="ndp-zone next" aria-label="Следваща снимка">' + glyph("right") + "</button></div>" : "") +
-      (photos.length ? '<button type="button" class="ndp-card-open" aria-label="Покажи цялата снимка в картата" title="Покажи цялата снимка в картата" aria-pressed="false">' + glyph("right") + "</button>" : "") +
+      '<button type="button" class="ndp-card-open" aria-label="Отвори картата">' + glyph("right") + "</button>" +
       "</div>" + (label ? ribbon(label) : "") +
       (r.num != null && r.num !== "" ? '<span class="ndp-status-pill ndp-num">#' + esc(r.num) + "</span>" : "") +
       (gallery ? '<button type="button" class="ndp-auto" title="Пауза" aria-label="Пауза на слайдшоуто. Снимка 1 от ' + photos.length + '"><span>' + glyph("pause") + "<b>1</b><i>/</i>" + photos.length + "</span></button>" : "") +
@@ -259,6 +259,7 @@
     }
     var open = el.querySelector(".ndp-card-open");
     if (open) {
+      open.hidden = !photos.length && !cfg.panel && !cfg.open;
       open.title = cfg.open && !cfg.panel ? "Отвори картата" : "Разгъни картата";
       open.setAttribute("aria-label", open.title);
       if (cfg.open && !cfg.panel) open.removeAttribute("aria-pressed");
