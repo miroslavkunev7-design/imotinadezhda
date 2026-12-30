@@ -30,12 +30,20 @@ function instructions(ext,prior){
     "Изходен формат: "+ext
   ].join("\n");
 }
+function documentTool(ext){
+  const str={type:"string"},array=items=>({type:"array",items});
+  const table=ext==="csv"||ext==="xlsx";
+  const parts=table?{rows:array(array({type:"string"}))}:{sections:array({type:"object",properties:{title:str,lines:array(str)},required:["title","lines"]})};
+  return {type:"function",function:{name:"write_document",description:"Създай или редактирай файл "+ext+" с пълното съдържание на документа. Извикай веднъж, веднага. Това е единственият начин да доставиш файла.",parameters:{type:"object",properties:{title:str,...parts},required:["title",...Object.keys(parts)]}}};
+}
 async function compose(text,ext,prior,complete){
-  const messages=[{role:"system",content:instructions(ext,prior)},{role:"user",content:JSON.stringify({request:text,source:prior?.source})}];
-  const r=await complete({messages,effort:"light",temperature:0,timeoutMs:80000,maxTokens:5100});
-  if(!r.text||r.cut)throw Error("model_content");
+  const prompt=instructions(ext,prior).replace(/^.+\n/,"Използвай write_document точно веднъж. Не отговаряй с обяснения. Не ползвай друг инструмент.\n");
+  const messages=[{role:"system",content:prompt},{role:"user",content:(prior?"Текущ документ:\n"+JSON.stringify(prior.source)+"\n\n":"")+text+"\nИзвикай write_document с всички данни."}];
+  const r=await complete({messages,tools:[documentTool(ext)],effort:"light",temperature:0,timeoutMs:80000,maxTokens:5100});
+  if(r.cut)throw Error("model_content");
+  const arg=r.calls?.find(c=>c.function?.name==="write_document")?.function.arguments||r.text||"";
   let obj;
-  try{obj=JSON.parse(r.text.slice(r.text.indexOf("{"),r.text.lastIndexOf("}")+1));}
+  try{obj=typeof arg==="string"?JSON.parse(arg.slice(arg.indexOf("{"),arg.lastIndexOf("}")+1)):arg;}
   catch{throw Error("model_json");}
   const doc=normalized(obj,ext);
   if(prior?.ext===ext){

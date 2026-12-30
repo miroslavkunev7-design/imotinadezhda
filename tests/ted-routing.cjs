@@ -99,6 +99,7 @@ function createFixture() {
     "./_ted-modes.js":{ALL:"",detect:()=>"",prompt:()=>""},
     "./_ted-skills.js":{names:[],SPEC:"",tools:{}}, "./_nc-tools.js":{names:[],SPEC:"",tools:{}},
     "../packages/safety/fence.js":require("../packages/safety/fence.js"),
+    "./_chat-export.js":require("../api/_chat-export.js"),
     "./_web.js":{}, "./_owners.js":{}, "./_contract-fields.js":{},
     "./_tts.js":()=>assert.fail("Unexpected TTS"), "./_transcribe.js":()=>assert.fail("Unexpected transcribe"),
     crypto: require("crypto")

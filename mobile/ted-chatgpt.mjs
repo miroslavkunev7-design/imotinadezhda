@@ -1821,7 +1821,7 @@ function showDotChat(win, token, ctx, agent) {
     '<form class="nda-dot-composer" data-dot-composer>' +
     '<button type="button" class="nda-dot-plusglass" data-dot-plus aria-label="Още"><img src="/mobile/assets/dot/composer-plus-icon.png" alt=""></button>' +
     '<i class="nda-dot-composer-div" aria-hidden="true"></i>' +
-    '<input type="file" data-dot-files hidden multiple accept="image/*,audio/*,video/*,.docx,.xlsx,.pptx,.pdf,.txt,.csv">' +
+    '<input type="file" data-dot-files hidden multiple accept="image/*,audio/*,video/*,.docx,.xlsx,.pptx,.pdf,.txt,.csv,.md">' +
     '<button type="button" class="nda-dot-file-chip" data-dot-chip hidden></button>' +
     '<textarea data-dot-input rows="1" maxlength="12000" placeholder="Съобщение до ' + escapeHtml(agent.name) + '…" aria-label="Съобщение до ' + escapeHtml(agent.name) + '" autocomplete="off"></textarea>' +
     '<button type="button" class="nda-dot-mic" data-dot-mic aria-label="Гласово съобщение"><img src="/mobile/assets/dot/composer-mic-icon.png" alt=""></button>' +
@@ -1858,7 +1858,7 @@ function showDotChat(win, token, ctx, agent) {
   chip.onclick = () => { files.value = ""; syncSend(); };
   micBtn.onclick = () => {
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!SR) { files.accept = "audio/*"; files.click(); files.accept = "image/*,audio/*,video/*,.docx,.xlsx,.pptx,.pdf,.txt,.csv"; return; }
+    if (!SR) { files.accept = "audio/*"; files.click(); files.accept = "image/*,audio/*,video/*,.docx,.xlsx,.pptx,.pdf,.txt,.csv,.md"; return; }
     if (micBtn.rec) { micBtn.rec.stop(); return; }
     const rec = micBtn.rec = new SR();
     rec.lang = "bg-BG";

@@ -96,6 +96,7 @@ function harness(overrides={}) {
     "./_ted-modes.js":{ALL:"",prompt:()=>"",detect:()=>""},
     "./_ted-skills.js":{names:[],SPEC:"",tools:{}}, "./_nc-tools.js":{names:[],SPEC:"",tools:{}},
     "../packages/safety/fence.js":require("../packages/safety/fence.js"),
+    "./_chat-export.js":require("../api/_chat-export.js"),
     "./_web.js":{}, "./_owners.js":{}, "./_contract-fields.js":{},
     crypto: require("crypto")
   };

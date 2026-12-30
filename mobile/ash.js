@@ -1140,7 +1140,7 @@
     return sbReady.then(function () {
       var question = String((history[history.length - 1] || {}).text || "");
       // The CRM JSON route returns authenticated tool results, file choices and resumable translation jobs.
-      if (!runtimeCfg || !runtimeCfg.available || wordInput(history) || /^\s*documents\.(?:find|list)|документ|преведи|превод|файловете/i.test(question)) return askSiteJson(history, extra);
+      if (!runtimeCfg || !runtimeCfg.available || wordInput(history) || /^\s*documents\.(?:find|list)|документ|преведи|превод|файл|pdf|docx|xlsx|pptx|csv|txt|markdown|excel|word|powerpoint/i.test(question) || /\/f\/exp[a-f0-9]{36}\./.test(String((history[history.length - 2] || {}).text || ""))) return askSiteJson(history, extra);
       return askSiteStream(history, extra).then(function (j) { return j || askSiteJson(history, extra); }, function () {
         if (!extra.taskId) return {ok:false, code:"onyx_uncertain", error:"Няма потвърждение. Проверете в CRM, преди да опитате отново."};
         return { ok: false, error: "Връзката прекъсна, докато DeepShark отговаряше. Проверете в CRM дали действието не е вече изпълнено, преди да опитате отново." }; /* задачата вече е започнала – не се изпраща втори път */
@@ -1257,8 +1257,8 @@
     });
   }
   /* Преглед на файл от чата в карта в самия прозорец на Тед (снимка, PDF, Word/Excel през вграден визуализатор) – без нова страница */
-  function isFileUrl(u) { return /imotinadezhda\.bg\/f\/|\/storage\/v1\/object\/(sign|public)\/|\/webhook\/ted-media\?|\.(pdf|jpe?g|png|webp|gif|heic|docx?|xlsx?|pptx?|txt|csv)(\?|#|&|$)/i.test(String(u || "")); }
-  function fileKind(u, name) { var s = (String(name || "") + " " + String(u || "").split("#")[0]).toLowerCase(); if (/\.(jpe?g|png|webp|gif|heic)(\b|$)/.test(s)) return "img"; if (/\.pdf(\b|$)/.test(s)) return "pdf"; if (/\.(docx?|xlsx?|pptx?)(\b|$)/.test(s)) return "doc"; return "other"; }
+  function isFileUrl(u) { return /imotinadezhda\.bg\/f\/|\/storage\/v1\/object\/(sign|public)\/|\/webhook\/ted-media\?|\.(pdf|jpe?g|png|webp|gif|heic|docx?|xlsx?|pptx?|txt|csv|md)(\?|#|&|$)/i.test(String(u || "")); }
+  function fileKind(u, name) { var s = (String(name || "") + " " + String(u || "").split("#")[0]).toLowerCase(); if (/\.(jpe?g|png|webp|gif|heic)(\b|$)/.test(s)) return "img"; if (/\.pdf(\b|$)/.test(s)) return "pdf"; if (/\.(docx|xlsx|pptx|txt|csv|md)(\b|$)/.test(s)) return "doc"; return "other"; }
   function viewFiles(items, idx) {
     if (!win || !items.length) return;
     var old = win.querySelector(".nda-view"); if (old) old.remove();
@@ -1270,9 +1270,13 @@
         '<div class="vb">' + (k === "img" ? '<img src="' + esc(f.url) + '" alt="' + esc(f.name) + '">' :
           k === "pdf" && tedPdfUrl({ href: f.url }) ? '<div class="vpdf" role="document"></div>' :
           k === "pdf" ? '<iframe src="' + esc(f.url) + '#toolbar=1&view=FitH" title="' + esc(f.name) + '"></iframe>' :
-          k === "doc" ? '<iframe src="https://docs.google.com/gview?embedded=1&url=' + encodeURIComponent(f.url) + '" title="' + esc(f.name) + '"></iframe>' :
+          k === "doc" ? '<div class="nda-local-document" role="document">Зареждане…</div>' :
           '<div class="vmsg">Този вид файл не може да се покаже тук.<br>Натиснете „Изтегли“.</div>') + "</div>" +
         (items.length > 1 ? '<div class="vnav">' + items.map(function (x, j) { return '<button type="button" data-vi="' + j + '"' + (j === idx ? ' class="on"' : "") + ">" + esc(x.name) + "</button>"; }).join("") + "</div>" : "");
+      var local = v.querySelector(".nda-local-document");
+      if (local) import("/mobile/ted-file-preview.mjs?v=1").then(function (mod) {
+        if (local.isConnected) return mod.show(local,f.url,f.name);
+      }).catch(function () { local.textContent="Прегледът не се зареди. Натиснете „Изтегли“."; });
       var pd = v.querySelector(".vpdf"); if (pd) import("/mobile/ted-png.mjs?v=3").then(function (mod) { if (pd.isConnected) mod.pages(pd, tedPdfUrl({ href: f.url })); }).catch(function () { pd.innerHTML = '<div class="vmsg">Прегледът не се зареди. Натиснете „Изтегли“.</div>'; });
       var im = v.querySelector(".vb img"); if (im) im.onerror = function () { v.querySelector(".vb").innerHTML = '<div class="vmsg">Файлът не се отвори – линкът може да е изтекъл.<br>Поискайте нов линк от DeepShark.</div>'; };
     }
@@ -1283,16 +1287,16 @@
       if (e.target.closest("[data-vnew]")) { window.open(f.url, "_blank", "noopener"); return; }
       if (e.target.closest("[data-vdl]")) {
         var href = f.url;
-        if (/\/f\//.test(href)) href += (href.indexOf("?") >= 0 ? "&" : "?") + "dl=1";
+        if (/\/(f|sm)\//.test(href)) href += (href.indexOf("?") >= 0 ? "&" : "?") + "dl=1";
         var a = document.createElement("a"); a.href = href; a.download = f.name || "file"; a.rel = "noopener"; document.body.appendChild(a); a.click(); a.remove();
       }
     };
     show(idx || 0);
   }
   function fileClick(e) {
-    var a = e.target.closest && e.target.closest("a[href]"); if (a && a.classList.contains("nda-file-get")) return; if (!a || !list || !list.contains(a) || !isFileUrl(a.href)) return;
+    var a = e.target.closest && e.target.closest("a[href]"); if (a && a.classList.contains("nda-file-get")) return; if (!a || !win || !win.contains(a) || (!(list && list.contains(a)) && !a.closest(".nda-dot-turn.a")) || !isFileUrl(a.href)) return;
     e.preventDefault();
-    var box = a.closest(".nda-m") || list, seen = {}, items = [];
+    var box = a.closest(".nda-m,.nda-dot-turn") || list, seen = {}, items = [];
     [].forEach.call(box.querySelectorAll("a[href]:not(.nda-file-get):not([download])"), function (x) {
       if (!isFileUrl(x.href) || seen[x.href]) return; seen[x.href] = 1;
       var name = x.getAttribute("data-name") || (x.classList.contains("nda-dl") ? x.textContent : "").replace(/^[\s\u{1F4C4}\u{1F5BC}\u{FE0F}\u{1F517}]+/u, "").trim();
@@ -1617,8 +1621,8 @@
   /* Снимката се показва направо в чата. Ако не се зареди, на нейно място остава линкът към нея. */
   /* файл от нашия сървър → през адреса на сайта (/sm/…), за да се отваря и показва в чата навсякъде */
   function srvUrl(u) { return String(u || "").replace(/^https:\/\/169\.58\.15\.6\/api\/v1\/site-media\/([\w-]{16,80}\.[a-z0-9]{2,5})$/i, "https://imotinadezhda.bg/sm/$1"); }
-  var DOC_KIND = { pdf: ["PDF", "PDF документ"], doc: ["DOC", "Word документ"], docx: ["DOC", "Word документ"], xls: ["XLS", "Excel таблица"], xlsx: ["XLS", "Excel таблица"], csv: ["CSV", "Таблица"], ppt: ["PPT", "Презентация"], pptx: ["PPT", "Презентация"], txt: ["TXT", "Текст"] };
-  function docExt(u, name) { var m = /\.(pdf|docx?|xlsx?|pptx?|csv|txt)(?=$|[?#])/i.exec(String(u || "").replace(/&amp;/g, "&")) || /\.(pdf|docx?|xlsx?|pptx?|csv|txt)$/i.exec(String(name || "").trim()); return m ? m[1].toLowerCase() : ""; }
+  var DOC_KIND = { pdf: ["PDF", "PDF документ"], doc: ["DOC", "Word документ"], docx: ["DOC", "Word документ"], xls: ["XLS", "Excel таблица"], xlsx: ["XLS", "Excel таблица"], csv: ["CSV", "Таблица"], ppt: ["PPT", "Презентация"], pptx: ["PPT", "Презентация"], txt: ["TXT", "Текст"], md: ["MD", "Markdown"] };
+  function docExt(u, name) { var m = /\.(pdf|docx?|xlsx?|pptx?|csv|txt|md)(?=$|[?#])/i.exec(String(u || "").replace(/&amp;/g, "&")) || /\.(pdf|docx?|xlsx?|pptx?|csv|txt|md)$/i.exec(String(name || "").trim()); return m ? m[1].toLowerCase() : ""; }
   /* истински файл в чата: вид, име, отваряне и сваляне (u и name са вече escaped) */
   function fileCard(u, name) {
     var ext = docExt(u, name), k = DOC_KIND[ext], n = String(name || "").replace(/^[\s📄🔗]+/u, "").trim();
@@ -1654,6 +1658,7 @@
       url = srvUrl(url); if (!url || seen[url] || src.indexOf(url) >= 0) return; seen[url] = 1;
       if (/^image\//.test(mime) || isPicUrl(url)) html.push(picHtml(esc(url), esc(name)));
       else if (/^audio\//.test(mime) || tedAudioUrl(url)) html.push(tedAudioSlot(url) || ('<a class="nda-dl" href="' + esc(url) + '" target="_blank" rel="noopener">' + esc(name) + "</a>"));
+      else if (docExt(url,x.name)) html.push(fileCard(esc(url),esc(x.name||"")));
       else html.push('<a class="nda-dl" href="' + esc(url) + '" target="_blank" rel="noopener">' + esc(name) + "</a>");
     }
     (Array.isArray(j && j.images) ? j.images : []).forEach(take);
@@ -3747,7 +3752,7 @@
   function boot() {
     if (booted) return; booted = true;
     var st = document.createElement("style"); st.textContent = css; document.head.appendChild(st);
-    var gptCss = document.createElement("link"); gptCss.rel = "stylesheet"; gptCss.href = "/mobile/ted-chatgpt.css?v=27chatgpt27-lg47"; document.head.appendChild(gptCss);
+    var gptCss = document.createElement("link"); gptCss.rel = "stylesheet"; gptCss.href = "/mobile/ted-chatgpt.css?v=27chatgpt27-lg48"; document.head.appendChild(gptCss);
     var m5css = document.createElement("style");
     m5css.textContent = "html body .nda-win .nda-m.a .ted-map,html body .nda-win .nda-m.a .ted-web,html body .nda-win .nda-m.a .ted-canvas{background:#ffffff!important;border:1px solid #e5e7eb!important;border-radius:14px!important;color:#0f172a!important;font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif!important;padding:12px!important}" +
       "html body .nda-win .nda-m.a .ted-web iframe{width:100%!important;min-height:290px!important;border:1px solid #e5e7eb!important;border-radius:10px!important;background:#ffffff!important}" +
@@ -3767,7 +3772,7 @@
     document.body.appendChild(fab); document.body.appendChild(win);
     list = win.querySelector(".nda-list"); menu = win.querySelector(".nda-menu"); foot = win.querySelector(".nda-foot"); if (inCrmPath()) setTimeout(function () { agentStats(); }, 1500);
     if (inCrmPath()) watchChat();
-    list.addEventListener("click", fileClick);
+    win.addEventListener("click", fileClick);
     bindRichUi(list);
     list.addEventListener('click',function(e){if(!e.target.matches('.ted-chat-img'))return;var view=document.createElement('div');view.className='ted-image-view';var img=document.createElement('img');img.src=e.target.src;img.alt=e.target.alt;var close=document.createElement('button');close.type='button';close.className='nda-x';close.setAttribute('aria-label','Затвори снимката');close.textContent='×';close.onclick=function(){view.remove();};view.appendChild(img);view.appendChild(close);win.appendChild(view);});
     document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !document.querySelector("dialog[open], [data-ted-modal]:not([hidden])") && win && !win.hidden) { var vw = win.querySelector(".nda-view,.ted-panel,.ted-image-view"); if (vw) { if(vw.closePanel)vw.closePanel();else vw.remove();e.stopImmediatePropagation(); } } });
@@ -3830,7 +3835,7 @@
       }
     }
     inboxStart();
-    var gptReady = import("/mobile/ted-chatgpt.mjs?v=27chatgpt27-lg47").then(function (gpt) {
+    var gptReady = import("/mobile/ted-chatgpt.mjs?v=27chatgpt27-lg48").then(function (gpt) {
       gpt.mountShell({ historyAction: crmThreads() ? function (name) { if (desk) desk.open(name); else api.add("a", "Историята още не е заредена."); } : null,
         win: win, token: token, prefs: prefs, savePrefs: savePrefs, closeChat: closeChat, openDotCall: openDotCall, pickChat: function () { if (foot && foot._pick) foot._pick(); }, openTedTool: openTedTool, draft: function (t) { var ta = foot && foot.querySelector("textarea"); if (ta) { ta.value = t; ta.focus(); } } });
       gpt.attachPlusMenu(win, token, function () { if (foot && foot._pick) foot._pick(); });
@@ -3842,8 +3847,8 @@
       sheet.rel="stylesheet";sheet.href="/mobile/ted-desk.css?v=27chatgpt20";
       const styled=new Promise((resolve,reject)=>{sheet.onload=resolve;sheet.onerror=reject;});
       document.head.append(sheet);
-      Promise.all([gptReady, import("/mobile/ted-desk.mjs?v=27chatgpt27-lg47"),styled]).then(function(parts){
-        var gptAgain=document.createElement("link");gptAgain.rel="stylesheet";gptAgain.href="/mobile/ted-chatgpt.css?v=27chatgpt27-lg47";document.head.appendChild(gptAgain);
+      Promise.all([gptReady, import("/mobile/ted-desk.mjs?v=27chatgpt27-lg48"),styled]).then(function(parts){
+        var gptAgain=document.createElement("link");gptAgain.rel="stylesheet";gptAgain.href="/mobile/ted-chatgpt.css?v=27chatgpt27-lg48";document.head.appendChild(gptAgain);
         desk=parts[1].mount({
           initialChatLink,win,foot,list,menu,fab,token,fmt,esc,plain,fileData,tedImages,api,BOT,prefs,VOICES,STYLES,
           inCrmPath,savePrefs,previewVoice,loadModels,curModel,n8nModelName,chatSkill,n8nSkill,N8N_MODELS,n8nModelId,

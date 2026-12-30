@@ -24,7 +24,11 @@ async function probe(ext){
  let previous="";
  for(const [step,text] of requests(ext).entries()){
   try{
-   const answer=await generate({owner,tenant:"qa-file-round-trip",text,previous});
+   const answer=await generate({owner,tenant:"qa-file-round-trip",text,previous},async o=>{
+     const result=await O.complete(o);
+     console.log("File model",ext,step,result.calls?.[0]?.function?.name||"text",String(result.text||"").replace(/https?:\S+/g,"[url]").replace(/[^\p{L}\p{N}\s.,!?:-]/gu,"").slice(0,120));
+     return result;
+   });
    const file=/\/f\/(exp[a-f0-9]{36}\.[a-z]+\?k=[a-z0-9]+\.[a-f0-9]{16})/.exec(answer);
    if(!file)throw Error("no_link");
    console.log("File test",JSON.stringify({ext,step,refs:[file[1]]}));

@@ -51,7 +51,7 @@ function base() {
 }
 const key = () => { const k = String(process.env.ONYX_API_TOKEN || "").trim(); return /^[\x21-\x7e]+$/.test(k) && k !== "CHANGE_ME" ? k : ""; };
 /* файл, който сървърът е направил (site-media): само от нашия Onyx и само по точно име */
-const media = (name) => /^[\w-]{16,80}\.(pdf|docx?|xlsx?|pptx?|csv|txt|png|jpe?g|webp|gif|mp4|webm|mov|wav|mp3|ogg|m4a)$/i.test(String(name || "")) && base() ? deps.fetch(base() + "/api/v1/site-media/" + name, { redirect: "error", signal: AbortSignal.timeout(50000) }) : Promise.resolve(null);
+const media = (name) => /^[\w-]{16,80}\.(pdf|docx?|xlsx?|pptx?|csv|txt|md|png|jpe?g|webp|gif|mp4|webm|mov|wav|mp3|ogg|m4a)$/i.test(String(name || "")) && base() ? deps.fetch(base() + "/api/v1/site-media/" + name, { redirect: "error", signal: AbortSignal.timeout(50000) }) : Promise.resolve(null);
 const ready = () => !!(base() && key());
 const isConfigured = ready;
 const list = () => ready() ? [{ id: ID, name: NAME, note: NOTE, provider: PROVIDER, vision: true, pdf: true }] : [];
