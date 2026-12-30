@@ -1,4 +1,4 @@
-/* Тед (уеб): „Добави на началния екран“ – iPhone/iPad (Safari, Chrome), Android и компютър (Chrome/Edge).
+/* DeepShark (уеб): „Добави на началния екран“ – iPhone/iPad (Safari, Chrome), Android и компютър (Chrome/Edge).
    Показва се от ⚙ → „Пълна версия“ на сайта (връзка /mobile/ted/?install=1) или сама, веднъж на 14 дни, на iPhone/iPad.
    Нищо не се изпраща никъде; помни се само „По-късно“ в този браузър. В програмата (app://) и в инсталираното приложение не се показва. */
 (function () {
@@ -23,14 +23,14 @@
       var safari = /Safari/i.test(ua) && !/CriOS|FxiOS|EdgiOS|OPiOS/i.test(ua);
       steps = "<ol><li>Натиснете " + SHARE + " <b>Споделяне</b> " + (safari ? "в лентата на Safari (долу на iPhone, горе на iPad)." : "в менюто на браузъра.") + "</li>" +
         "<li>Изберете <b>Добави към Начален екран</b> (ако не се вижда – превъртете списъка).</li>" +
-        "<li>Натиснете <b>Добави</b>. Тед се появява като приложение, без лентата на браузъра.</li></ol>";
+        "<li>Натиснете <b>Добави</b>. DeepShark се появява като приложение, без лентата на браузъра.</li></ol>";
     } else {
       steps = "<ol><li>В Chrome или Edge: меню <b>⋮</b> → <b>Инсталиране на приложение</b> (на телефон – <b>Добавяне към началния екран</b>).</li><li>Потвърдете с <b>Инсталиране</b>.</li></ol>";
     }
     var canShare = ios && typeof navigator.share === "function";
     box.innerHTML = '<button type="button" class="ted-inst-x" aria-label="Затвори">×</button>' +
-      '<h2 id="ted-inst-h">Тед на началния екран</h2>' +
-      "<p>Същият Тед, с вашия акаунт, като отделно приложение" + (ios ? " на iPhone и iPad" : "") + ".</p>" + steps +
+      '<h2 id="ted-inst-h">DeepShark на началния екран</h2>' +
+      "<p>Същият DeepShark, с вашия акаунт, като отделно приложение" + (ios ? " на iPhone и iPad" : "") + ".</p>" + steps +
       '<div class="ted-inst-row">' +
       (canShare ? '<button type="button" class="ted-inst-go" data-share>' + SHARE + " Отвори „Споделяне“</button>" : "") +
       '<button type="button" class="ted-inst-go" data-prompt hidden>Инсталирай</button>' +

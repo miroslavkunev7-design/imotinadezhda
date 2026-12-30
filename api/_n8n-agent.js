@@ -52,7 +52,7 @@ function attHint(att) {
 }
 /* качване в nd-files/ted-chat/<гггг-мм>/ с токена на служителя (същият път и права като чата в CRM) */
 async function upload(token, f) {
-  const mime = String(f.mime || ""), ext = EXT[mime] || "bin", d = new Date();
+  const mime = String(f.mime || ""), ext = EXT[mime] || ((/\.([a-z0-9]{2,5})$/i.exec(String(f.name || "")) || [])[1] || "bin").toLowerCase(), d = new Date();
   const kind = /^image\//.test(mime) ? "image" : mime === "application/pdf" ? "pdf" : /^audio\//.test(mime) ? "audio" : /^video\//.test(mime) ? "video" : "file";
   const path = "ted-chat/" + d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "/" + crypto.randomUUID() + "." + ext;
   const name = String(f.name || "").slice(0, 120) || (kind === "pdf" ? "документ.pdf" : "снимка." + ext);

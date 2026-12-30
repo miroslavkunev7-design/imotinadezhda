@@ -78,8 +78,10 @@ function createPayload(b) {
     avatar_url: clipText(b.avatar_url, 200) || undefined,
     notifications: typeof b.notifications === "boolean" ? b.notifications : undefined,
     hidden: typeof b.hidden === "boolean" ? b.hidden : undefined,
-    linked_ids: Array.isArray(b.linked_ids) ? b.linked_ids.map((x) => clipText(x, 80)).filter(Boolean).slice(0, 40) : undefined,
-    link_all: typeof b.link_all === "boolean" ? b.link_all : undefined
+    linked_ids: Array.isArray(b.linked_ids) ? b.linked_ids.map((x) => clipText(x, 80)).filter(Boolean).slice(0, 40) : Array.isArray(b.teammate_ids) ? b.teammate_ids.map((x) => clipText(x, 80)).filter(Boolean).slice(0, 40) : undefined,
+    teammate_ids: Array.isArray(b.teammate_ids) ? b.teammate_ids.map((x) => clipText(x, 80)).filter(Boolean).slice(0, 40) : Array.isArray(b.linked_ids) ? b.linked_ids.map((x) => clipText(x, 80)).filter(Boolean).slice(0, 40) : undefined,
+    link_all: typeof b.link_all === "boolean" ? b.link_all : undefined,
+    section: clipText(b.section, 80) || undefined
   };
 }
 
@@ -120,13 +122,19 @@ async function handleAgents(req, res) {
     if (!payload.to_id || !payload.text) return send(res, 400, { ok: false, error: "Липсва целеви DOT или текст." });
     return proxy(res, "agents_message", payload);
   }
-  if (b.action === "update" || b.id && (typeof b.hidden === "boolean" || b.name)) {
+  if (b.action === "delete" || b.action === "agents_delete") {
+    const idDel = clipText(b.id || b.agent_id, 80);
+    if (!idDel) return send(res, 400, { ok: false, error: "Липсва DOT." });
+    return proxy(res, "agents_delete", { id: idDel });
+  }
+  if (b.action === "update" || b.id && (typeof b.hidden === "boolean" || b.name || Array.isArray(b.linked_ids) || Array.isArray(b.teammate_ids) || typeof b.link_all === "boolean" || b.section)) {
     const payload = createPayload(b);
     if (!payload.id) return send(res, 400, { ok: false, error: "Липсва DOT." });
     return proxy(res, "agents_update", payload);
   }
   const payload = createPayload(b);
   if (!payload.name) return send(res, 400, { ok: false, error: "Въведете име на DOT." });
+  if (payload.link_all !== true) { payload.link_all = false; payload.linked_ids = payload.linked_ids || []; payload.teammate_ids = payload.teammate_ids || []; }
   return proxy(res, "agents_create", payload);
 }
 
