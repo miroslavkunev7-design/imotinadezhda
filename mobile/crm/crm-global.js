@@ -533,8 +533,10 @@
   }).catch(function () {});
 })();
 
-/* every header logo opens the public start page – phones: the mobile home, computers: the desktop site */
+/* Only the legacy chat shell retains public logo navigation. Other CRM
+   pages already have native home links handled by crm-router.js. */
 (function () {
+  if (window.NDRoutes && NDRoutes.current !== "chat") return;
   function home() { return "/"; }
   function wire() {
     [].forEach.call(document.querySelectorAll('a.logo-link, img.logo, img[src$="assets/logo-v2.png"]:not(.nb-logo):not(.kc-logo):not([data-deco])'), function (el) {

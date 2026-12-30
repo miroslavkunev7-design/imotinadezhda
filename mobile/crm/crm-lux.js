@@ -52,6 +52,13 @@
     hdr.innerHTML = '<img class="hp" src="assets/lux/hdr-photo.webp" alt="" decoding="async"><div class="hlow"></div>';
     var hw = document.createElement("div"); hw.className = "lx-hw";
     hw.innerHTML = panelSvg() + '<img class="hlogo" src="assets/logo-v2.png" alt="Недвижими имоти Надежда" decoding="async">';
+    if (window.NDRoutes && NDRoutes.current !== "chat") {
+      var home = document.createElement("a"), logo = hw.querySelector(".hlogo");
+      home.href = NDRoutes.href("nachalo");
+      home.setAttribute("aria-label", "CRM Начало");
+      logo.style.pointerEvents = "auto";
+      hw.appendChild(home).appendChild(logo);
+    }
     var act = document.createElement("div"); act.className = "hact";
     act.innerHTML =
       '<button type="button" class="hb" data-h="bell" aria-label="Известия" title="Известия"><img src="' + IC + 'header-bell.webp" alt=""><b hidden></b></button>' +
