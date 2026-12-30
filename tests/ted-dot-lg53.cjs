@@ -99,6 +99,7 @@ async function openSurface(browser, size, pagePath) {
   });
   await ctx.addInitScript((id) => {
     localStorage.setItem("nd-crm-auth", JSON.stringify({ access_token: "staff-token", refresh_token: "refresh", expires_at: Math.floor(Date.now() / 1000) + 7200, user: { id, email: "broker@example.test" } }));
+    localStorage.setItem("nd-dot-sections:" + id, JSON.stringify([{ id: "sales", name: "Продажби" }, { id: "rent", name: "Наеми" }]));
   }, uid);
   await ctx.route("**/*", (route) => {
     const req = route.request(), url = new URL(req.url());
@@ -214,6 +215,11 @@ async function glassOf(page, selector) {
         assert.ok(labels.includes("Планирана"), name + " planned missing");
         const titles = await page.locator(".nda-dot-task-copy b").allInnerTexts();
         assert.ok(titles.some((t) => t.includes("Ежедневна проверка")), titles.join(" | "));
+        assert.ok(titles.some((t) => t.includes("Yu-Gi-Oh")), titles.join(" | "));
+        assert.ok(titles.some((t) => t.includes("Проверих обявите")), titles.join(" | "));
+        assert.ok(app.calls.some((c) => c.method === "GET" && c.path.endsWith("/" + DOT_A + "/activity")), name + " activity was not loaded");
+        assert.ok(app.calls.some((c) => c.method === "GET" && c.path.endsWith("/" + DOT_A + "/history")), name + " history was not loaded");
+        assert.ok(app.calls.some((c) => c.method === "GET" && /\/tasks\/task-ads\/runs$/.test(c.path)), name + " runs were not loaded");
         const glass = await glassOf(page, ".nda-dot-tasksheet-card");
         assert.match(String(glass.backdrop), /blur/, name + " sheet is not frosted");
         assert.ok(glass.width > (tag === "desktop" ? 300 : 300));
@@ -229,6 +235,9 @@ async function glassOf(page, selector) {
         assert.match(await page.locator("[data-task-reply] input").getAttribute("placeholder"), /Отговор до Имоти Надежда/);
         await page.locator("[data-tl-more]").click();
         assert.match(await page.locator(".nda-dot-timeline").innerText(), /Старт на проверката/);
+        await page.locator("[data-tl-step='1']").click();
+        await page.locator("[data-tl-step='1']").click();
+        assert.match(await page.locator(".nda-dot-timeline").innerText(), /Старт на проверката/);
         await page.screenshot({ path: path.join(OUT, tag + "-" + name + "-screen2.png") });
         await page.locator("[data-task-reply] input").fill("Провери още веднъж обявите.");
         await page.locator("[data-task-reply]").evaluate((form) => form.requestSubmit());
@@ -239,14 +248,35 @@ async function glassOf(page, selector) {
         assert.equal(sent.channel, "dot");
         await page.locator("[data-sheet-back]").click();
         await page.waitForSelector("[data-task-open='task-ads']");
+        await page.locator("[data-task-open^='hist-']").first().click();
+        await page.waitForSelector(".nda-dot-progress h3");
+        assert.match(await page.locator(".nda-dot-task-detail-head").innerText(), /Проверих обявите/);
+        await page.locator("[data-sheet-back]").click();
+        await page.waitForSelector("[data-task-open='task-ads']");
+        const beforeRefresh = app.calls.filter((c) => c.method === "GET" && c.path.endsWith("/" + DOT_A + "/tasks")).length;
+        await page.locator("[data-sheet-more]").click();
+        await page.locator("[data-menu-act='refresh']").click();
+        await page.waitForSelector("[data-task-open='task-ads']");
+        assert.ok(app.calls.filter((c) => c.method === "GET" && c.path.endsWith("/" + DOT_A + "/tasks")).length > beforeRefresh, name + " refresh did not reload tasks");
+        await page.locator("[data-sheet-more]").click();
+        await page.locator("[data-menu-act='edit']").click();
+        await page.waitForSelector("[data-dot-edit]");
+        await page.locator("[data-dot-back]").click();
+        await page.waitForSelector("[data-dot-avatar]");
+        await page.locator("[data-dot-avatar]").click();
+        await page.waitForSelector("[data-task-open='task-ads']");
         await page.locator("[data-sheet-edit]").click();
         await page.waitForSelector("[data-dot-edit]");
         await page.locator("[data-dot-edit] [name=name]").fill("Имоти Надежда · обновено");
         await page.locator("[data-dot-edit] [name=instructions]").fill("Пиши кратко на български.");
         await page.locator("[data-dot-edit]").evaluate((form) => form.requestSubmit());
         await page.locator("[data-edit-status]").filter({ hasText: "Записано." }).waitFor();
+        await page.locator("select[data-section]").selectOption("rent");
+        await page.locator("[data-peer-link='" + DOT_B + "']").uncheck();
         assert.ok(app.calls.some((c) => c.body && c.body.action === "update" && c.body.name === "Имоти Надежда · обновено"));
         assert.ok(app.calls.some((c) => c.method === "PUT" && /\/instructions$/.test(c.path)));
+        assert.ok(app.calls.some((c) => c.body && c.body.action === "update" && c.body.section === "rent"));
+        assert.ok(app.calls.some((c) => c.body && c.body.action === "update" && Array.isArray(c.body.linked_ids) && !c.body.linked_ids.includes(DOT_B)));
         await page.locator("[data-dot-back]").click();
         await page.waitForSelector("[data-dot-avatar]");
         if (name === "crm-chat" && tag === "mobile") {
@@ -270,6 +300,10 @@ async function glassOf(page, selector) {
     await empty.page.locator("[data-new-task]").click();
     await empty.page.waitForTimeout(400);
     assert.ok(empty.calls.some((c) => c.method === "POST" && c.path.endsWith("/tasks") && c.payload && c.payload.title === "Нова проверка"));
+    await empty.page.locator("[data-sheet-more]").click();
+    await empty.page.locator("[data-menu-act='delete']").click();
+    await empty.page.waitForSelector(".nda-mydots h1");
+    assert.ok(empty.calls.some((c) => c.body && c.body.action === "delete" && c.body.id === DOT_B));
     await empty.ctx.close();
   } finally {
     await browser.close();

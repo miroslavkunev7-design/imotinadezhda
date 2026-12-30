@@ -156,6 +156,23 @@ async function loadBundle(token, agent) {
       icon: iconFor(title, "activity")
     });
   });
+  history.slice(0, 24).forEach((msg) => {
+    const text = textOf(msg);
+    if (!text) return;
+    const role = String(msg.role || msg.author || msg.sender || "").toLowerCase();
+    const mine = role === "user" || role === "u" || role === "human";
+    items.push({
+      kind: "history",
+      id: "hist-" + String(msg.id || msg.message_id || clip(text, 24) + atOf(msg)),
+      title: clip(text, 80),
+      status: mine ? STATUS.progress : STATUS.done,
+      at: atOf(msg) || Date.now(),
+      summary: clip(text, 88),
+      message: msg,
+      runs: [],
+      icon: mine ? "↩" : "◉"
+    });
+  });
   items.sort((a, b) => (b.at || 0) - (a.at || 0));
   const failed = [tasksJ, activityJ, historyJ].find((j) => j && j.ok === false);
   return {
@@ -219,8 +236,11 @@ function promptNewTask() {
 
 function timelineSteps(item, extraNotes) {
   const steps = [];
-  const started = atOf(item.task || item.event) || item.at;
-  steps.push({ done: true, title: "Задачата е стартирана", at: started, detail: "" });
+  const started = atOf(item.task || item.event || item.message) || item.at;
+  const startTitle = item.kind === "history"
+    ? (String((item.message && (item.message.role || item.message.author)) || "").toLowerCase() === "user" ? "Съобщението е изпратено" : "DOT отговори")
+    : item.kind === "activity" ? "Активността е записана" : "Задачата е стартирана";
+  steps.push({ done: true, title: startTitle, at: started, detail: item.kind === "task" ? "" : (item.summary || "") });
   const runs = (item.runs || []).slice().sort((a, b) => atOf(a) - atOf(b));
   runs.forEach((run, i) => {
     const st = classifyStatus(item.task || {}, run);
@@ -238,22 +258,30 @@ function timelineSteps(item, extraNotes) {
   if (item.kind === "activity" && item.event) {
     steps.push({ done: true, title: item.event.event_type || item.event.kind || "Активност", at: item.at, detail: textOf(item.event) });
   }
+  if (item.kind === "history" && item.message) {
+    steps.push({ done: true, title: "Съдържание", at: item.at, detail: textOf(item.message) });
+  }
   return steps;
 }
 
-function paintTimeline(host, item, notes, expanded) {
+function paintTimeline(host, item, notes, expanded, openSteps) {
   const steps = timelineSteps(item, notes);
   const first = steps[0];
   const rest = steps.slice(1);
   const visible = expanded ? rest : [];
+  const opened = openSteps || {};
+  const stepBtn = (step, idx, showDetail) =>
+    '<button type="button" class="nda-dot-tl-hit" data-tl-step="' + idx + '"><b>' + esc(step.title) + "</b><time>" + esc(stampStep(step.at)) + "</time>" +
+    (showDetail && step.detail ? "<p>" + esc(step.detail) + "</p>" : "") + "</button>";
   let html = '<section class="nda-dot-progress"><h3>Напредък</h3><ol class="nda-dot-timeline">';
-  html += '<li class="nda-dot-tl-item done"><i aria-hidden="true"></i><div><b>' + esc(first.title) + "</b><time>" + esc(stampStep(first.at)) + "</time></div></li>";
+  html += '<li class="nda-dot-tl-item done"><i aria-hidden="true"></i>' + stepBtn(first, 0, !!opened[0] || !!first.detail) + "</li>";
   if (!expanded && rest.length) {
     html += '<li class="nda-dot-tl-item more"><i aria-hidden="true"></i><button type="button" data-tl-more>Вижте повече</button></li>';
   }
-  visible.forEach((step) => {
-    html += '<li class="nda-dot-tl-item' + (step.done ? " done" : "") + '"><i aria-hidden="true"></i><div><b>' + esc(step.title) + "</b><time>" + esc(stampStep(step.at)) + "</time>" +
-      (step.detail ? "<p>" + esc(step.detail) + "</p>" : "") + "</div></li>";
+  visible.forEach((step, i) => {
+    const idx = i + 1;
+    html += '<li class="nda-dot-tl-item' + (step.done ? " done" : "") + '"><i aria-hidden="true"></i>' +
+      stepBtn(step, idx, expanded || !!opened[idx]) + "</li>";
   });
   if (expanded && rest.length) {
     html += '<li class="nda-dot-tl-item more"><i aria-hidden="true"></i><button type="button" data-tl-less>Скрийте подробностите</button></li>';
@@ -346,7 +374,7 @@ async function paintDetail(win, token, ctx, agent, hooks, item) {
   const st = item.status || STATUS.planned;
   const summary = item.task
     ? (item.runs?.[0] && textOf(item.runs[0])) || item.task.criteria || item.summary || item.title
-    : (item.summary || textOf(item.event) || item.title);
+    : (item.summary || textOf(item.event) || textOf(item.message) || item.title);
   box.innerHTML = '<div class="nda-dot-tasksheet-scrim" data-sheet-scrim></div>' +
     '<div class="nda-dot-tasksheet-card nda-dot-task-detail" role="dialog" aria-modal="true" aria-label="' + esc(item.title) + '">' +
     '<header class="nda-dot-tasksheet-top">' +
@@ -365,8 +393,9 @@ async function paintDetail(win, token, ctx, agent, hooks, item) {
     '<button type="button" class="nda-dot-task-mic" data-reply-mic aria-label="Гласово съобщение"><img src="/mobile/assets/dot/composer-mic-icon.png" alt=""></button>' +
     '<button type="submit" class="nda-dot-task-send" data-reply-send aria-label="Изпрати">↑</button></form>' +
     '<div class="nda-dot-task-menu" data-task-menu hidden></div></div>';
-  let expanded = false;
-  paintTimeline(box, item, notes, expanded);
+  let expanded = notes.length > 0;
+  const openSteps = win._dotTaskOpenSteps?.[notesKey] || {};
+  paintTimeline(box, item, notes, expanded, openSteps);
   const refreshDetail = async () => {
     if (item.kind === "task" && item.id) {
       const runsJ = await dotApi(token, "GET", "/api/dot/" + encodeURIComponent(dotApiId(agent)) + "/tasks/" + encodeURIComponent(item.id) + "/runs");
@@ -374,6 +403,11 @@ async function paintDetail(win, token, ctx, agent, hooks, item) {
       const last = item.runs[0] || {};
       item.status = classifyStatus(item.task || {}, last);
       item.summary = taskSummary(item.task || {}, last);
+    } else {
+      const bundle = await loadBundle(token, agent);
+      win._dotTaskBundle = bundle;
+      const fresh = (bundle.items || []).find((it) => it.id === item.id);
+      if (fresh) Object.assign(item, fresh);
     }
     paintDetail(win, token, ctx, agent, hooks, item);
   };
@@ -399,8 +433,17 @@ async function paintDetail(win, token, ctx, agent, hooks, item) {
     };
   };
   box.querySelector("[data-progress]").onclick = (e) => {
-    if (e.target.closest("[data-tl-more]")) { expanded = true; paintTimeline(box, item, win._dotTaskNotes[notesKey] || [], true); }
-    if (e.target.closest("[data-tl-less]")) { expanded = false; paintTimeline(box, item, win._dotTaskNotes[notesKey] || [], false); }
+    const liveNotes = win._dotTaskNotes[notesKey] || [];
+    if (e.target.closest("[data-tl-more]")) { expanded = true; paintTimeline(box, item, liveNotes, true, win._dotTaskOpenSteps?.[notesKey] || {}); }
+    if (e.target.closest("[data-tl-less]")) { expanded = false; paintTimeline(box, item, liveNotes, false, win._dotTaskOpenSteps?.[notesKey] || {}); }
+    const step = e.target.closest("[data-tl-step]");
+    if (step) {
+      const idx = step.getAttribute("data-tl-step");
+      win._dotTaskOpenSteps ||= {};
+      const map = win._dotTaskOpenSteps[notesKey] ||= {};
+      map[idx] = !map[idx];
+      paintTimeline(box, item, liveNotes, expanded, map);
+    }
   };
   const form = box.querySelector("[data-task-reply]");
   const input = form.reply;
@@ -412,7 +455,7 @@ async function paintDetail(win, token, ctx, agent, hooks, item) {
     const at = Date.now();
     const list = win._dotTaskNotes[notesKey] ||= [];
     list.push({ role: "u", text, at });
-    paintTimeline(box, item, list, true);
+    paintTimeline(box, item, list, true, win._dotTaskOpenSteps?.[notesKey] || {});
     const result = await hooks.sendReply?.(text, item);
     delete form.dataset.busy;
     if (!result || result.ok === false) {
@@ -420,7 +463,12 @@ async function paintDetail(win, token, ctx, agent, hooks, item) {
     } else {
       list.push({ role: "a", text: result.text || result.reply || "", at: Date.now() });
     }
-    paintTimeline(box, item, list, true);
+    paintTimeline(box, item, list, true, win._dotTaskOpenSteps?.[notesKey] || {});
+    if (item.kind === "task" && item.id) {
+      const runsJ = await dotApi(token, "GET", "/api/dot/" + encodeURIComponent(dotApiId(agent)) + "/tasks/" + encodeURIComponent(item.id) + "/runs");
+      item.runs = rowsOf(runsJ, ["runs", "items", "history"]).slice().sort((a, b) => atOf(b) - atOf(a));
+      paintTimeline(box, item, list, true, win._dotTaskOpenSteps?.[notesKey] || {});
+    }
   };
   form.onsubmit = (e) => { e.preventDefault(); sendNow(); };
   form.querySelector("[data-reply-plus]").onclick = () => input.focus();
