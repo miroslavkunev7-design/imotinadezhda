@@ -2,6 +2,7 @@
 const storage=require("./_chat-export-store");
 const {normalized,render}=require("./_chat-render");
 const onyx=require("./_onyx");
+const layout=require("./_chat-layout");
 
 function intent(text,previous){
   const q=String(text||"").trim();
@@ -88,15 +89,20 @@ async function compose(text,ext,prior,complete){
   const example=n&&n<25?" Изисканите "+n+" секции трябва да са в ЕДИН масив. Формат "+JSON.stringify({title:"Заглавие",sections:Array.from({length:n},(_,i)=>({title:"Част "+(i+1),lines:["данни"]}))}):"";
   const messages=[{role:"system",content:instructions(ext,prior)+example},
     {role:"user",content:"Подреди данните като JSON по зададената схема. Върни само JSON.\n"+JSON.stringify({request:dataRequest(text),source:prior?.source})}];
-  const r=await complete({messages,effort:"light",temperature:0,timeoutMs:80000,maxTokens:5100});
-  if(r.cut)throw Error("model_content");
-  const arg=r.text||"";
-  let obj;
-  try{obj=typeof arg==="string"?JSON.parse(arg.slice(arg.indexOf("{"),arg.lastIndexOf("}")+1)):arg;}
-  catch{throw Error("model_json");}
+  let obj=prior?.ext===ext?layout.revise(text,prior.source):null;
+  if(!prior&&["xlsx","csv"].includes(ext))obj=layout.specifiedTable(text);
+  if(!prior&&ext==="pptx")obj=layout.specifiedSlides(text);
+  if(!obj){
+    const r=await complete({messages,effort:"light",temperature:0,timeoutMs:80000,maxTokens:5100});
+    if(r.cut)throw Error("model_content");
+    const arg=r.text||"";
+    try{obj=JSON.parse(arg.slice(arg.indexOf("{"),arg.lastIndexOf("}")+1));}
+    catch{throw Error("model_json");}
+  }
   if(ext==="csv"||ext==="xlsx")obj=arrangeTable(obj,text,prior);
   const doc=normalized(obj,ext);
   if(n&&doc.sections.length!==n)throw Error("structure");
+  if(doc.rows?.some(r=>r.includes(""))&&/формул|изчисли/iu.test(text))throw Error("structure");
   if(prior?.ext===ext){
     const src=prior.source;
     if(JSON.stringify(doc)===JSON.stringify(src))throw Error("unchanged");

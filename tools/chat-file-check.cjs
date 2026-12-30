@@ -46,7 +46,7 @@ async function probe(ext){
  return true;
 }
 async function run(){
- const list=["pptx","xlsx","csv"];
+ const list=["pptx","xlsx","csv","docx","pdf","txt","md"];
  if(!O.ready())return;
  async function worker(){while(list.length)if(!await probe(list.shift())){list.length=0;break;}}
  await Promise.all([worker(),worker()]);

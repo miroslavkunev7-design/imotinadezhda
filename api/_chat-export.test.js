@@ -77,3 +77,14 @@ test("incomplete presentations fail before a file is published",async()=>{
   const {compose}=require("./_chat-export");
   await assert.rejects(compose("Направи .pptx с три слайда","pptx",null,async()=>({text:JSON.stringify(source)})),/structure/);
 });
+test("structured instructions work with other fields, rates, column orders and slide topics",async()=>{
+  const {compose}=require("./_chat-export");
+  const noModel=()=>assert.fail("Exact inputs should not require model inference");
+  const first=await compose("Направи Excel с колони Град, Сума, Имот, Отстъпка. В D2 използвай формула за 2.5% от сумата в B2. Имот K44, град Велико Търново, сума 225000 евро.","xlsx",null,noModel);
+  const updated=await compose("Промени сумата на 210000 евро.","xlsx",{ext:"xlsx",source:first},noModel);
+  assert.deepEqual(updated.rows[1],["Велико Търново",210000,"K44","=B2*2.5%"]);
+  assert.equal(scalar(updated.rows,updated.rows[1][3]).result,5250);
+  const slides=await compose("Върни PowerPoint с три слайда. Слайд 1 за града, слайд 2 за площта, слайд 3 за наема. Град Сливен, площ 40 м², наем 420 евро.","pptx",null,noModel);
+  assert.equal(slides.sections.length,3);
+  assert.match(slides.sections[2].lines[0],/420 евро/);
+});
