@@ -1,11 +1,14 @@
 <!DOCTYPE html>
-<html lang="bg"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<html lang="bg"><head><meta charset="utf-8">
+<link rel="preload" as="script" href="/mobile/crm/assets/vendor/supabase.js">
+<script src="crm-session.js"></script>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#68071f"><meta name="color-scheme" content="light">
 
 <title>Клиентско досие · Имоти Надежда</title><style>*{box-sizing:border-box}
 :root{--ink:#660f1c;--ruby:#870e2d;--red:#910326;--gold:#dcc193;--cream:#fffaf4;--text:#312322;--headline:"PT Serif",Georgia,serif;--body:"Roboto Condensed",Arial,sans-serif}
 html{min-height:100%;-webkit-text-size-adjust:100%;text-size-adjust:100%;background:#faf6f0;color:var(--text);font-family:var(--body)}
-body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 50% 30%,#fffdf9 12%,#f6efe5 70%,#ebddd0 100%) fixed}
+body{margin:0;min-height:100dvh;background:radial-gradient(ellipse at 50% 30%,#fffdf9 12%,#f6efe5 70%,#ebddd0 100%) fixed}
 button,a,select,input{font:inherit;-webkit-tap-highlight-color:transparent}
 button,a,select{cursor:pointer;touch-action:manipulation}
 button{color:inherit;border:0;padding:0;background:transparent}
@@ -326,7 +329,7 @@ dialog .upload span{font-size:14px}
 body{background:#f4e9dc}
 html{scroll-padding-bottom:calc(var(--foot) + 10px);scroll-padding-top:8px}
 #root{width:100%;margin:0;padding:0}
-main.shell{min-height:100vh;padding:0 0 calc(var(--foot) + 18px);border:none;box-shadow:none;background:linear-gradient(104deg,#ecdacc 0,#fffaf4 24%,#fffdf9 68%,#f1dfd1 100%);border-radius:0}
+main.shell{min-height:100dvh;padding:0 0 calc(var(--foot) + 18px);border:none;box-shadow:none;background:linear-gradient(104deg,#ecdacc 0,#fffaf4 24%,#fffdf9 68%,#f1dfd1 100%);border-radius:0}
 .page{container-type:normal;max-width:none;width:100%;margin:0}
 .na-header{position:relative;z-index:3;color:#fffbef;padding-top:env(safe-area-inset-top,0px);background:radial-gradient(ellipse at 64% -50%,#c9495c,transparent 50%),radial-gradient(ellipse at 70% 180%,#bd334a,transparent 55%),linear-gradient(157deg,#5b021b 14%,#8d1530 46%,#670a23 72%,#500419);border-bottom:1px solid #e8c089;box-shadow:0 2px 5px #48051f26}
 .na-strip{height:clamp(50px,13vw,73px);display:flex;align-items:center;justify-content:space-between;margin:auto;max-width:1140px}
@@ -919,7 +922,7 @@ html{scroll-padding-top:calc(var(--pick-top) + 6px)}
 .pick-menu{
  position:absolute;z-index:11;inset:calc(100% + 8px) var(--pick-pad) auto auto;
  width:min(calc(100vw - 2 * var(--pick-pad)),444px);
- margin:0;padding:0;max-height:calc(100vh - var(--pick-top) - var(--foot) - 12px);
+ margin:0;padding:0;max-height:calc(100dvh - var(--pick-top) - var(--foot) - 12px);
  max-height:min(720px,calc(100dvh - var(--pick-top) - var(--foot) - 12px));max-width:none;
  display:flex;flex-direction:column;overflow:hidden;
  border:1px solid #d5b080;border-radius:17px;background:#fffbf5;color:var(--ink);
@@ -1355,7 +1358,7 @@ html:has(.nd-mast),body:has(.nd-mast){background-color:#49091d;overscroll-behavi
 @media(max-width:305px){.doc-find{font-size:0}.doc-find svg{width:20px;height:20px}}
 
 /* The ink panorama belongs to the empty state only. It stays clear of the copy. */
-main.shell.doc-start{display:flex;flex-direction:column;min-height:100vh;min-height:100dvh;padding:0 0 var(--foot)}
+main.shell.doc-start{display:flex;flex-direction:column;min-height:100dvh;padding:0 0 var(--foot)}
 .doc-start>.page{flex:1 0 auto;display:flex;flex-direction:column}
 .doc-start>.page>.na-tabs,.doc-start>.page>.doc-tools{flex:none}
 .doc-start .empty-work{
@@ -5280,7 +5283,7 @@ html:has(.nd-mast),body:has(.nd-mast){background-color:#49091d;overscroll-behavi
 @media(max-width:305px){.doc-find{font-size:0}.doc-find svg{width:20px;height:20px}}
 
 /* The ink panorama belongs to the empty state only. It stays clear of the copy. */
-main.shell.doc-start{display:flex;flex-direction:column;min-height:100vh;min-height:100dvh;padding:0 0 var(--foot)}
+main.shell.doc-start{display:flex;flex-direction:column;min-height:100dvh;padding:0 0 var(--foot)}
 .doc-start>.page{flex:1 0 auto;display:flex;flex-direction:column}
 .doc-start>.page>.na-tabs,.doc-start>.page>.doc-tools{flex:none}
 .doc-start .empty-work{

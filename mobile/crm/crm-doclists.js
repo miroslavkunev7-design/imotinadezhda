@@ -346,7 +346,7 @@
       w.document.title = list[idx].name || "Документ";
       var el = w.document.createElement(kind === "image" ? "img" : "iframe");
       w.document.body.style.margin = "0";
-      el.style.cssText = "display:block;width:100%;height:100vh;object-fit:contain;border:0";
+      el.style.cssText = "display:block;width:100%;height:100dvh;object-fit:contain;border:0";
       if (kind === "image" || kind === "pdf") el.src = preview;
       else {
         // Printing needs a same-origin frame with modals. Scripts stay disabled.

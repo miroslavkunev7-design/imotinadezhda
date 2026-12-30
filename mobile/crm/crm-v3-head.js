@@ -25,17 +25,6 @@
     put(cv,'--crm-height',localH+'px');
     put(cv,'--crm-start',localH+'px');
     put(cv,'--hh',localH+'px');
-    // Началото подрежда плочките с абсолютни позиции на телефон и таблет.
-    // Местим ги заедно със стъкления панел до долния ръб на новата шапка.
-    if(document.body.classList.contains('nd-dashboard') && !$root.classList.contains('desk')){
-      var first=cv.querySelector('.tile[data-row="1"]'), rows=cv.querySelectorAll('.panel[data-row]');
-      if(first && rows.length) {
-        var shift=localH+26-first.offsetTop, last=rows[rows.length-1];
-        put(cv,'--nh-shift',shift+'px');
-        // Резервираме само действителната височина след преместването.
-        put(cv.parentElement,'--nh-end',(last.offsetTop+last.offsetHeight+shift+26)*zoom+'px');
-      }
-    }
   }
   // Existing CRM pages use zoomed design canvases, some with a second scaled grid.
   var groups='.cgrid,.fcards,.plist,.irw,#bgrid,#olist,#nc-main,#g-deals .ndsec,.ndq-l,#k-up,.nc-pgrid,.nc-cards,.nc-plist,#nd-f-body .ct-related,#g-contracts';
@@ -78,7 +67,7 @@
       pending=requestAnimationFrame(function(){pending=0;run()});
     }
     run();
-    watchCards(cv);
+    if (!document.body.classList.contains('nd-dashboard')) watchCards(cv);
     // При завъртане и Split View страницата и страничното меню могат
     // да променят мащаба и отстъпа след resize, без нов размер на платното.
     if (window.ResizeObserver) {
@@ -91,7 +80,7 @@
       geometry.observe(cv,{attributes:true,attributeFilter:['style','class']});
       geometry.observe($root,{attributes:true,attributeFilter:['class']});
     }
-    addEventListener('resize',run);
+    addEventListener('resize',settle);
     addEventListener('orientationchange',settle);
     if(window.visualViewport)window.visualViewport.addEventListener('resize',settle);
     addEventListener('pageshow',run);

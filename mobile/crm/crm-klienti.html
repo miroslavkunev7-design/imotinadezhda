@@ -2,12 +2,12 @@
 <html lang="bg">
 <head>
 <meta charset="utf-8">
+<link rel="preload" as="script" href="/mobile/crm/assets/vendor/supabase.js">
+<script src="crm-session.js"></script>
+
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <script src="crm-zoomfix.js"></script>
 <meta name="theme-color" content="#4a0f18">
-<link rel="expect" href="#page-ready" blocking="render">
-<style>html:not(.ready) #stage{opacity:0}html.ready #stage{transition:opacity .18s ease}
-</style>
 <title>Клиенти · Имоти Надежда</title>
 
 <style>
@@ -298,7 +298,7 @@ html.locked,html.locked body{overflow:hidden}
 
 /* ================= DESKTOP (same file, same sections, same order) ================= */
 html.desk,html.desk body{height:100%;overflow:hidden}
-html.desk #stage{height:100vh;padding-bottom:0!important;overflow:hidden}
+html.desk #stage{height:100dvh;padding-bottom:0!important;overflow:hidden}
 html.desk .status,html.desk .home-ind,html.desk .dock-bg{display:none}
 html.desk .ctop{width:100%}
 html.desk .flow{display:grid;grid-auto-flow:column;grid-template-rows:auto auto;grid-template-columns:1000px 1000px;column-gap:var(--G,24px);padding:16px 0 0 var(--xL,24px)}
@@ -324,16 +324,7 @@ html.desk .m-notes .mribbon{width:702px}
 html.desk .m-notes .ntext{min-height:230px;height:max(230px,calc(var(--mcvH,1420px) - var(--ntop,960px) - 230px))}
 @media (hover:hover){button:hover{filter:brightness(1.06)}.ma:hover,.fcell:hover{transform:translateY(-2px);transition:transform .18s}}
 
-/* ================= SMOOTH PAGE-TO-PAGE TRANSITION (shared by all CRM pages) ================= */
-@view-transition{navigation:auto}
 body{background:#efc19c}
-::view-transition-old(root){animation:crmOut .22s ease both}
-::view-transition-new(root){animation:crmIn .36s cubic-bezier(.2,.7,.2,1) both}
-@keyframes crmOut{to{opacity:0}}
-@keyframes crmIn{from{opacity:0;transform:translateY(10px)}}
-html.no-vt #stage{animation:crmIn .34s cubic-bezier(.2,.7,.2,1) both}
-html.leaving #stage{opacity:0;transform:translateY(-6px);transition:opacity .17s ease,transform .17s ease}
-@media (prefers-reduced-motion:reduce){::view-transition-old(root),::view-transition-new(root),html.no-vt #stage{animation:none}html.leaving #stage{transition:none}}
 .bank-ov{position:fixed;inset:0;z-index:80;background:rgba(40,5,12,.5);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);opacity:0;transition:opacity .22s}
 .bank-ov.show{opacity:1}.bank-ov[hidden]{display:none}
 .bank-ov iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:transparent}
@@ -1314,7 +1305,6 @@ body #stage#stage #canvas#canvas .flow::before,body #stage#stage #canvas#canvas 
 })();
 </script>
 <script>document.documentElement.classList.add("ready")</script>
-<div id="page-ready" hidden></div>
 <script src="crm-v3-head.js?v=20261217h1"></script>
 </body>
 </html>

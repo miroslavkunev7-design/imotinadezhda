@@ -1527,7 +1527,7 @@ html body.nd-firms #canvas .olist .empty {background:var(--nd-silk),url(assets/a
 }
 
 @media screen {
-html:not(.desk) body.nd-firms #canvas{min-height:var(--firm-min,100vh)!important}
+html:not(.desk) body.nd-firms #canvas{min-height:var(--firm-min,100dvh)!important}
 html.desk body.nd-firms #canvas :is(#olist,#odet){max-height:calc(var(--lh,800px) - 102px)!important;overflow-y:auto!important}
 html body.nd-firms #canvas .otools .o-q input{font-size:30px!important}
 }
