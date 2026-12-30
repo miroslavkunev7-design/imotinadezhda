@@ -821,8 +821,7 @@ module.exports = async (req, res) => {
   if (b.action === "n8n_inbox") {
     if (/^off$/i.test(String(process.env.N8N_INBOX_URL || "").trim())) return send(res, 200, { ok: true, items: [], disabled: true });
     const inbox = await N8N.inbox(token).catch(() => ({ ok: false, status: 502 }));
-    if (inbox.status === 401 || inbox.status === 403) return send(res, 200, { ok: true, items: [], disabled: true });
-    if (inbox.status === 404) return send(res, inbox.status, { ok: false });
+    if (inbox.status === 401 || inbox.status === 403 || inbox.status === 404) return send(res, 200, { ok: true, items: [], disabled: true });
     if (!inbox.ok) return send(res, inbox.status || 502, { ok: false });
     return send(res, 200, inbox.json && typeof inbox.json === "object" ? inbox.json : { ok: true, items: [] });
   }

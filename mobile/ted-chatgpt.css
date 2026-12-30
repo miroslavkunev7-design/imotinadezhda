@@ -12431,22 +12431,29 @@ html body .nda-win .nda-tabdock button.on .nda-tabdock-cap {
   }
 }
 
-html body .nda-win.nda-dot-open .nda-h,
 html body .nda-win.nda-dot-open .nda-home,
 html body .nda-win.nda-dot-open .nda-list,
-html body .nda-win.nda-dot-open .nda-foot,
-html body .nda-win.nda-dot-open .nda-jump,
-html body .nda-win.nda-dot-open .nda-disclaimer {
+html body .nda-win.nda-dot-open .nda-jump {
   display: none !important;
 }
+html body .nda-win.nda-dot-open.nda-subpage .nda-h,
+html body .nda-win.nda-dot-open .nda-h {
+  display: flex !important;
+}
+html body .nda-win.nda-dot-open.nda-subpage .nda-foot,
+html body .nda-win.nda-dot-open .nda-page:not([hidden]) ~ .nda-foot,
+html body .nda-win.nda-dot-open .nda-foot {
+  display: block !important;
+}
+html body .nda-win.nda-dot-open .nda-disclaimer { display: block !important; }
 html body .nda-win.nda-gpt.nda-dot-open,
 html body .nda-win.nda-dot-open .nda-main,
 html body .nda-win .nda-page.nda-dot-sapphire-page,
 html body .nda-win.nda-gpt .nda-main:has(.nda-dot-sapphire-page:not([hidden])) {
-  background-color: #071748 !important;
-  background-image: url("/mobile/assets/dot/wallpaper-clean-852x1846.webp") !important;
+  background-color: #07122e !important;
+  background-image: url("/mobile/crm/assets/twilight-villa-pool.webp") !important;
   background-size: cover !important;
-  background-position: center center !important;
+  background-position: center 42% !important;
   background-repeat: no-repeat !important;
   color: #f9fbff !important;
 }
@@ -12758,6 +12765,8 @@ html body .nda-win .nda-mydots {
   box-sizing: border-box;
   color: #f9fbff;
   font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  overflow: hidden;
+  min-height: 0;
 }
 html body .nda-win .nda-mydots-top {
   display: flex;
@@ -12803,8 +12812,12 @@ html body .nda-win .nda-mydots-hidden-list {
   backdrop-filter: blur(16px) saturate(135%);
   -webkit-backdrop-filter: blur(16px) saturate(135%);
   box-shadow: inset 0 1px 5px rgba(255, 255, 255, 0.22), 0 8px 22px rgba(4, 17, 51, 0.28);
-  overflow: hidden;
+  overflow: auto;
   max-height: none;
+}
+html body .nda-win .nda-mydots-card {
+  flex: 1 1 auto;
+  min-height: 0;
 }
 html body .nda-win .nda-mydots-row {
   width: 100%;
@@ -12861,7 +12874,7 @@ html body .nda-win .nda-mydots-empty {
 }
 html body .nda-win .nda-mydots-hidden {
   align-self: flex-start;
-  margin: 8px 6px 0;
+  margin: 14px 6px 10px;
   border: 0;
   background: transparent !important;
   color: #f9fbff !important;
@@ -12871,11 +12884,13 @@ html body .nda-win .nda-mydots-hidden {
   align-items: center;
   gap: 6px;
   padding: 0;
+  flex: none;
 }
 html body .nda-win .nda-mydots-hidden img { width: 12px; height: 16px; object-fit: contain; }
-html body .nda-win .nda-mydots-hidden-list { margin-top: 8px; max-height: 160px; }
+html body .nda-win .nda-mydots-hidden-list { margin: 0 0 12px; max-height: min(140px, 22vh); flex: none; overflow: auto; }
 html body .nda-win .nda-mydots-search {
-  margin-top: auto;
+  margin-top: 12px;
+  flex: none;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -14437,7 +14452,83 @@ html body .nda-win .nda-dot-delete { min-height: 44px; border: 0; border-radius:
   html body .nda-win .nda-view .vh button {justify-content:center; min-height:40px;}
 }
 
-/* v=27chatgpt27-lg50 — sent image thumbs, file cards, generating shimmer */
+/* v=27chatgpt27-lg51 — compact pre-send thumbs, hidden tool names, DOT spacing */
+html body .nda-win .nda-files {
+  padding: 8px 12px 6px !important;
+  display: flex !important;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: flex-end;
+}
+html body .nda-win .nda-files .ted-file {
+  position: relative;
+  display: inline-flex !important;
+  align-items: flex-end;
+  gap: 8px;
+  max-width: 100%;
+  padding: 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+}
+html body .nda-win .nda-files .ted-file img,
+html body .nda-win.nd-lux .nda-files .ted-file img {
+  width: 64px !important;
+  height: 64px !important;
+  object-fit: cover !important;
+  border-radius: 12px !important;
+  display: block;
+  flex: none;
+}
+html body .nda-win .nda-files .ted-file-name,
+html body .nda-win .nda-files .ted-file span {
+  max-width: min(180px, 46vw);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: 600 12px/1.2 Inter, system-ui, sans-serif;
+  padding: 6px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(232, 244, 255, 0.45);
+  color: #f4f8ff !important;
+  background: linear-gradient(145deg, rgba(86, 132, 230, 0.34), rgba(12, 42, 128, 0.72));
+}
+html body .nda-win .nda-files .ted-file-x,
+html body .nda-win .nda-files .ted-file button,
+html body .nda-win.nd-lux .nda-files .ted-file button,
+html body .nda-win.nd-lux .nda-c .nda-files .ted-file button {
+  position: absolute !important;
+  top: -6px !important;
+  left: 46px !important;
+  right: auto !important;
+  width: 22px !important;
+  height: 22px !important;
+  min-width: 22px !important;
+  min-height: 22px !important;
+  border: 0 !important;
+  border-radius: 50% !important;
+  padding: 0 !important;
+  display: grid !important;
+  place-items: center;
+  background: #0b1f4d !important;
+  color: #fff !important;
+  font: 700 14px/1 sans-serif !important;
+  cursor: pointer;
+  box-shadow: 0 0 0 1px rgba(232, 244, 255, 0.55) !important;
+}
+html body .nda-win .nda-files .ted-file-doc .ted-file-x,
+html body .nda-win .nda-files .ted-file-doc button {
+  position: static !important;
+  left: auto !important;
+  top: auto !important;
+}
+html body .nda-win .nda-m .acts {
+  color: #d7e6ff !important;
+}
+@media (max-width: 430px) {
+  html body .nda-win .nda-files .ted-file img { width: 64px !important; height: 64px !important; }
+}
+
+/* v=27chatgpt27-lg51 — sent image thumbs, file cards, generating shimmer */
 html body .nda-win .nda-m.u .nda-user-pic,
 html body .nda-win .nda-dot-bubble.u .nda-user-pic {
   display: block; margin: 8px 0 2px; padding: 0; border: 0; background: transparent; cursor: zoom-in;
@@ -14539,4 +14630,165 @@ html body .nda-win .nda-gen span { font: 600 13.5px/1.35 Inter, system-ui, sans-
 }
 @media (prefers-reduced-motion: reduce) {
   html body .nda-win .nda-gen-shimmer { animation: none; opacity: .55; }
+}
+
+/* v=27chatgpt27-lg51 — Начало and DOT share one twilight-villa liquid-glass shell */
+html body .nda-win.nda-dot-open.nda-subpage .nda-h,
+html body .nda-win.nda-dot-open .nda-h {
+  display: flex !important;
+}
+html body .nda-win.nda-dot-open.nda-subpage .nda-foot,
+html body .nda-win.nda-dot-open .nda-page:not([hidden]) ~ .nda-foot,
+html body .nda-win.nda-dot-open .nda-foot {
+  display: block !important;
+}
+html body .nda-win.nda-dot-open .nda-disclaimer { display: block !important; }
+html body .nda-win.nda-gpt.nda-dot-open,
+html body .nda-win.nda-dot-open .nda-main,
+html body .nda-win.nda-dot-open .nda-page.nda-dot-sapphire-page {
+  background-color: #07122e !important;
+  background-image: url("/mobile/crm/assets/twilight-villa-pool.webp") !important;
+  background-size: cover !important;
+  background-position: center 42% !important;
+  background-repeat: no-repeat !important;
+}
+@media (min-width: 769px), (min-aspect-ratio: 1/1) {
+  html body .nda-win.nda-gpt.nda-dot-open,
+  html body .nda-win.nda-dot-open .nda-main,
+  html body .nda-win.nda-dot-open .nda-page.nda-dot-sapphire-page {
+    background-image: url("/mobile/assets/twilight-villa-pool-desktop.webp") !important;
+    background-position: center bottom !important;
+  }
+}
+html body .nda-win.nda-gpt .nda-main > .nda-h { order: 1; }
+html body .nda-win.nda-gpt .nda-main > .nda-home,
+html body .nda-win.nda-gpt .nda-main > .nda-list,
+html body .nda-win.nda-gpt .nda-main > .nda-page { order: 2; }
+html body .nda-win.nda-gpt .nda-main > .nda-foot { order: 3; }
+html body .nda-win.nda-gpt .nda-main > .nda-tabdock { order: 4; }
+html body .nda-win.nda-dot-open .nda-page.nda-dot-sapphire-page,
+html body .nda-win.nda-dot-open .nda-page.nda-dot-sapphire-page:not([hidden]):not(.nda-plugins-dir):not(.nda-hub-page) {
+  position: relative !important;
+  inset: auto !important;
+  top: auto !important;
+  right: auto !important;
+  bottom: auto !important;
+  left: auto !important;
+  transform: none !important;
+  flex: 1 1 0% !important;
+  min-height: 0 !important;
+  width: 100% !important;
+  max-width: none !important;
+  height: auto !important;
+  max-height: none !important;
+  z-index: 1 !important;
+  overflow: hidden !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  background-color: transparent !important;
+}
+html body .nda-win.nda-dot-open .nda-mydots,
+html body .nda-win.nda-dot-open .nda-dot-sapphire,
+html body .nda-win.nda-dot-open .nda-dot-settings {
+  max-width: none !important;
+  width: 100% !important;
+  margin: 0 !important;
+  padding: 8px 16px 12px !important;
+  background: transparent !important;
+}
+html body .nda-win.nda-dot-open .nda-dot-sapphire.nda-dot-chat {
+  padding: 4px 0 8px !important;
+  background: transparent !important;
+}
+html body .nda-win.nda-dot-open .nda-dot-chat form.nda-dot-composer,
+html body .nda-win.nda-dot-open .nda-dot-composer {
+  position: absolute !important;
+  width: 1px !important;
+  height: 1px !important;
+  min-height: 0 !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  overflow: hidden !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+  clip: rect(0, 0, 0, 0) !important;
+  border: 0 !important;
+}
+html body .nda-win.nda-dot-open .nda-dot-panel .nda-dot-turn,
+html body .nda-win.nda-dot-open .nda-dot-chat .nda-dot-turn {
+  display: flex !important;
+  width: 100% !important;
+  margin: 12px 0 !important;
+}
+html body .nda-win.nda-dot-open .nda-dot-turn.u { justify-content: flex-end !important; }
+html body .nda-win.nda-dot-open .nda-dot-turn.a { justify-content: flex-start !important; }
+html body .nda-win.nda-dot-open .nda-dot-panel .nda-m.u,
+html body .nda-win.nda-dot-open .nda-dot-chat .nda-m.u,
+html body .nda-win.nda-dot-open .nda-dot-turn.u .nda-dot-bubble {
+  max-width: min(82%, 324px) !important;
+  margin-left: auto !important;
+  padding: 12px 15px 13px !important;
+  border-radius: 22px 22px 8px 22px !important;
+  background: linear-gradient(155deg, rgba(28, 72, 196, 0.86) 0%, rgba(16, 46, 142, 0.90) 100%) !important;
+  border: 1px solid rgba(150, 195, 255, 0.58) !important;
+  box-shadow: 0 8px 26px rgba(24, 72, 210, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.42) !important;
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+  font-size: 15.5px !important;
+  line-height: 1.42 !important;
+  font-weight: 500 !important;
+}
+html body .nda-win.nda-dot-open .nda-dot-panel .nda-m.a,
+html body .nda-win.nda-dot-open .nda-dot-chat .nda-m.a,
+html body .nda-win.nda-dot-open .nda-dot-turn.a .nda-dot-bubble {
+  max-width: 100% !important;
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  padding: 4px 2px !important;
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+  font-size: 16px !important;
+  font-weight: 400 !important;
+  line-height: 1.58 !important;
+  text-shadow: 0 1px 10px rgba(4, 9, 26, 0.82), 0 2px 4px rgba(4, 9, 26, 0.65) !important;
+}
+html body .nda-win.nda-dot-open .nda-dot-settings,
+html body .nda-win.nda-dot-open .nda-dot-settings :is(h3, label, p, span, small, strong, select, option) {
+  color: #f4f8ff !important;
+  -webkit-text-fill-color: #f4f8ff !important;
+}
+html body .nda-win.nda-dot-open .nda-dot-settings select {
+  background: rgba(8, 28, 82, 0.72) !important;
+  border: 1px solid rgba(232, 244, 255, 0.45) !important;
+  border-radius: 10px !important;
+  min-height: 36px;
+}
+html body .nda-win.nda-dot-open .nda-dot-welcome {
+  max-width: 100% !important;
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  padding: 4px 2px !important;
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+  font-size: 16px !important;
+  font-weight: 400 !important;
+  line-height: 1.58 !important;
+  text-shadow: 0 1px 10px rgba(4, 9, 26, 0.82), 0 2px 4px rgba(4, 9, 26, 0.65) !important;
+}
+@media (min-width: 900px) {
+  html body .nda-win.nda-dot-open .nda-mydots,
+  html body .nda-win.nda-dot-open .nda-dot-sapphire,
+  html body .nda-win.nda-dot-open .nda-dot-chat :is(.nda-dot-panel, .nda-dot-workspace) {
+    max-width: 820px !important;
+    width: 100% !important;
+    margin-left: auto !important;
+    margin-right: auto !important;
+  }
+  html body .nda-win.nda-dot-open .nda-dot-panel .nda-m.u,
+  html body .nda-win.nda-dot-open .nda-dot-turn.u .nda-dot-bubble {
+    max-width: min(72%, 560px) !important;
+  }
 }

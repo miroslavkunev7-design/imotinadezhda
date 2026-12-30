@@ -657,7 +657,7 @@ test("async Onyx jobs: queued stays queued, cancel reaches Onyx, a missing turn 
   assert.strictEqual(bad.status, 400); assert.strictEqual(bad.body.ok, false);
 });
 
-test("n8n_inbox: off or 401/403 from the old webhook is a quiet empty list, not a browser 401", async () => {
+test("n8n_inbox: off, 401/403, or 404 from the old webhook is a quiet empty list, not a browser 401/404", async () => {
   start();
   process.env.N8N_INBOX_URL = "off";
   const off = await ask({ action: "n8n_inbox" });
@@ -666,6 +666,9 @@ test("n8n_inbox: off or 401/403 from the old webhook is a quiet empty list, not 
   n8n = () => json({ error: "no" }, 401);
   const denied = await ask({ action: "n8n_inbox" });
   assert.strictEqual(denied.status, 200); assert.deepStrictEqual(denied.body, { ok: true, items: [], disabled: true });
+  n8n = () => json({ error: "missing" }, 404);
+  const missing = await ask({ action: "n8n_inbox" });
+  assert.strictEqual(missing.status, 200); assert.deepStrictEqual(missing.body, { ok: true, items: [], disabled: true });
   n8n = () => json({ ok: true, items: [{ id: 1, text: "готово" }] });
   const ok = await ask({ action: "n8n_inbox" });
   assert.strictEqual(ok.status, 200); assert.strictEqual(ok.body.items[0].text, "готово");
@@ -716,7 +719,7 @@ test("graphic_card themes sanitize hex colors, apply scoped CSS vars, and keep i
   assert.match(src, /state\.theme/); assert.match(src, /gcPersistTheme/);
   const htmls = ["mobile/ilj.html", "mobile/crm/crm-chat.html", "mobile/crm/crm-nachalo.html"].map((f) => fs.readFileSync(path.join(__dirname, "..", f), "utf8"));
   assert.match(htmls[0], /ash\.js\?v=27chatgpt20/);
-  htmls.slice(1).forEach((h) => { assert.match(h, /ash\.js\?v=27chatgpt27-lg50/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt27-lg49/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt27-lg41/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt27-lg40/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt27-lg39/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt27-lg38/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt27-lg37/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt27-lg36/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt27-lg35/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt27-lg34/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt27-lg33/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt27-lg32/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt27-lg31/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt27-lg29/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt27-lg28/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt27-lg27/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt27-lg26/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt27-lg24/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt27-lg11/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt27-lg10/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt27-lg1["']/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt26-m8a/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt26-m7a/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt26-m6c/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt26-m6(?!c)/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt20/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt14/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt13/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt12/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt11/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt10/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt9/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt8/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt7/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt5/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt4/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt3/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt2(?!\d)/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt1(?!\d)/); assert.doesNotMatch(h, /ash\.js\?v=26gc5/); });
+  htmls.slice(1).forEach((h) => { assert.match(h, /ash\.js\?v=27chatgpt27-lg51/); assert.match(h, /ted-chatgpt\.css\?v=27chatgpt27-lg51/); assert.doesNotMatch(h, /Тед/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt27-lg50/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt27-lg49/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt27-lg41/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt27-lg40/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt27-lg39/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt27-lg38/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt27-lg37/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt27-lg36/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt27-lg35/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt27-lg34/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt27-lg33/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt27-lg32/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt27-lg31/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt27-lg29/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt27-lg28/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt27-lg27/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt27-lg26/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt27-lg24/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt27-lg11/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt27-lg10/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt27-lg1["']/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt26-m8a/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt26-m7a/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt26-m6c/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt26-m6(?!c)/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt20/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt14/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt13/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt12/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt11/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt10/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt9/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt8/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt7/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt5/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt4/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt3/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt2(?!\d)/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt1(?!\d)/); assert.doesNotMatch(h, /ash\.js\?v=26gc5/); });
   const crmUi = fs.readFileSync(path.join(__dirname, "..", "mobile/crm/crm-ui.js"), "utf8");
   assert.match(crmUi, /title="DeepShark"/); assert.match(crmUi, /<span>DeepShark<\/span>/); assert.doesNotMatch(crmUi, /title="Тед Асистент"/); assert.doesNotMatch(crmUi, /<span>Тед<\/span>/);
   const css = fs.readFileSync(path.join(__dirname, "..", "mobile/ted-chatgpt.css"), "utf8");
@@ -726,6 +729,17 @@ test("graphic_card themes sanitize hex colors, apply scoped CSS vars, and keep i
   assert.match(css, /nda-side-scroll \{[\s\S]{0,180}overflow-x: hidden !important/); assert.match(css, /nda-side-scroll > \.nda-nav \{[\s\S]{0,160}calc\(100% - 16px\)/); assert.match(css, /mask-image: linear-gradient\(180deg, #000 0%, #000 45%, transparent 100%\)/); assert.match(css, /-webkit-mask-image: linear-gradient\(180deg, #000 0%, #000 45%, transparent 100%\)/);
   const ash = fs.readFileSync(path.join(__dirname, "..", "mobile/ash.js"), "utf8");
   const gpt = fs.readFileSync(path.join(__dirname, "..", "mobile/ted-chatgpt.mjs"), "utf8");
+  assert.match(ash, /width:64px;height:64px;object-fit:cover;border-radius:12px/);
+  assert.match(ash, /function publicActionLabel/);
+  assert.match(ash, /"reports.summary": "Обобщена справка"/);
+  assert.match(ash, /"documents.translate": "Превод на документ"/);
+  assert.doesNotMatch(ash, /j\.actions\.join\(" · "\)/);
+  assert.match(css, /width: 64px !important/);
+  assert.match(css, /nda-mydots-hidden \{[\s\S]{0,80}margin: 14px 6px 10px/);
+  assert.match(css, /Начало and DOT share one twilight-villa liquid-glass shell/);
+  assert.match(css, /nda-dot-open\.nda-subpage \.nda-foot/);
+  assert.match(gpt, /function bindUnifiedDotComposer/);
+  assert.match(gpt, /function paintDotChrome/);
   assert.match(gpt, /\?v=ice3d/); assert.match(ash, /pillMarkHtml/); assert.doesNotMatch(ash, /pillFaceHtml/); assert.doesNotMatch(ash, /levelFace/); assert.match(ash, /nda-effort-preview"><div class="nda-effort-copy"/);
   assert.match(ash, /aria-valuemax="5"/); assert.match(ash, /\["light", "Light"/); assert.match(ash, /\["ultra", "Ultra"/); assert.match(ash, /ONYX_NAME \+ " · "/); assert.match(ash, /Obsidian 7\.1 · Ultra/); assert.match(css, /nda-effort-slider/); assert.match(css, /#7c3aed/); assert.match(css, /#5b21b6/);
   const two = render([{ type: "graphic_card", id: "two-tone", theme: { bg: "#5c1022", surface: "#ffffff", text: "#ffffff" }, sections: [{ type: "header", title: "План", subtitle: "Етапи" }, { type: "stages", stages: [{ id: "s1", title: "Етап", subtasks: [{ id: "t1", title: "A", done: true }] }] }] }]);

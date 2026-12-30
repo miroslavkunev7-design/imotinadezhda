@@ -249,17 +249,17 @@ async function sideBySide(leftPath, rightPath, outPath, width, height) {
   assert.ok(await page.locator('.nda-mydots-card [data-id]').filter({ hasText: "Нова Звезда" }).count(), "created Dot missing from list");
 
   await page.locator('.nda-mydots-card [data-id="my-server"]').click();
-  await page.waitForSelector(".nda-dot-namepill");
+  await page.waitForSelector(".nda-dot-title, .nda-dot-namepill");
   const chat = await page.evaluate(() => ({
-    pill: document.querySelector(".nda-dot-namepill").textContent,
-    placeholder: document.querySelector("[data-dot-input]").getAttribute("placeholder")
+    pill: (document.querySelector(".nda-dot-title strong, .nda-dot-namepill") || {}).textContent,
+    placeholder: (document.querySelector(".nda-c textarea") || document.querySelector("[data-dot-input]")).getAttribute("placeholder")
   }));
   assert.equal(chat.pill, "My Server");
   assert.equal(chat.placeholder, "Съобщение до My Server…");
-  await page.locator("[data-dot-input]").fill("Предай справката за басейна");
-  await page.locator("[data-dot-composer]").evaluate((form) => form.requestSubmit());
+  await page.locator(".nda-c textarea").fill("Предай справката за басейна");
+  await page.locator(".nda-c .snd").click();
   await page.waitForTimeout(300);
-  await page.locator("[data-dot-plus]").click();
+  await page.locator(".nda-c .att").click();
   await page.locator("[data-handoff]").click();
   await page.waitForSelector(".nda-dot-handoff-card");
   await page.locator('.nda-dot-handoff-list [data-id="ani-site"]').click();

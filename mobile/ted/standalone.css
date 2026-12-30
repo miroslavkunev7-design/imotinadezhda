@@ -30,3 +30,97 @@ body.nda-standalone .nda-bubble.u {
   background: linear-gradient(160deg, rgba(20, 75, 208, 0.92), rgba(12, 72, 255, 0.78)) !important;
   color: #fff !important;
 }
+body.nda-standalone .nda-files {
+  padding: 8px 12px 6px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: flex-end;
+}
+body.nda-standalone .nda-files .ted-file {
+  position: relative;
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 8px;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+body.nda-standalone .nda-files .ted-file img {
+  width: 64px;
+  height: 64px;
+  object-fit: cover;
+  border-radius: 12px;
+  display: block;
+  flex: none;
+}
+body.nda-standalone .nda-files .ted-file-name,
+body.nda-standalone .nda-files .ted-file span {
+  max-width: min(180px, 46vw);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: 600 12px/1.2 Inter, system-ui, sans-serif;
+  padding: 6px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(232, 244, 255, 0.45);
+  color: #f4f8ff;
+  background: linear-gradient(145deg, rgba(86, 132, 230, 0.34), rgba(12, 42, 128, 0.72));
+}
+body.nda-standalone .nda-files .ted-file-x,
+body.nda-standalone .nda-files .ted-file button {
+  position: absolute;
+  top: -6px;
+  left: 46px;
+  width: 22px;
+  height: 22px;
+  border: 0;
+  border-radius: 50%;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  background: #0b1f4d;
+  color: #fff;
+  font: 700 14px/1 sans-serif;
+  cursor: pointer;
+  box-shadow: 0 0 0 1px rgba(232, 244, 255, 0.55);
+}
+body.nda-standalone .nda-files .ted-file-doc .ted-file-x,
+body.nda-standalone .nda-files .ted-file-doc button {
+  position: static;
+  left: auto;
+  top: auto;
+}
+body.nda-standalone .nda-m .acts {
+  color: #d7e6ff;
+}
+body.nda-standalone .nda-mydots {
+  overflow: hidden;
+  min-height: 0;
+}
+body.nda-standalone .nda-mydots-card {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+}
+body.nda-standalone .nda-mydots-hidden {
+  margin: 14px 6px 10px;
+  flex: none;
+}
+body.nda-standalone .nda-mydots-hidden-list {
+  flex: none;
+  margin: 0 0 12px;
+  max-height: min(140px, 22vh);
+  overflow: auto;
+}
+body.nda-standalone .nda-mydots-search {
+  margin-top: 12px;
+  flex: none;
+}
+@media (max-width: 430px) {
+  body.nda-standalone .nda-files .ted-file img {
+    width: 64px;
+    height: 64px;
+  }
+}

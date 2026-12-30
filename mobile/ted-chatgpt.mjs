@@ -172,12 +172,15 @@ function pageHost(win) {
 function ensurePage(win) {
   const host = pageHost(win);
   let page = win.querySelector(".nda-page");
+  const foot = host.querySelector && host.querySelector(".nda-foot");
   if (!page) {
     page = document.createElement("div");
     page.className = "nda-page nda-lux-sheet";
-    host.appendChild(page);
-  } else if (page.parentElement !== host) {
-    host.appendChild(page);
+    if (foot) host.insertBefore(page, foot);
+    else host.appendChild(page);
+  } else if (page.parentElement !== host || (foot && page.nextElementSibling !== foot)) {
+    if (foot) host.insertBefore(page, foot);
+    else host.appendChild(page);
   }
   page.classList.add("nda-lux-sheet");
   return page;
@@ -193,10 +196,14 @@ function syncSubpage(win) {
   const home = win.querySelector(".nda-home");
   const foot = win.querySelector(".nda-foot");
   const cases = win.querySelector(".nda-case");
+  const dotOpen = !!(page && !page.hidden && page.classList.contains("nda-dot-sapphire-page"));
   if (open) {
     if (list) list.hidden = true;
     if (home) home.hidden = true;
-    if (foot) { foot.hidden = true; foot.style.setProperty("display", "none", "important"); }
+    if (foot) {
+      if (dotOpen) { foot.hidden = false; foot.style.removeProperty("display"); }
+      else { foot.hidden = true; foot.style.setProperty("display", "none", "important"); }
+    }
     if (cases) cases.hidden = true;
   } else if (foot) {
     foot.hidden = false;
@@ -224,7 +231,10 @@ export function unifyShell(win) {
     else main.appendChild(list);
   }
   if (main && foot && foot.parentElement !== main) main.appendChild(foot);
-  if (main && page && page.parentElement !== main) main.appendChild(page);
+  if (main && page) {
+    if (foot && foot.parentElement === main) main.insertBefore(page, foot);
+    else if (page.parentElement !== main) main.appendChild(page);
+  }
   syncSubpage(win);
   win.querySelectorAll(":scope > .tg-side, :scope > .tg-shade, :scope > .tg-pane").forEach((el) => {
     el.setAttribute("data-legacy-shell", "1");
@@ -539,6 +549,7 @@ export function mountShell(ctx) {
   setTimeout(() => { paintHome(win); unifyShell(win); }, 50);
   setTimeout(() => { paintHome(win); unifyShell(win); }, 400);
   wireComposer(win, { openDotCall, pickChat, token });
+  bindUnifiedDotComposer(win, token);
   wireMentions(win, token);
   const list = win.querySelector(".nda-list");
   if (list) new MutationObserver(() => paintHome(win)).observe(list, { childList: true });
@@ -810,8 +821,18 @@ function wireComposer(win, ctx) {
   const sync = () => {
     const c = foot.querySelector(".nda-c"); if (!c) return;
     const ta = c.querySelector("textarea"), snd = c.querySelector(".snd"), orb = c.querySelector(".dotcall");
-    if (ta) { ta.placeholder = window.innerWidth < 430 ? "Напишете…" : "Попитайте DeepShark..."; ta.setAttribute("aria-label", "Съобщение до DeepShark"); }
-    const has = !!(ta && ta.value.trim());
+    const agent = win._activeDot;
+    if (ta) {
+      if (agent) {
+        ta.placeholder = "Съобщение до " + (agent.name || "DOT") + "…";
+        ta.setAttribute("aria-label", "Съобщение до " + (agent.name || "DOT"));
+      } else {
+        ta.placeholder = window.innerWidth < 430 ? "Напишете…" : "Попитайте DeepShark...";
+        ta.setAttribute("aria-label", "Съобщение до DeepShark");
+      }
+    }
+    const files = win.querySelector("[data-dot-files]");
+    const has = !!(ta && ta.value.trim()) || !!(files && files.files && files.files.length);
     if (snd) snd.hidden = !has;
     if (orb) orb.hidden = has;
     const lv = c.querySelector(".nda-lv b");
@@ -844,6 +865,8 @@ function hidePage(win) {
     page.classList.remove("nda-dot-sapphire-page", "nda-dot-page");
   }
   win.classList.remove("nda-hub-open", "nda-dot-open");
+  win._activeDot = null;
+  restoreHomeChrome(win);
   [".nda-newdot-modal", ".nda-dot-handoff-sheet", ".nda-dot-plus-menu", "[data-hub-activity]", "[data-task-modal]"].forEach((sel) => {
     const box = win.querySelector(sel);
     if (box) box.hidden = true;
@@ -1488,11 +1511,11 @@ function paintDotPanel(win) {
     const mine = m.role === "u";
     const badge = m.badge ? '<span class="nda-dot-handoff">' + escapeHtml(m.badge) + "</span>" : "";
     const media = mine && window.NDAsh && window.NDAsh.sentMediaHtml ? window.NDAsh.sentMediaHtml(m.files) : "";
-    return '<div class="nda-dot-turn ' + (mine ? "u" : "a") + '"><div class="nda-dot-bubble nda-dot-msg' + (mine ? " u" : "") + '">' + badge + (mine || m.failed ? escapeHtml(m.text) + media : window.NDAsh.paintMsg(m)) + "</div></div>";
+    return '<div class="nda-dot-turn ' + (mine ? "u" : "a") + '"><div class="nda-m ' + (mine ? "u" : "a") + " nda-dot-bubble nda-dot-msg" + (mine ? " u" : "") + '">' + badge + (mine || m.failed ? escapeHtml(m.text) + media : window.NDAsh.paintMsg(m)) + "</div></div>";
   }).join("");
   const gen = thinking && win._dotGenKind && window.NDAsh && window.NDAsh.genWaitHtml ? window.NDAsh.genWaitHtml(win._dotGenKind) : "";
   const think = thinking
-    ? (gen ? '<div class="nda-dot-turn a nda-dot-thinking" data-dot-thinking>' + gen + "</div>" : '<div class="nda-dot-turn a nda-dot-thinking" data-dot-thinking><div class="nda-dot-think-pill"><span class="nda-dot-think-dots" aria-hidden="true"><i></i><i></i><i></i></span><span>' + escapeHtml((agent && agent.name) || "Dot") + " мисли...</span></div></div>")
+    ? (gen ? '<div class="nda-m a nda-dot-turn a nda-dot-thinking" data-dot-thinking>' + gen + "</div>" : '<div class="nda-m a nda-dot-turn a nda-dot-thinking" data-dot-thinking><div class="nda-dot-think-pill"><span class="nda-dot-think-dots" aria-hidden="true"><i></i><i></i><i></i></span><span>' + escapeHtml((agent && agent.name) || "Dot") + " мисли...</span></div></div>")
     : "";
   panel.innerHTML = more + html + think;
   if (unsavedThreads.has(threadKey())) {
@@ -1600,7 +1623,8 @@ async function sendDotComposer(win, token, resume) {
   const input = win.querySelector("[data-dot-input]");
   const agent = win._activeDot;
   if (!input || !agent || win._dotPending?.has(agent.id)) return;
-  const text = resume ? resume.text : input.value.trim();
+  const homeTa = win.querySelector(".nda-c textarea");
+  const text = resume ? resume.text : (input.value.trim() || (homeTa && homeTa.value.trim()) || "");
   const files = resume ? [] : Array.from(input.form.querySelector("[data-dot-files]").files);
   if (!text && !files.length) return;
   const owner = window.ND?.user?.id;
@@ -1639,7 +1663,9 @@ async function sendDotComposer(win, token, resume) {
       appendThread(agent, {role:"u", text: text || "", files: stored});
       win._dotGenKind = window.NDAsh && window.NDAsh.genKindOf ? window.NDAsh.genKindOf(text, files) : "";
       input.value = "";
+      if (homeTa) homeTa.value = "";
       input.form.querySelector("[data-dot-files]").value = "";
+      paintHomeDotFiles(win);
       sent = true;
     }
     if (current()) paintDotPanel(win);
@@ -1804,6 +1830,105 @@ function openDotAvatarPicker(win) {
   });
 }
 
+function restoreHomeChrome(win) {
+  const title = win.querySelector(".nda-h .nda-t b");
+  const sub = win.querySelector(".nda-model-sub");
+  const av = win.querySelector(".nda-av img");
+  if (title) title.textContent = "DeepShark";
+  if (sub) sub.textContent = "Onyx 7.3";
+  if (av && win._homeAvatar) av.src = win._homeAvatar;
+  const ta = win.querySelector(".nda-c textarea");
+  if (ta) {
+    ta.placeholder = window.innerWidth < 430 ? "Напишете…" : "Попитайте DeepShark...";
+    ta.setAttribute("aria-label", "Съобщение до DeepShark");
+  }
+}
+function paintDotChrome(win, agent) {
+  restoreHomeChrome(win);
+  const ta = win.querySelector(".nda-c textarea");
+  if (ta && agent) {
+    ta.placeholder = "Съобщение до " + (agent.name || "DOT") + "…";
+    ta.setAttribute("aria-label", "Съобщение до " + (agent.name || "DOT"));
+  }
+}
+function paintHomeDotFiles(win) {
+  const box = win.querySelector(".nda-files");
+  const input = win.querySelector("[data-dot-files]");
+  if (!box) return;
+  const files = input ? Array.from(input.files || []) : [];
+  box.innerHTML = files.map((f, i) => {
+    const image = /^image\//.test(f.type || "");
+    const url = image ? URL.createObjectURL(f) : "";
+    return '<span class="ted-file ' + (image ? "ted-file-image" : "ted-file-doc") + '">' +
+      (image ? '<img src="' + url + '" alt="">' : "") +
+      '<span class="ted-file-name">' + escapeHtml(f.name) + "</span>" +
+      '<button type="button" class="ted-file-x" data-dot-file-x="' + i + '" aria-label="Премахни">×</button></span>';
+  }).join("");
+  box.querySelectorAll("[data-dot-file-x]").forEach((btn) => {
+    btn.onclick = () => {
+      if (!input) return;
+      const keep = new DataTransfer();
+      Array.from(input.files).forEach((f, i) => { if (String(i) !== btn.getAttribute("data-dot-file-x")) keep.items.add(f); });
+      input.files = keep.files;
+      input.dispatchEvent(new Event("change"));
+    };
+  });
+  const snd = win.querySelector(".nda-c .snd");
+  const orb = win.querySelector(".nda-c .dotcall");
+  const ta = win.querySelector(".nda-c textarea");
+  const has = !!(files.length || (ta && ta.value.trim()));
+  if (snd) snd.hidden = !has;
+  if (orb) orb.hidden = has;
+}
+function bindUnifiedDotComposer(win, token) {
+  const foot = win.querySelector(".nda-foot");
+  if (!foot || foot._dotUnified) return;
+  foot._dotUnified = true;
+  const homeTa = () => foot.querySelector("textarea");
+  const syncHidden = () => {
+    const ta = homeTa();
+    const hidden = win.querySelector("[data-dot-input]");
+    if (ta && hidden && win._activeDot) hidden.value = ta.value;
+  };
+  const sendUnified = () => {
+    if (!win.classList.contains("nda-dot-open")) return false;
+    const ta = homeTa();
+    if (!win._activeDot) {
+      hidePage(win);
+      return false;
+    }
+    syncHidden();
+    const job = win._dotPending?.get(win._activeDot.id);
+    if (job) job.abort();
+    else sendDotComposer(win, token);
+    if (ta) { ta.value = ""; ta.dispatchEvent(new Event("input")); }
+    return true;
+  };
+  foot.addEventListener("input", (e) => {
+    if (!e.target.matches("textarea")) return;
+    syncHidden();
+  });
+  foot.addEventListener("click", (e) => {
+    if (e.target.closest(".att") && win._activeDot) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      openDotPlusMenu(win, token, win._activeDot);
+      return;
+    }
+    if (!e.target.closest(".snd")) return;
+    if (sendUnified()) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+    }
+  }, true);
+  foot.addEventListener("keydown", (e) => {
+    if (e.key !== "Enter" || e.shiftKey || e.isComposing) return;
+    if (!e.target.matches("textarea") || !win._activeDot) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    sendUnified();
+  }, true);
+}
 function prepareDotPage(win) {
   const page = ensurePage(win);
   page.hidden = false;
@@ -1825,6 +1950,7 @@ function showDotChat(win, token, ctx, agent) {
   const page = prepareDotPage(win);
   win._activeDot = agent;
   win._activeAgent = agent;
+  paintDotChrome(win, agent);
   page.innerHTML = '<div class="nda-dot-sapphire nda-dot-chat">' +
     '<header class="nda-dot-topbar">' +
     '<button type="button" class="nda-dot-glass-btn" data-dot-back aria-label="Към Моите DOT">‹</button>' +
@@ -1873,8 +1999,8 @@ function showDotChat(win, token, ctx, agent) {
     input.style.height = "auto";
     input.style.height = Math.min(input.scrollHeight,112) + "px";
   };
-  files.onchange = syncSend;
-  chip.onclick = () => { files.value = ""; syncSend(); };
+  files.onchange = () => { syncSend(); paintHomeDotFiles(win); };
+  chip.onclick = () => { files.value = ""; syncSend(); paintHomeDotFiles(win); };
   micBtn.onclick = () => {
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SR) { files.accept = "audio/*"; files.click(); files.accept = "image/*,audio/*,video/*,.docx,.xlsx,.pptx,.pdf,.txt,.csv,.md"; return; }
@@ -2007,6 +2133,7 @@ function openNewDotModal(win, token, ctx, onCreated) {
 function showDotHub(win, token, ctx) {
   const page = prepareDotPage(win);
   win._activeDot = null;
+  paintDotChrome(win, null);
   const lab = win.querySelector("[data-dot-label]");
   if (lab) lab.textContent = "Моите DOT";
   page.innerHTML = '<div class="nda-mydots">' +
@@ -2247,6 +2374,8 @@ function openCreateAgent(win, token, onDone) {
 function showDotSettings(win, token, ctx, agent) {
   if (!agent) return;
   const page = prepareDotPage(win);
+  win._activeDot = agent;
+  paintDotChrome(win, agent);
   const others = (win._dotAgents || readLocalDots()).filter((a) => a.id !== agent.id);
   const sections = readSections();
   const linked = agent.teammate_ids || agent.linked_ids || [];
