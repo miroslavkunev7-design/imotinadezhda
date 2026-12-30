@@ -15,9 +15,14 @@ async function pilot(){
   const sample=list.find(r=>+r.num===174);
   if(!sample||exclusive(sample.exclusive)||pics(sample).length!==11)throw Error("sample");
   await privacy.contacts();
+  for(const key of ["client_id","data->>client_id"]) {
+    const r=await rest("/rest/v1/nd_documents?select=id&"+key+"=not.is.null&limit=1",{headers:{Prefer:"count=exact"}}).catch(()=>null);
+    console.log("Photo audit document lookup",key,r?.headers.get("content-range")||"unavailable");
+  }
   await Promise.all([6,9].map(async n=>{
     const p=pics(sample)[((+sample.cover||0)+n-1)%11], bytes=await source(p);
     const {data,info}=await privacy.preview(bytes);
+    console.log("Photo audit input",n,privacy.hash(bytes),info.width,info.height);
     const plan=await privacy.detect(data,false);
     console.log("Photo audit",n,privacy.hash(bytes),info.width,info.height,plan.model,JSON.stringify(plan.views),plan.panorama,plan.phones.length);
   }));

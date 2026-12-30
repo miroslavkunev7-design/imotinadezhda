@@ -44,6 +44,7 @@ async function detect(jpeg, exclusive) {
   const google=process.env.GEMINI_API_KEY || process.env.GOOGLE_GENERATIVE_AI_API_KEY || process.env.IMNAD_LEGACY_GEMINI_API_KEY || process.env.IMNAD_LEGACY_GOOGLE_GENERATIVE_AI_API_KEY;
   const providers=[
     [google,"https://generativelanguage.googleapis.com/v1beta/openai/chat/completions","gemini-2.5-flash"],
+    [google,"https://generativelanguage.googleapis.com/v1beta/openai/chat/completions","gemini-2.5-flash-lite"],
     [gateway,"https://ai-gateway.vercel.sh/v1/chat/completions","google/gemini-2.5-flash"],
     [process.env.OPENAI_API_KEY,"https://api.openai.com/v1/chat/completions","gpt-4.1-mini"]
   ];
@@ -53,7 +54,7 @@ async function detect(jpeg, exclusive) {
     try {
       const res=await fetch(url,{method:"POST",headers:{Authorization:"Bearer "+key,"Content-Type":"application/json"},
         signal:AbortSignal.timeout(20000),redirect:"error",
-        body:JSON.stringify({model,temperature:0,response_format:{type:"json_object"},
+        body:JSON.stringify({model,temperature:0,...(model.startsWith("gemini-")?{reasoning_effort:"none"}:{}),response_format:{type:"json_object"},
           ...(model.startsWith("gpt")?{store:false}:{}),
           messages:[{role:"user",content:[
             {type:"text",text:instructions+(exclusive?" This listing is exclusive. Only detect phones. Set views=[] and panorama=false.":"")},
@@ -64,7 +65,7 @@ async function detect(jpeg, exclusive) {
       if(choice?.finish_reason!=="stop")throw Error();
       const raw=JSON.parse(choice.message.content.replace(/^\s*```(?:json)?\s*|\s*```\s*$/g,""));
       return {...validate(raw,exclusive),model};
-    } catch {error+="_detection";}
+    } catch(e) {error+="_"+(["format","phone","polygon"].includes(e.message)?e.message:"detection");}
   }
   throw Error(error);
 }
