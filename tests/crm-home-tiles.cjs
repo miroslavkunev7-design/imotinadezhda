@@ -28,7 +28,7 @@ async function render(browser,width,height){
       await page.screenshot({clip:{x:x-3,y:y-3,width:a+w-x+6,height:b+h-y+6},path:path.join(process.env.TILE_CAPTURE,"tiles-"+width+".png")});
     }
     assert.deepEqual(tiles.map(t=>t.name),['Клиенти','Имоти','Сделки','Огледи']);
-    assert.deepEqual(tiles.map(t=>t.href),['crm-klienti.html','crm-imoti.html','Сделки','crm-kalendar.html']);
+    assert.deepEqual(tiles.map(t=>t.href),['crm-klienti.html','crm-imoti.html','crm-sdelki.html','crm-kalendar.html']);
     for(const t of tiles){
       const [x,y,w,h]=t.box;
       assert.ok(t.fade&&t.bg&&t.photo[2]>w*.95&&t.photo[3]>=h*.46,width+': photo');

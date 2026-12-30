@@ -324,7 +324,7 @@ html.leaving #stage{opacity:0;transform:translateY(-6px);transition:opacity .17s
     <span class="ic"><svg class="i"><use href="#house"/></svg></span><h3>Имоти</h3><p>Добавяне и управление</p>
     <span class="go"><svg class="i"><use href="#chev-r"/></svg></span>
   </button>
-  <button class="abs tile" data-row="2" style="left:18px;top:629px" data-msg="Сделки">
+  <button class="abs tile" data-row="2" style="left:18px;top:629px" data-href="crm-sdelki.html">
     <img class="ph" src="assets/card-deals.webp" alt="" width="300" height="236" loading="lazy" decoding="async" style="left:190px;top:-16px;width:300px">
     <span class="veil"></span><span class="gloss"></span>
     <span class="ic"><svg class="i"><use href="#handshake"/></svg></span><h3>Сделки</h3><p>Проследяване и статус</p>
@@ -535,6 +535,9 @@ html.leaving #stage{opacity:0;transform:translateY(-6px);transition:opacity .17s
   function number(v){return numbers.format(v).replace(/[\u202f\u00a0]/g,' ')}
   function part(k){return ND.load(k).catch(function(){return null})}
   function metric(i,v){if(mets[i])mets[i].textContent=typeof v==='number'?number(v):v}
+  window.addEventListener('nd-deal-created',function(){
+    part('deals').then(function(deals){if(deals)metric(2,deals.length)});
+  });
   var counts=window.NDGlobal&&window.NDGlobal.firstCounts;
   if(counts)delete window.NDGlobal.firstCounts;
   ND.ready().then(function(){
@@ -547,7 +550,7 @@ html.leaving #stage{opacity:0;transform:translateY(-6px);transition:opacity .17s
     eventsAndDeals.then(function(pair){
       var ev=pair[0],dl=pair[1]||[];
       var won=dl.filter(function(d){return d.stage==='Приключена'}).length,lost=dl.filter(function(d){return d.stage==='Отказана'}).length;
-      if(!mets[2].parentNode.hasAttribute('data-visits'))metric(2,pair[1]?dl.length:'—');
+      metric(2,pair[1]?dl.length:'—');
       metric(3,won+lost?Math.round(won*100/(won+lost))+'%':'—');
       if(!ev){
         var b=evs[0];if(b){b.style.visibility='';b.querySelector('.t').textContent='';b.querySelector('.n').textContent='Отвори календара';b.querySelector('.c').textContent='';link(b,'crm-kalendar.html')}
@@ -576,11 +579,6 @@ html.leaving #stage{opacity:0;transform:translateY(-6px);transition:opacity .17s
       if(!a){if(i===0){b.querySelector('.tx b').textContent=pair[0]&&pair[1]?'Още няма дейности':'Дейностите не се заредиха изцяло';b.querySelector('.tx span').textContent='Добавете клиент или имот';b.querySelector('.tm').textContent='';link(b,'crm-klienti.html#new')}else b.style.visibility='hidden';return}
       b.querySelector('.tx b').textContent=a.b;b.querySelector('.tx span').textContent=a.s;b.querySelector('.tm').textContent=ago(a.t);b.removeAttribute('data-href');link(b,a.go)});
     });
-    /* „Посещения“: реални уникални посетители на публичния сайт (nd_site_visits) – един човек се брои веднъж, брокерите не се броят */
-    Promise.resolve().then(function(){return ND.sb().rpc('nd_visit_stats')}).then(function(x){var v=x&&x.data;if(!v||typeof v.total!=='number'||!mets[2])return;var m=mets[2].parentNode;
-      mets[2].textContent=new Intl.NumberFormat('fr-FR').format(v.total).replace(/\u202f|\u00a0/g,' ');m.querySelector('span').textContent='Посещения';var u=m.querySelector('use');if(u)u.setAttribute('href','#globe');
-      m.title='Посетители на публичния сайт: днес '+v.today+', последните 7 дни '+v.week+', общо '+v.total;m.setAttribute('data-visits','1');m.removeAttribute('data-go');m.setAttribute('role','button');
-      m.addEventListener('click',function(){ND.say(m.title)})},function(){});
   }).catch(function(e){ND.say('Грешка при зареждане: '+(e&&e.message||e))});
 })();
 </script>
