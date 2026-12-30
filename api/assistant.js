@@ -1523,6 +1523,7 @@ module.exports = async (req, res) => {
       return send(res, failed.status, { ok: false, code: failed.body.code, error });
     }
   }
+  if (b.action && b.action !== "chat" && b.action !== "private_chat") return send(res, 400, { ok: false, error: "Непознато действие." });
   const key = process.env.GEMINI_API_KEY || process.env.GOOGLE_GENERATIVE_AI_API_KEY; /* само за гласовите съобщения извън Onyx */
   const ctx = { staff: !!tenant.staff, token, actions: [], jobs: [], origin: "https://" + (req.headers["x-forwarded-host"] || req.headers.host || "imotinadezhda.bg") };
   const msgs = firstDocs ? rawChat : HIST_CHRONO(Array.isArray(b.messages) ? b.messages : []).slice(-16);

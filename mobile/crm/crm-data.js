@@ -139,8 +139,11 @@
     if (!box) {
       box = document.createElement("div");
       box.className = "nd-auth"; box.setAttribute("role", "dialog"); box.setAttribute("aria-modal", "true"); box.setAttribute("aria-label", "Вход в CRM");
+      var tedLogin = /^\/mobile\/ted(?:\/|$)/.test(location.pathname);
+      var logoSrc = tedLogin ? "/mobile/ted/assets/logo-v2.png" : "/mobile/crm/assets/logo-v2.png";
+      var logoAlt = tedLogin ? "DeepShark" : "Недвижими имоти Надежда";
       box.innerHTML =
-        '<form class="nd-card" novalidate><img src="assets/logo-v2.png" width="1174" height="610" alt="Недвижими имоти Надежда"><h2>Вход в CRM</h2><p class="s">Влезте с имейла и паролата си</p>' +
+        '<form class="nd-card" novalidate><img src="' + logoSrc + '" width="' + (tedLogin ? "256" : "1174") + '" height="' + (tedLogin ? "256" : "610") + '" alt="' + logoAlt + '"><h2>Вход в CRM</h2><p class="s">Влезте с имейла и паролата си</p>' +
         '<label for="nd-em">Имейл или телефон</label><input id="nd-em" name="username" type="text" inputmode="email" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="ime@example.com" required>' +
         '<label for="nd-pw">Парола</label><input id="nd-pw" type="password" autocomplete="current-password" required>' +
         '<div class="nd-apps"><span>Изтегли приложението</span><div class="row">' +
