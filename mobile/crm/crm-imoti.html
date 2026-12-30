@@ -736,7 +736,7 @@ html.desk body #stage#stage #canvas#canvas :is(.iflow,.icol,.icol-r){height:auto
         </div>
         <div class="deal" role="group" aria-label="Вид сделка">
           <button class="dl on" data-deal="sale" aria-pressed="true"><svg class="i"><use href="#house"/></svg>Продажби</button>
-          <button class="dl" data-deal="rent" aria-pressed="false"><svg class="i"><use href="#key-round"/></svg>Наеми</button>
+          <button class="dl" data-deal="rent" aria-pressed="false"><svg class="i"><use href="#key-round"/></svg>Под наем</button>
         </div>
         <button class="i-go" id="i-go"><svg class="i"><use href="#search"/></svg>Търси имоти</button>
         <button class="i-clear" id="i-clear">Изчисти</button>
@@ -1086,7 +1086,9 @@ html.desk body #stage#stage #canvas#canvas :is(.iflow,.icol,.icol-r){height:auto
   var deal='sale',applied=null,view='grid',favs={};
   try{favs=JSON.parse(localStorage.getItem('imoti-favs')||'{}')||{}}catch(e){}
   document.querySelectorAll('.dl').forEach(function(b){b.addEventListener('click',function(){
-    deal=b.getAttribute('data-deal');document.querySelectorAll('.dl').forEach(function(x){var on=x===b;x.classList.toggle('on',on);x.setAttribute('aria-pressed',on)})})});
+    deal=b.getAttribute('data-deal');document.querySelectorAll('.dl').forEach(function(x){var on=x===b;x.classList.toggle('on',on);x.setAttribute('aria-pressed',on)});
+    applyFilters();
+  })});
 
   function current(){var q=$('i-q').value.trim().toLocaleLowerCase('bg');var o={q:q,deal:deal};Object.keys(sel).forEach(function(k){o[k]=sel[k].value});if(document.body.classList.contains('nd-archive')&&!o.status)o.only='Архивиран';return o}
   function match(p,f){
@@ -1140,8 +1142,8 @@ html.desk body #stage#stage #canvas#canvas :is(.iflow,.icol,.icol-r){height:auto
       :'<div class="empty">Няма имоти по избраните критерии.</div>';
     observeCovers();
   }
-  /* изглед с карти: групи „Продажби“ / „Наеми“, всяка в хоризонтален ред със стрелки; „Виж всички“ разгъва групата */
-  var GRP=[['sale','Продажби'],['rent','Наеми']],xp={};
+  /* изглед с карти: групи „Продажби“ / „Под наем“, всяка в хоризонтален ред със стрелки; „Виж всички“ разгъва групата */
+  var GRP=[['sale','Продажби'],['rent','Под наем']],xp={};
   function groupsHtml(list){
     var gs=GRP.map(function(g){return [g[0],g[1],list.filter(function(p){return p.deal===g[0]})]}).filter(function(g){return g[2].length}),one=gs.length===1;
     return gs.map(function(g){var all=true; /* картите вървят вертикално (всички), страницата се превърта – без хоризонтален ред със стрелки */

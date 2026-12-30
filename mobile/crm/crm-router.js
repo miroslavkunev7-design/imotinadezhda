@@ -6,7 +6,7 @@
   const pages = Object.freeze({
     nachalo:'Начало', imoti:'Имоти', klienti:'Клиенти', brokeri:'Брокери',
     kalendar:'Календар', kompanii:'Компании', sdelki:'Сделки', dogovori:'Документи',
-    naemi:'Наеми', nc:'Ново строителство', poshta:'Поща', chat:'Чат'
+    naemi:location.pathname.endsWith('/crm-chat.html') ? 'Наеми' : 'Управление на наеми', nc:'Ново строителство', poshta:'Поща', chat:'Чат'
   });
   const has = key => Object.prototype.hasOwnProperty.call(pages,key);
   const href = key => has(key) ? 'crm-'+key+'.html' : '';

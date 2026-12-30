@@ -51,7 +51,7 @@
   }
   function when(t) { return t ? U.bgDateTime(t) : ""; }
   var sections=[
-    ['Наеми','house','naemi',6],['Ново строителство','building-2','nc','p43'],
+    [window.NDRoutes?.pages.naemi || 'Управление на наеми','house','naemi',6],['Ново строителство','building-2','nc','p43'],
     ['Сделки','handshake','sdelki','p31'],['Документи','file-pen','dogovori',21],
     ['Брокери','contact-round','brokeri','p29'],['Компании','building-2','kompanii','p34'],
     ['Запитвания','mail','inquiries',12],['Файлове','file-text','documents',24],
