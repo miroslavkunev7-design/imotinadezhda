@@ -55,7 +55,7 @@ async function detectMany(items){
   if(!Array.isArray(rows)||rows.length!==items.length)throw Error("missing_results");
   return rows.map((row,i)=>{
     if(grouped&&row?.index!==i)throw Error("index");
-    try{return {...validate(row,items[i].exclusive),model:answer.model};}catch{return null;}
+    try{return {...validate(row,items[i].exclusive),model:answer.model};}catch(e){if(items[i].precise&&items.length===1)throw e;return null;}
   });
 }
 async function detect(jpeg,exclusive){
@@ -66,7 +66,8 @@ async function detect(jpeg,exclusive){
 const coord=x=>Number.isFinite(x)&&x>=0&&x<=1000;
 function validate(raw, exclusive) {
   if(!Array.isArray(raw?.phones)||!Array.isArray(raw.views)||typeof raw.panorama!=="boolean")throw Error("format");
-  for(const p of raw.phones) {
+  const phones=raw.phones.map(p=>({...p,box:p?.box??p?.box_2d}));
+  for(const p of phones) {
     const b=p?.box;
     if(!Array.isArray(b)||b.length!==4||!b.every(coord)||b[0]>=b[2]||b[1]>=b[3]||
       (b[2]-b[0])*(b[3]-b[1])>250000||typeof p.text!=="string"||!/^\d{7,15}$/.test(canonical(p.text)))throw Error("phone");
@@ -83,7 +84,7 @@ function validate(raw, exclusive) {
     const area=Math.abs(poly.reduce((sum,[y,x],i)=>{const [ny,nx]=poly[(i+1)%poly.length];return sum+x*ny-y*nx;},0));
     if(area<2)throw Error("polygon");
   }
-  return {views,panorama:!exclusive&&raw.panorama,phones:raw.phones};
+  return {views,panorama:!exclusive&&raw.panorama,phones};
 }
 
 async function preview(bytes) {

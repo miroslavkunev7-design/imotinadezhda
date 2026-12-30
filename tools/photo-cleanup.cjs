@@ -65,11 +65,19 @@ async function processListing(row,own,stats,apply) {
       const {i,bytes}=group[n],p=paths[i];
       try{
       let result;
-      for(let attempt=0;attempt<3;attempt++){
-        const plan=attempt ? (await batch([{...group[n],precise:true}]))[0] : plans[n];
-        try { result=await applyPlan(bytes,isExclusive,own,plan);break; }
+      for(let attempt=0;attempt<4;attempt++){
+        try {
+          let plan=plans[n];
+          if(attempt){
+            const jpeg=await sharp(bytes,{limitInputPixels:40000000}).rotate()
+              .resize([0,1540,900,720][attempt],[0,1540,900,720][attempt],{fit:"inside"})
+              .normalize().jpeg({quality:95}).toBuffer();
+            plan=(await batch([{jpeg,exclusive:isExclusive,precise:true}]))[0];
+          }
+          result=await applyPlan(bytes,isExclusive,own,plan);break;
+        }
         catch(e){
-          if(!["photo_ocr_uncertain","unverified"].includes(e.message)||attempt===2)throw e;
+          if(!["photo_ocr_uncertain","unverified","format","polygon","phone"].includes(e.message)||attempt===3)throw e;
         }
       }
       stats.checked++;

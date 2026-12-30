@@ -1,7 +1,7 @@
 {
   "version": 2,
   "framework": null,
-  "buildCommand": "if [ \"$VERCEL_ENV\" = production ] && [ \"$VERCEL_GIT_COMMIT_REF\" = live-site ] && [ \"$VERCEL_GIT_COMMIT_MESSAGE\" = \"Verify photos and CRM fixes\" ] && [ \"$(date +%s)\" -lt \"1798600145\" ]; then node tools/photo-cleanup.cjs --apply; fi",
+  "buildCommand": "if [ \"$VERCEL_ENV\" = production ] && [ \"$VERCEL_GIT_COMMIT_REF\" = live-site ] && [ \"$VERCEL_GIT_COMMIT_MESSAGE\" = \"Recheck final photo and copy\" ] && [ \"$(date +%s)\" -lt \"1798600276\" ]; then node tools/photo-cleanup.cjs --apply; fi",
   "installCommand": "npm ci --include=optional --ignore-scripts --no-audit --no-fund",
   "outputDirectory": ".",
   "ignoreCommand": "exit 1",

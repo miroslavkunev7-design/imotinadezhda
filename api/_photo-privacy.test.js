@@ -27,3 +27,9 @@ test("Pixels in the view are obscured, outside stays sharp; exclusive still remo
   assert(await pixel(foreign,200,150)>240);
   function hash(x){return P.hash(x)}
 });
+test("phone detection also accepts the documented box_2d convention with the same bounds",()=>{
+  const base={panorama:false,views:[]};
+  const item={text:"0891000001",box_2d:[100,100,210,630]};
+  assert.deepEqual(P.validate({...base,phones:[item]},true).phones[0].box,item.box_2d);
+  assert.throws(()=>P.validate({...base,phones:[{...item,box_2d:[100,100,210,1030]}]},false));
+});

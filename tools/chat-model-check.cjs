@@ -22,7 +22,7 @@ async function language(){
     "Напиши кратка покана за оглед в Шумен в петък от 15:30. Без имена и контакти. Само текста, до 20 думи.",
     "Преведи предишната покана на английски. Запази часа в 24-часов формат. Само превода."
   ];
-  const messages=[];
+  const messages=[{role:"system",content:require("../api/_onyx-prompt").SYSTEM}];
   for(const [i,content] of turns.entries()){
     messages.push({role:"user",content});
     const answer=await ONYX.complete({messages,effort:"light",temperature:0,timeoutMs:45000,maxTokens:400});
@@ -32,5 +32,5 @@ async function language(){
     messages.push({role:"assistant",content:text});
   }
 }
-if(require.main===module)run();
+if(require.main===module)(process.argv.includes("--language") ? language() : run()).catch(()=>console.log("Model check unavailable"));
 module.exports={run,language};
