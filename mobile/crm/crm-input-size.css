@@ -1,0 +1,33 @@
+/* iOS zooms into small text on focus. Size common fields before the first
+   tap, including the CRM's scaled canvases. Keep the viewport user-scalable.
+   Layered important rules precede the legacy per-page !important styles. */
+@layer crm-input-size {
+  @media screen and (any-pointer: coarse) {
+    .nda-win :is(textarea, [data-dot-input]),
+    .nd-auth input:not([type="checkbox"]) {
+      font-size: 16px !important;
+    }
+    .nda-win .nda-c textarea {
+      min-width: 0;
+      line-height: 20px !important;
+    }
+    .nda-win .nda-c textarea::placeholder {
+      font-size: 12.5px !important;
+    }
+
+    /* --cq is one screen pixel in the current grid's coordinates.
+       Leave a small margin for rounding at fractional zoom levels. */
+    #m-tabhost { --crm-field-size: calc(16.1px / var(--client-form-zoom, 1)); }
+    #pm-tabhost { --crm-field-size: calc(16.1px / var(--pm-scale, 1)); }
+    #evcv { --crm-field-size: calc(16.1px / var(--ez, 1)); }
+    #bmcv { --crm-field-size: calc(16.1px / var(--bz, 1)); }
+    #fcv, #nd-fwin:not(.inline) #nd-fcv { --crm-field-size: calc(16.1px / var(--fz, 1)); }
+
+    :is(#canvas, #m-tabhost, #pm-tabhost, #evcv, #bmcv, #fcv, #nd-fwin:not(.inline) #nd-fcv)
+    :is(input:not([type="hidden"], [type="checkbox"], [type="radio"], [type="button"],
+                  [type="submit"], [type="reset"], [type="file"], [type="image"],
+                  [type="range"], [type="color"]), textarea, select) {
+      font-size: max(16px, var(--crm-field-size, calc(16.1 * var(--cq, 1px)))) !important;
+    }
+  }
+}

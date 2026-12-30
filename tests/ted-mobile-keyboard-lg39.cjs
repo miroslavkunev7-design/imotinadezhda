@@ -104,6 +104,8 @@ async function auditShell(page, label) {
       corners,
       dockDisplay: dock ? cs(dock).display : "missing",
       keyboard: win.classList.contains("nda-keyboard-open"),
+      fontSize: fieldCs && parseFloat(fieldCs.fontSize),
+      scale: visualViewport.scale,
       outline: fieldCs && fieldCs.outlineStyle,
       outlineWidth: fieldCs && fieldCs.outlineWidth,
       outlineColor: fieldCs && fieldCs.outlineColor,
@@ -128,6 +130,8 @@ async function auditShell(page, label) {
     const home = await openChat(browser, [390, 844]);
     await home.page.screenshot({ path: path.join(OUT, "home-composer-clean.png") });
     const homeOpen = await auditShell(home.page, "home-844");
+    assert.ok(homeOpen.fontSize >= 16, "Small chat font " + homeOpen.fontSize);
+    assert.equal(homeOpen.scale, 1, "Unexpected viewport scale");
     assert.ok(homeOpen.win.width >= homeOpen.vw - 1, "home window not full width " + JSON.stringify(homeOpen.win));
     assert.ok(homeOpen.win.left <= 1, "home side bar " + homeOpen.win.left);
     assert.ok(homeOpen.corners.every(Boolean), "CRM bleed or side bars on home " + homeOpen.corners);
@@ -142,6 +146,8 @@ async function auditShell(page, label) {
     await home.page.locator(".nda-c textarea").click();
     await home.page.waitForTimeout(120);
     const homeKb = await auditShell(home.page, "home-460");
+    assert.ok(homeKb.fontSize >= 16, "Small chat font " + homeKb.fontSize);
+    assert.equal(homeKb.scale, 1, "Unexpected viewport scale");
     assert.equal(homeKb.keyboard, true, "home keyboard-open missing");
     assert.equal(homeKb.dockDisplay, "none", "home dock still visible with keyboard");
     assert.ok(homeKb.win.width >= homeKb.vw - 1 && homeKb.win.left <= 1, "home keyboard side bars " + JSON.stringify(homeKb.win));
@@ -198,6 +204,8 @@ async function auditShell(page, label) {
     await dot.page.waitForTimeout(200);
     await dot.page.locator(".nda-c textarea").click();
     const dotKb = await auditShell(dot.page, "dot-460");
+    assert.ok(dotKb.fontSize >= 16, "Small chat font " + dotKb.fontSize);
+    assert.equal(dotKb.scale, 1, "Unexpected viewport scale");
     assert.equal(dotKb.keyboard, true, "dot keyboard-open missing");
     assert.equal(dotKb.dockDisplay, "none", "dot dock still visible with keyboard");
     assert.ok(dotKb.corners.every(Boolean), "dot keyboard bleed " + dotKb.corners);
