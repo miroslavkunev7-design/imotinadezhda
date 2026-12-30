@@ -3077,6 +3077,19 @@ _LATEX_INLINE_RE = re.compile(r"(?<![\w$])\$([^$\n]{1,200}?)\$(?![\w$])")
 _LATEX_BRACKET_RE = re.compile(r"\\\[(.+?)\\\]|\\\((.+?)\\\)", re.DOTALL)
 _SERVICE_LINE_RE = re.compile(r"^\s*\[VERIFIED PYTHON EXECUTION OUTPUT\]\s*$|^\s*Статус:\s*OK \(returncode=0\)\s*$", re.M)
 _TOOL_TAG_RE = re.compile(r"</?tool_call>|</?function_call>|<\|im_(?:start|end)\|>")
+_INTERNAL_TOOL_RE = re.compile(
+    r"\b(?:documents|files|clients|properties|calendar|deals|email|mail|contacts|images|contracts|rentals|"
+    r"companies|brokers|projects|units|buildings|floors|imports|jobs|tour|cad|inquiries|collected|cases|"
+    r"memory|connectors|telegram|meta|chats|automation|mcp|reports|visits|audit|agents|calc|rates)"
+    r"\.[a-z][a-z0-9_]{1,40}\b",
+    re.I,
+)
+_EMPTY_FAILURE_RE = re.compile(
+    r"^\s*(?:error|failed|failure|none|null|undefined|n/?a|неуспешно|грешка)\s*[.!]?\s*$",
+    re.I,
+)
+_UNREADABLE_FILE_BG = "Файлът не може да се прочете. Прикачете ясен PDF, снимка или документ и опитайте отново."
+_TOOL_LEAK_FALLBACK = "Не успях да покажа вътрешната стъпка. Кажете отново какво да направя с файла или документа."
 
 
 def _plain_math(formula: str) -> str:
@@ -3107,6 +3120,7 @@ def clean_site_markdown(content: str) -> str:
         return text
     text = _TOOL_TAG_RE.sub("", text)
     text = _SERVICE_LINE_RE.sub("", text)
+    text = _INTERNAL_TOOL_RE.sub("", text)
     text = _LATEX_BLOCK_RE.sub(lambda m: "\n" + _plain_math(m.group(1)) + "\n", text)
     text = _LATEX_BRACKET_RE.sub(lambda m: _plain_math(m.group(1) or m.group(2) or ""), text)
     text = _LATEX_INLINE_RE.sub(lambda m: _plain_math(m.group(1)), text)
@@ -3121,8 +3135,23 @@ def polish_site_answer(message: dict[str, Any], messages: list[dict[str, Any]]) 
     if not isinstance(content, str) or not content.strip() or message.get("tool_calls"):
         return
     cleaned = clean_site_markdown(content)
-    if cleaned:
-        message["content"] = cleaned
+    leaked = bool(_INTERNAL_TOOL_RE.search(content or ""))
+    if not cleaned or _EMPTY_FAILURE_RE.match(cleaned) or leaked:
+        leftover = re.sub(r"\s{2,}", " ", _INTERNAL_TOOL_RE.sub("", cleaned or "")).strip(" \t.:;-")
+        if _looks_like_unreadable_file(content or ""):
+            message["content"] = _UNREADABLE_FILE_BG
+            return
+        if leftover and not _EMPTY_FAILURE_RE.match(leftover) and not _INTERNAL_TOOL_RE.search(leftover):
+            message["content"] = leftover
+            return
+        message["content"] = _TOOL_LEAK_FALLBACK
+        return
+    message["content"] = cleaned
+
+
+def _looks_like_unreadable_file(text: str) -> bool:
+    lowered = (text or "").lower()
+    return any(token in lowered for token in ("unreadable", "нечетим", "cannot read", "не може да се прочете", "повреде"))
 
 
 # --------------------------------------------------------------------------- Module 6: local images (vision + generation)
@@ -5505,6 +5534,8 @@ class SiteChat:
             if action == "read":
                 return None
             content = "Не успях да обработя документа локално на сървъра. Опитай с друг файл или формулирай заявката отново."
+            if action == "translate":
+                content = _UNREADABLE_FILE_BG
         if not content:
             return None
         # Native file answers already contain the verified download link. Ultra's second look
@@ -5529,8 +5560,8 @@ class SiteChat:
         name, suffix, raw = docs[0]
         try:
             found = await asyncio.to_thread(extract_document, name, suffix, raw)
-        except ValueError as exc:
-            return f"Не успях да прочета „{name}“: {exc}."
+        except ValueError:
+            return f"Не успях да прочета „{name}“. {_UNREADABLE_FILE_BG}"
         source_pages = [p for p in found["pages"] if p.strip()]
         source_text = "\n\n".join(source_pages).strip()
         if not source_text:

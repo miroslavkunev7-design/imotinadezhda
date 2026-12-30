@@ -401,7 +401,7 @@ class DotActivity:
         row = self._row(f"SELECT * FROM dot_activity_events WHERE id = {self._ph()}", (event_id,))
         return self._public_event(row or {"id": event_id, "dot_id": dot_id, "tenant_id": tenant, "event_type": kind, "severity": level, "title": heading, "summary": body, "metadata_json": meta, "created_at": now})
 
-    def unread_count(self, tenant_id: str, dot_id: str | None = None) -> int:
+    def unread_count(self, tenant_id: str, dot_id: str | None = None, dot_ids: list[str] | None = None) -> int:
         tenant = tenant_id or DEFAULT_TENANT
         if dot_id:
             row = self._row(
@@ -410,6 +410,18 @@ class DotActivity:
                 WHERE tenant_id = {self._ph()} AND dot_id = {self._ph()} AND read_at IS NULL
                 """,
                 (tenant, str(dot_id)),
+            )
+        elif dot_ids is not None:
+            ids = [str(item) for item in dot_ids if str(item).strip()]
+            if not ids:
+                return 0
+            marks = ", ".join(self._ph() for _ in ids)
+            row = self._row(
+                f"""
+                SELECT count(*) AS n FROM dot_activity_events
+                WHERE tenant_id = {self._ph()} AND read_at IS NULL AND dot_id IN ({marks})
+                """,
+                (tenant, *ids),
             )
         else:
             row = self._row(
@@ -451,23 +463,33 @@ class DotActivity:
         tenant_id: str | None = None,
         limit: int = PAGE_LIMIT,
         unread_only: bool = False,
+        dot_ids: list[str] | None = None,
     ) -> dict[str, Any]:
         tenant = tenant_id or DEFAULT_TENANT
         limit = max(1, min(int(limit or PAGE_LIMIT), 200))
         unread_sql = " AND read_at IS NULL" if unread_only else ""
+        ids = [str(item) for item in (dot_ids or []) if str(item).strip()] if dot_ids is not None else None
+        if ids is not None and not ids:
+            return {"ok": True, "events": [], "unread_count": 0}
+        scope_sql = ""
+        params: tuple[Any, ...] = (tenant, limit)
+        if ids is not None:
+            marks = ", ".join(self._ph() for _ in ids)
+            scope_sql = f" AND dot_id IN ({marks})"
+            params = (tenant, *ids, limit)
         rows = self._rows(
             f"""
             SELECT * FROM dot_activity_events
-            WHERE tenant_id = {self._ph()}{unread_sql}
+            WHERE tenant_id = {self._ph()}{unread_sql}{scope_sql}
             ORDER BY created_at DESC
             LIMIT {self._ph()}
             """,
-            (tenant, limit),
+            params,
         )
         return {
             "ok": True,
             "events": [self._public_event(row) for row in rows],
-            "unread_count": self.unread_count(tenant),
+            "unread_count": self.unread_count(tenant, dot_ids=ids),
         }
 
     def mark_read(

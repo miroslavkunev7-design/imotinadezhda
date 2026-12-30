@@ -2334,7 +2334,7 @@ def create_app(
 
     app.include_router(build_dot_memory_router(dot_memory, require_auth, need_agent))
     app.include_router(build_dot_workspace_router(dot_workspace, require_auth, need_agent))
-    app.include_router(build_dot_activity_router(dot_activity, require_auth, need_agent))
+    app.include_router(build_dot_activity_router(dot_activity, require_auth, need_agent, settings))
     return app
 
 
