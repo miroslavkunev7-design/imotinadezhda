@@ -4,7 +4,9 @@ from __future__ import annotations
 
 from typing import Any
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Query
+import secrets
+
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request
 from pydantic import BaseModel, Field
 
 from core.dot_activity import LEVELS, PAGE_LIMIT, DotActivity, DotActivityError
@@ -47,10 +49,38 @@ def _flag(value: str | bool | None) -> bool:
     return str(value or "").strip().lower() in {"1", "true", "yes", "on"}
 
 
+def _site_dot_ids(settings: Any) -> list[str]:
+    try:
+        from core.site_dot_agents import get_store
+
+        return get_store(settings).site_ids()
+    except Exception:  # noqa: BLE001 - an empty site scope is safer than leaking studio events
+        return []
+
+
+def _same_token(given: str, expected: str) -> bool:
+    if not given or not expected or expected == "CHANGE_ME" or len(given) != len(expected):
+        return False
+    return secrets.compare_digest(given.encode(), expected.encode())
+
+
+def _token_kind(settings: Any, request: Request, authorization: str | None) -> str | None:
+    given = (authorization or "").removeprefix("Bearer ").strip()
+    site = str(getattr(settings, "onyx_site_token", "") or "")
+    api = str(getattr(settings, "onyx_api_token", "") or "")
+    # The studio key keeps the full tenant feed. A distinct site key is accepted and scoped.
+    if _same_token(given, api):
+        return "api"
+    if _same_token(given, site):
+        return "site"
+    return None
+
+
 def build_dot_activity_router(
     activity: DotActivity,
     require_auth: Any,
     need_agent: Any,
+    settings: Any = None,
 ) -> APIRouter:
     router = APIRouter()
 
@@ -58,14 +88,26 @@ def build_dot_activity_router(
         agent = need_agent(dot_id)
         return str(agent["id"])
 
-    @router.get("/api/dot/activity/all", dependencies=[Depends(require_auth)])
+    @router.get("/api/dot/activity/all")
     async def activity_all(
+        request: Request,
         limit: int = Query(default=PAGE_LIMIT, ge=1, le=200),
         unread_only: str | bool = Query(default=False),
         x_onyx_tenant: str | None = Header(default=None),
+        authorization: str | None = Header(default=None),
     ) -> dict[str, Any]:
+        kind = _token_kind(settings, request, authorization) if settings is not None else None
+        if kind is None:
+            require_auth(request, authorization)
+            kind = "api"
         try:
-            return activity.list_all(tenant_id=_tenant(x_onyx_tenant), limit=limit, unread_only=_flag(unread_only))
+            scope = _site_dot_ids(settings) if kind == "site" else None
+            return activity.list_all(
+                tenant_id=_tenant(x_onyx_tenant),
+                limit=limit,
+                unread_only=_flag(unread_only),
+                dot_ids=scope,
+            )
         except Exception as exc:  # noqa: BLE001
             _fail(exc)
             raise
