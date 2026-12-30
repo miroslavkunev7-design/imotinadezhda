@@ -403,7 +403,7 @@ register('klienti', '#mwin', function(host) {
   const tabIcons={'Срещи':'calendar','Документи':'folder','Договор':'file','Банка':'bank','Собственик':'user','Сделка':'handshake'};
   const tabs=Object.entries(tabIcons).flatMap(([name,icon])=>{
     const b=button(name);
-    return b&&!b.hidden?[[name,open(name),icon,b.classList.contains('on')]]:[];
+    return b&&!b.hidden?[[name==='Документи'?'Клиентско досие':name,open(name),icon,b.classList.contains('on')]]:[];
   });
   const fact=(key,label,icon)=>[label,read(key)||'—',icon,edit(key)];
   return {

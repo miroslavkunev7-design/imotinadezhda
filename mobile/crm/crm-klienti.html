@@ -693,7 +693,7 @@ body #stage#stage #canvas#canvas .flow::before,body #stage#stage #canvas#canvas 
         <button type="button" class="ma v3-info" id="m-info"><svg class="i"><use href="#user"/></svg>Информация</button>
         <button class="ma" data-act="Редактирай"><svg class="i"><use href="#square-pen"/></svg>Редактирай</button>
         <button class="ma" data-act="Срещи"><svg class="i"><use href="#calendar-check"/></svg>Срещи</button>
-        <button class="ma" data-act="Документи"><svg class="i"><use href="#file-text"/></svg>Документи</button>
+        <button class="ma" data-act="Документи"><svg class="i"><use href="#file-text"/></svg>Клиентско досие</button>
           <button type="button" class="ma" data-act="Договор"><svg class="i"><use href="#file-pen"/></svg>Договор</button>
         <button class="ma" data-act="Банка"><svg class="i"><use href="#landmark"/></svg>Банка</button>
         <button class="ma" data-act="Собственик"><svg class="i"><use href="#user-round"/></svg>Собственик</button>
@@ -1170,7 +1170,8 @@ body #stage#stage #canvas#canvas .flow::before,body #stage#stage #canvas#canvas 
     if(!cc)return;
     if(act==='Договор'){var note=document.getElementById('m-notes');if(note&&note.value!==(note.dataset.orig||'')&&!confirm('Има незапазани бележки. Да продължа ли към договор, без да ги запазя?'))return;location.href='crm-dogovori.html#kind='+(cc.cat==='rent'?'rent':'pre')+'&client='+encodeURIComponent(cc.id)+(cc.prop?'&prop='+encodeURIComponent(cc.prop):'');return}
     if(act==='Банка'){openBank(cc);return}
-    var T=window.NDKTabs,map={'Редактирай':T.edit,'Срещи':T.meetings,'Документи':T.docs,'Калкулатор':T.calc,'Собственик':T.owner,'Сделка':function(c){if(window.NDDealWorkspace&&window.NDAsh&&window.NDDealWorkspace.mount){window.NDDealWorkspace.mount(c,function(){T.deal(c)})}else T.deal(c)},'Всички активности':T.acts};
+    if(act==='Документи'){if(canLeaveClient())window.NDKTabs.docs(cc);return}
+    var T=window.NDKTabs,map={'Редактирай':T.edit,'Срещи':T.meetings,'Калкулатор':T.calc,'Собственик':T.owner,'Сделка':function(c){if(window.NDDealWorkspace&&window.NDAsh&&window.NDDealWorkspace.mount){window.NDDealWorkspace.mount(c,function(){T.deal(c)})}else T.deal(c)},'Всички активности':T.acts};
     if(map[act])tabOn(act,b.classList.contains('ma')?b:win.querySelector('.m-actions .ma[data-act="'+act+'"]'),function(){map[act](cc)});else say(act+' – '+(win.dataset.client||''))});
   /* табове в картата */
   var tabHost=document.getElementById('m-tabhost'),tabActive=null,tabRO=null;
