@@ -3,7 +3,21 @@ const test=require("node:test");
 const assert=require("node:assert/strict");
 const {normalized,render,scalar}=require("./_chat-render");
 const {generate,intent}=require("./_chat-export");
-const {requests}=require("../tools/chat-file-check.cjs");
+const specs={
+ pdf:"PDF (.pdf), една страница",
+ docx:"Word (.docx), една страница",
+ xlsx:"Excel (.xlsx) с колони Имот, Град, Площ, Цена, Оглед, Комисиона. В F2 използвай формула за 3% от цената в D2",
+ pptx:"PowerPoint (.pptx) с точно два слайда. Слайд 1 за имота и площта, слайд 2 за цената и огледа",
+ csv:"CSV (.csv) с колони Имот, Град, Площ, Цена, Оглед, Комисиона. В Комисиона изчисли 3% от цената",
+ txt:"обикновен текст (.txt) в UTF-8",
+ md:"Markdown (.md) с едно заглавие и списък"
+};
+function requests(ext){
+ return [
+  "Създай и ми върни файл "+specs[ext]+". Използвай само тези примерни данни на български. Имот A17, град Шумен, площ 72 м², цена 125000 евро, оглед 14.01.2027. Без други факти.",
+  "Коригирай предишния файл. Смени цената на 132000 евро и огледа на 18.01.2027."+(ext==="xlsx"?" Запази формулата.":ext==="csv"?" Преизчисли комисионата.":"")+" Запази всички други данни и оформлението. Върни нов файл в същия формат ."+ext+"."
+ ];
+}
 const storage=require("./_chat-export-store");
 const file=require("./_filelink");
 const source={title:"Оглед",sections:[{title:"",lines:["Имот Б24","Пловдив"]}]};
@@ -87,4 +101,18 @@ test("structured instructions work with other fields, rates, column orders and s
   const slides=await compose("Върни PowerPoint с три слайда. Слайд 1 за града, слайд 2 за площта, слайд 3 за наема. Град Сливен, площ 40 м², наем 420 евро.","pptx",null,noModel);
   assert.equal(slides.sections.length,3);
   assert.match(slides.sections[2].lines[0],/420 евро/);
+});
+test("file corrections retain existing layout, fields and calculated values",async()=>{
+  const {compose}=require("./_chat-export");
+  for(const ext of storage.formats){
+    const noModel=()=>assert.fail("Exact corrections must retain original data");
+    const [create,update]=requests(ext);
+    const src=await compose(create,ext,null,async()=>({text:JSON.stringify({title:"Оглед",sections:[{title:"",lines:["Имот A17","Шумен","Площ 72 м²","Цена 125000 евро","Оглед 14.01.2027"]}]})}));
+    const revised=await compose(update,ext,{ext,source:src},noModel);
+    assert.deepEqual(revised,JSON.parse(JSON.stringify(src).replace("125000","132000").replace("14.01.2027","18.01.2027")));
+    if(ext==="csv"||ext==="xlsx"){
+      assert.equal(scalar(src.rows,src.rows[1][5]).result,3750);
+      assert.equal(scalar(revised.rows,revised.rows[1][5]).result,3960);
+    }
+  }
 });
