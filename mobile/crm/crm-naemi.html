@@ -2,12 +2,12 @@
 <html lang="bg">
 <head>
 <meta charset="utf-8">
+<link rel="preload" as="script" href="/mobile/crm/assets/vendor/supabase.js">
+<script src="crm-session.js?v=20261230m1"></script>
+
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <script src="crm-zoomfix.js"></script>
 <meta name="theme-color" content="#4a0f18">
-<link rel="expect" href="#page-ready" blocking="render">
-<style>html:not(.ready) #stage{opacity:0}html.ready #stage{transition:opacity .18s ease}
-</style>
 <title>Управление на наеми · Имоти Надежда</title>
 
 <style>
@@ -282,7 +282,7 @@ html.locked,html.locked body{overflow:hidden}
 
 /* ================= DESKTOP (same file, same sections, same order) ================= */
 html.desk,html.desk body{height:100%;overflow:hidden}
-html.desk #stage{height:100vh;padding-bottom:0!important;overflow:hidden}
+html.desk #stage{height:100dvh;padding-bottom:0!important;overflow:hidden}
 html.desk .status,html.desk .home-ind,html.desk .dock-bg{display:none}
 html.desk .ctop{width:100%}
 html.desk .flow{display:grid;grid-auto-flow:column;grid-template-rows:auto auto;grid-template-columns:1000px 1000px;column-gap:var(--G,24px);padding:16px 0 0 var(--xL,24px)}
@@ -365,16 +365,7 @@ html.desk .rbar{padding:16px 33px 0 33px}
 html.desk .plist{height:var(--lh,640px);overflow-y:auto;padding:12px 14px 10px 12px;scrollbar-width:thin;scrollbar-color:#c99a5a transparent}
 @media (hover:hover){.ia:hover{transform:translateY(-2px);transition:transform .18s}}
 
-/* ================= SMOOTH PAGE-TO-PAGE TRANSITION (shared by all CRM pages) ================= */
-@view-transition{navigation:auto}
 body{background:#efc19c}
-::view-transition-old(root){animation:crmOut .22s ease both}
-::view-transition-new(root){animation:crmIn .36s cubic-bezier(.2,.7,.2,1) both}
-@keyframes crmOut{to{opacity:0}}
-@keyframes crmIn{from{opacity:0;transform:translateY(10px)}}
-html.no-vt #stage{animation:crmIn .34s cubic-bezier(.2,.7,.2,1) both}
-html.leaving #stage{opacity:0;transform:translateY(-6px);transition:opacity .17s ease,transform .17s ease}
-@media (prefers-reduced-motion:reduce){::view-transition-old(root),::view-transition-new(root),html.no-vt #stage{animation:none}html.leaving #stage{transition:none}}
 
 /* ================= PROPERTY CARD WINDOW (design canvas 1024 wide on phones, 2048 × 1250 on desktop) ================= */
 .pwin{background:#f6dcc4}
@@ -872,12 +863,13 @@ html.desk .fwin .mscroll{overflow:hidden}
 html.desk .r-filt,html.desk .r-stats{padding-left:0;padding-right:0}
 html.desk .odet:empty:before{content:'Изберете наем, за да видите цената, калкулатора и документите.'}
 </style>
-<link rel="stylesheet" href="crm-blend.css"/>
+<link rel="stylesheet" href="nd-card-sections.css?v=20261230m1">
+<link rel="stylesheet" href="crm-blend.css?v=20261230m1"/>
 <link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#4f0716"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black"><meta name="apple-mobile-web-app-title" content="Надежда CRM"><link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png"><link rel="apple-touch-icon-precomposed" href="/apple-touch-icon-precomposed.png">
 <link rel="stylesheet" href="crm-info.css"/>
 <link rel="stylesheet" href="crm-v3-naemi.css"/><link rel="stylesheet" href="crm-v3-head.css?v=20261217h1"/>
 <link rel="stylesheet" href="crm-lux.css"/>
-<link rel="stylesheet" href="/mobile/crm/nd-crm-visual.css?v=20261214s2">
+<link rel="stylesheet" href="/mobile/crm/nd-crm-visual.css?v=20261230m1">
 <link rel="stylesheet" href="/mobile/crm/nd-crm-collection.css?v=20261214dw2">
 <link rel="stylesheet" href="/mobile/nd-forms.css?v=20261214dw4">
 <link rel="stylesheet" href="/mobile/crm/nd-home-system.css?v=20261215p4">
@@ -885,10 +877,10 @@ html.desk .odet:empty:before{content:'Изберете наем, за да ви�
 <link rel="stylesheet" href="nd-card-secondary.css?v=20261215nav2">
 <link rel="stylesheet" href="nd-card-forms.css?v=20261215c1">
 <link rel="stylesheet" href="nd-card-nav.css?v=20261215nav3">
-<link rel="preload" href="crm-router.js?v=20261215nav3" as="script">
+<link rel="preload" href="crm-router.js?v=20261230m1" as="script">
 <link rel="stylesheet" href="nd-section-fit.css?v=20261215nav3">
 <link rel="stylesheet" href="nd-rent-summary.css?v=20261215nav2">
-<script defer src="nd-card-nav.js?v=20261217r1"></script>
+<script defer src="nd-card-nav.js?v=20261230m1"></script>
 <script defer src="nd-detail-controls.js?v=20261215nav2"></script>
 <script defer src="/mobile/nd-head-logo.js?v=20261216a"></script>
 <link rel="stylesheet" href="nd-listing-card.css?v=20261230card12">
@@ -897,7 +889,7 @@ html.desk .odet:empty:before{content:'Изберете наем, за да ви�
 <link rel="stylesheet" href="nd-page-scroll.css?v=20261217s10">
 <link rel="stylesheet" href="nd-suite.css?v=20261220s2">
 <link rel="stylesheet" href="nd-record-card.css?v=20261220c1">
-<script defer src="nd-record-card.js?v=20261220c1"></script>
+<script defer src="nd-record-card.js?v=20261230m1"></script>
 </head>
 <body class="nd-frame nd-rent crm-shell crm-collection">
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -1082,16 +1074,16 @@ html.desk .odet:empty:before{content:'Изберете наем, за да ви�
 
 <!-- ============ BOTTOM NAVIGATION (fixed) ============ -->
 <div class="toast" id="toast" role="status"></div>
-<script src="crm-router.js?v=20261215nav3"></script>
+<script src="crm-router.js?v=20261230m1"></script>
 <script src="ted-react.js?v=20261214dw2"></script>
 <script src="crm-data.js"></script>
 <script src="crm-me.js?v=20261215nav3"></script>
-<script src="crm-ui.js?v=27chatgpt20"></script>
-<script src="crm-lux.js?v=20261215nav2"></script>
-<script src="crm-doclists.js?v=20261215nav3"></script>
-<script src="crm-global.js?v=20261215nav3"></script>
+<script src="crm-ui.js?v=20261230m1"></script>
+<script src="crm-lux.js?v=20261230m1"></script>
+<script src="crm-doclists.js?v=20261230m1"></script>
+<script src="crm-global.js?v=20261230m1"></script>
 <script src="crm-push.js"></script>
-<script src="crm-inquiries.js?v=20261215nav3"></script>
+<script src="crm-inquiries.js?v=20261230m1"></script>
 <script src="crm-chatheads.js"></script>
 <script src="crm-dictate.js?v=20261215nav3"></script>
 <script src="/mobile/ash.js?v=27chatgpt27-lg53"></script>
@@ -1789,7 +1781,6 @@ html.desk .odet:empty:before{content:'Изберете наем, за да ви�
 })();
 </script>
 <script>document.documentElement.classList.add("ready")</script>
-<div id="page-ready" hidden></div>
-<script src="crm-v3-head.js?v=20261217h1"></script>
+<script src="crm-v3-head.js?v=20261230m1"></script>
 </body>
 </html>

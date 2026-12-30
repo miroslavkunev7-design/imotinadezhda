@@ -123,24 +123,14 @@ html.locked,html.locked body{overflow:hidden}
 #dock{z-index:50}
 /* ================= DESKTOP (same rules as the other CRM pages) ================= */
 html.desk,html.desk body{height:100%;overflow:hidden}
-html.desk #stage{height:100vh;padding-bottom:0!important;overflow:hidden}
+html.desk #stage{height:100dvh;padding-bottom:0!important;overflow:hidden}
 html.desk .status,html.desk .home-ind,html.desk .dock-bg{display:none}
 html.desk .ctop{width:100%}
 html:not(.desk) .mbtn{width:32px;height:32px;font-size:17px}
 @media (hover:hover){button:hover{filter:brightness(1.06)}}
 
-/* ================= SMOOTH PAGE-TO-PAGE TRANSITION (shared by all CRM pages) ================= */
-@view-transition{navigation:auto}
 body{background:#efc19c}
 #dock{view-transition-name:crm-dock}
-::view-transition-old(root){animation:crmOut .22s ease both}
-::view-transition-new(root){animation:crmIn .36s cubic-bezier(.2,.7,.2,1) both}
-::view-transition-group(crm-dock){animation-duration:.3s}
-@keyframes crmOut{to{opacity:0}}
-@keyframes crmIn{from{opacity:0;transform:translateY(10px)}}
-html.no-vt #stage{animation:crmIn .34s cubic-bezier(.2,.7,.2,1) both}
-html.leaving #stage{opacity:0;transform:translateY(-6px);transition:opacity .17s ease,transform .17s ease}
-@media (prefers-reduced-motion:reduce){::view-transition-old(root),::view-transition-new(root),html.no-vt #stage{animation:none}html.leaving #stage{transition:none}}
 
 /* ================= PROPERTY CARD WINDOW (design canvas 1024 wide on phones, 2048 × 1250 on desktop) ================= */
 

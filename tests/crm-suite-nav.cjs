@@ -83,7 +83,7 @@ async function probe(browser,file,[width,height],enabled) {
     await page.locator(menu).waitFor({state:"visible"});
     await page.waitForFunction(()=>[...document.getAnimations()].every(a=>a.effect.getTiming().iterations===Infinity || a.playState!=="running" || !a.effect.target.closest("#ndside,#nc-card-sheet")));
     assert.equal(await toggle.getAttribute("aria-expanded"),"true");
-    assert.equal(await page.locator(menu+(phone?" .sheet-groups button":" a")).count(),phone?17:4);
+    assert.equal(await page.locator(menu+(phone?" .sheet-groups button":" a")).count(),phone?(file==="crm-chat.html"?17:18):4);
     const opened=await page.evaluate(snapshot,menu);
     if(phone) {
       const last=page.locator(menu+" .sheet-groups button").last();

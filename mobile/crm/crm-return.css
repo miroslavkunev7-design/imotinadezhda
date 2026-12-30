@@ -1,0 +1,16 @@
+.crm-return {
+  background:linear-gradient(135deg,#690c22,#40091b);
+  padding:calc(env(safe-area-inset-top,0px) + 4px) 12px 4px;
+  border-bottom:1px solid #deb778;
+}
+.crm-return a {
+  display:inline-flex; align-items:center; gap:10px; min-height:44px;
+  padding:0 12px; color:#fff6e3; text-decoration:none;
+  font:700 17px/1.2 'Roboto Condensed',Arial,sans-serif;
+}
+.crm-return a::before {
+  content:""; width:9px; height:9px; transform:rotate(45deg);
+  border:solid #ffd68f; border-width:0 0 2px 2px;
+}
+.inhost .crm-return {display:none}
+@media print { .crm-return {display:none} }

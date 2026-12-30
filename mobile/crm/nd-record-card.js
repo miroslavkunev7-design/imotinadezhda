@@ -189,6 +189,41 @@
     box.append(hero,strip);
     return box;
   }
+  // A selected section uses the same content area as the overview. Never
+  // clone a record, disconnect an editor or inspect a document / mail frame.
+  const panes = {
+    klienti:'.m-data,.m-prefs,.m-act',
+    brokeri:'.bsec,.bm-prof',
+    kompanii:'.od-c,.od-d,.v3-esec',
+    naemi:'.nc-readout>.nc-zone,.nd-rdocs,.nd-rpay',
+    sdelki:'.nc-readout>.nc-zone,.v4-top',
+    kalendar:'#nr-event,#ev-brief',
+    poshta:'.od-mail,.od-c,.od-d,.mail-records',
+    dogovori:':scope>.dh-caption,:scope>.dh-paper,:scope>.dh-picture,:scope>.dh-pdf,:scope>.tr-archive',
+    inquiry:'#nd-f-body>.ndg'
+  };
+  function resetPanes(mount) {
+    for (const node of all(mount,'[data-pc-selected],[data-pc-inactive]')) {
+      delete node.dataset.pcSelected;
+      delete node.dataset.pcInactive;
+    }
+  }
+  function showPane(state, item) {
+    const {mount}=state;
+    const selector=panes[mount.dataset.pcCard];
+    if (!selector || page==='chat') return;
+    resetPanes(mount);
+    if (!item || item===state.data.tabs[0]) return;
+    const target=item[4] || item[1];
+    if (!(target instanceof Element) || target.matches('button,a')) return;
+    const parts=all(mount,selector);
+    const active=parts.find(el=>el.contains(target));
+    if (!active || active.hidden) return;
+    for (const part of parts) {
+      if (part===active) part.dataset.pcSelected='';
+      else part.dataset.pcInactive='';
+    }
+  }
   function render(state) {
     const d=state.data;
     const head=el('div','pc-head');
@@ -224,7 +259,7 @@
         const tile=el(action?'button':'div','pc-fact');
         if (action) {
           tile.type='button';
-          tile.addEventListener('click',e=>{e.stopPropagation();activate(state.data.facts[i][3]);});
+          tile.addEventListener('click',e=>{e.stopPropagation();showPane(state);activate(state.data.facts[i][3]);});
         }
         const text=el('div','pc-fact-copy');
         text.append(el('b','pc-main',value==null || value===''?'—':value),el('span','pc-small',label));
@@ -251,7 +286,9 @@
             }
             if (box.scrollWidth>box.clientWidth) box.scrollLeft=b.offsetLeft-(box.clientWidth-b.offsetWidth)/2;
           }
-          activate(state.data[kind][i][1]);
+          const item=state.data[kind][i];
+          showPane(state,tabs && item);
+          activate(item[1]);
         });
         if (i===current) b.classList.add('pc-on');
         if (tabs) b.setAttribute('aria-current',i===current?'true':'false');
@@ -299,6 +336,7 @@
       if (!state) return;
       const {head,mount}=state;
       state=null;
+      resetPanes(mount);
       head?.remove();
       delete mount.dataset.pcCard;
       host.classList.remove('pc-active');
@@ -403,7 +441,7 @@ register('klienti', '#mwin', function(host) {
   const tabIcons={'Срещи':'calendar','Документи':'folder','Договор':'file','Банка':'bank','Собственик':'user','Сделка':'handshake'};
   const tabs=Object.entries(tabIcons).flatMap(([name,icon])=>{
     const b=button(name);
-    return b&&!b.hidden?[[name,open(name),icon,b.classList.contains('on')]]:[];
+    return b&&!b.hidden?[[name==='Документи'?'Клиентско досие':name,open(name),icon,b.classList.contains('on')]]:[];
   });
   const fact=(key,label,icon)=>[label,read(key)||'—',icon,edit(key)];
   return {
@@ -420,7 +458,8 @@ register('klienti', '#mwin', function(host) {
     ],
     tabs:[['Основна информация',goTo('.m-data'),'home',!inTab],...tabs,
       ['Бюджет',edit('budget'),'money'],['Статус',edit('status'),'tag'],
-      ['Предпочитания',goTo('.m-prefs'),'heart'],['Активност',goTo('.m-act'),'log']],
+      ['Предпочитания',goTo('.m-prefs'),'heart',false,get('.m-prefs')],
+      ['Активност',goTo('.m-act'),'log',false,get('.m-act')]],
     full:q(host,'#m-full'),close:q(host,'#m-close')
   };
 });
@@ -452,7 +491,8 @@ register('brokeri', '#bwin', function(host) {
     actions:[!tel.hidden?['Обади се',tel,'phone']:['Задачи',go('bs-tasks'),'calendar'],
       ['Редактирай',edit,'edit'],['Смени снимка',changePhoto,'photo'],
       !mail.hidden?['Имейл',mail,'mail']:!get('#bm-add').disabled?['Добави клиент',add,'plus']:['Клиенти',go('bs-clients'),'users']],
-    tabs:all(mount,'.bm-tabs .bt').map(b=>[b.dataset.go==='bs-info'?'Основна информация':txt(b),go(b.dataset.go),icons[b.dataset.go],b.classList.contains('on')]),
+    tabs:all(mount,'.bm-tabs .bt').map(b=>[b.dataset.go==='bs-info'?'Основна информация':txt(b),go(b.dataset.go),icons[b.dataset.go],b.classList.contains('on'),
+      b.dataset.go==='bs-stats'?null:get('#'+b.dataset.go)]),
     full:q(host,'#bm-full'),close:q(host,'#bm-close')
   };
 });

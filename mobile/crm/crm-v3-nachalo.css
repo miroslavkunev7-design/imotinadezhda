@@ -44,7 +44,7 @@ html.desk #canvas>.v3-glass{border-radius:44px}
   -webkit-mask-image:linear-gradient(270deg,#000 48%,rgba(0,0,0,.72) 74%,transparent 100%);mask-image:linear-gradient(270deg,#000 48%,rgba(0,0,0,.72) 74%,transparent 100%)}
 #canvas .tile[data-href="crm-klienti.html"]{--op:52% 50%}
 #canvas .tile[data-href="crm-imoti.html"]{--op:72% 55%}
-#canvas .tile[data-msg="Сделки"]{--op:70% 50%}
+#canvas .tile[data-href="crm-sdelki.html"]{--op:70% 50%}
 #canvas .tile[data-href="crm-kalendar.html"]{--op:42% 50%}
 /* иконка – винен медальон със златен кант; заглавие и подзаглавие – тъмни, с бял ореол */
 #canvas .tile .ic{left:28px;top:calc(var(--th) - 126px);width:50px;height:50px;border-radius:50%;display:grid;place-items:center;font-size:26px;color:#ffe9b8;filter:none;
@@ -115,7 +115,7 @@ html:not(.desk) #canvas .tile .ic{top:24px!important;left:26px;width:78px;height
 html:not(.desk) #canvas .tile h3{top:auto!important;bottom:64px;left:28px;font-size:48px!important}
 html:not(.desk) #canvas .tile p{top:auto!important;bottom:24px;left:30px;font-size:25.5px!important;white-space:nowrap}
 html:not(.desk) #canvas .tile .go{top:auto!important;bottom:20px;right:18px;width:60px;height:60px;font-size:32px}
-html:not(.desk) #canvas .tile[data-href="crm-klienti.html"],html:not(.desk) #canvas .tile[data-msg="Сделки"]{left:22px!important}
+html:not(.desk) #canvas .tile[data-href="crm-klienti.html"],html:not(.desk) #canvas .tile[data-href="crm-sdelki.html"]{left:22px!important}
 html:not(.desk) #canvas .tile[data-href="crm-imoti.html"],html:not(.desk) #canvas .tile[data-href="crm-kalendar.html"]{left:526px!important}
 html:not(.desk) #canvas .panel{left:22px!important;width:980px!important}
 html:not(.desk) #canvas .qa-row{left:22px}

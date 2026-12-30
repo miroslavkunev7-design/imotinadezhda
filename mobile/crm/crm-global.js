@@ -35,8 +35,8 @@
         return row("handshake", x.title, (x.kind ? x.kind + " · " : "") + (x.client ? x.client + " · " : "") + (x.stage || "") + (x.amount ? " · " + money(x.amount) + " €" : "") + com, x.deadline ? "до " + U.bgDate(x.deadline + "T00:00") : "",
           '<button type="button" data-ed="' + esc(x.id) + '" aria-label="Редактирай">' + ic("pencil") + '</button><button type="button" class="rm" data-rm="' + esc(x.id) + '" aria-label="Изтрий">' + ic("trash-2") + "</button>");
       });
-      return '<div class="wide" id="g-deals">' + section("Всички сделки (" + list.length + ")", "handshake", rows, "Още няма сделки.") + "</div>" +
-        U.group(editing ? "Редакция на сделка" : "Нова сделка", "handshake", "nd/ph18.jpg",
+      return (opts.createOnly ? "" : '<div class="wide" id="g-deals">' + section("Всички сделки (" + list.length + ")", "handshake", rows, "Още няма сделки.") + "</div>") +
+        U.group(editing ? "Редакция на сделка" : opts.createOnly ? "Основни данни" : "Нова сделка", "handshake", "nd/ph18.jpg",
         fld({ id: "s-title", label: "Сделка", icon: "handshake", value: d.title, required: true, wide: true, ph: "напр. Продажба – тристаен, Шумен" }) +
         fld({ id: "s-kind", label: "Вид сделка", icon: "tag", type: "select", value: d.kind || "Продажба", options: DKIND }) +
         fld({ id: "s-stage", label: "Етап", icon: "tag", type: "select", value: d.stage, options: STAGES }) +
@@ -81,15 +81,15 @@
         if (ed) { editing = list.filter(function (x) { return x.id === ed.getAttribute("data-ed"); })[0]; ctx.rerender(form(editing)); var t = ctx.q("s-title"); if (t) t.scrollIntoView({ behavior: "smooth", block: "center" }); }
       };
     }
-    if (!opts.inline) {
+    if (!opts.inline && !opts.createOnly) {
       if (window.NDDealsAPI && window.NDDealsAPI.showList && !opts.focusNew) window.NDDealsAPI.showList();
       else go("crm-sdelki.html" + (opts.focusNew ? "#new" : ""));
       return;
     }
     U.open({
       inline: opts.inline || null, _tab: !!(opts.inline && opts.prop_id),
-      title: "Сделки", icon: "handshake", photo: "nd/ph11.jpg", html: '<div class="wide ndempty">Зареждане…</div>', saveText: "Запиши сделката", keepOpen: true, required: ["s-title"],
-      ready: function (x) { ctx = x; D.ready().then(function () { return Promise.all([D.load("deals"), D.load("clients"), D.load("properties").catch(function () { return []; }), D.load("brokers").catch(function () { return []; })]); }).then(function (r) { list = r[0]; clients = r[1]; props = r[2] || []; brokers = r[3] || [];
+      title: opts.createOnly ? "Нова сделка" : "Сделки", icon: "handshake", photo: "nd/ph11.jpg", html: '<div class="wide ndempty">Зареждане…</div>', saveText: "Запиши сделката", keepOpen: !opts.createOnly, stayAfterSave: !opts.createOnly, required: ["s-title"],
+      ready: function (x) { ctx = x; D.ready().then(function () { return Promise.all([opts.createOnly ? [] : D.load("deals"), D.load("clients"), D.load("properties").catch(function () { return []; }), D.load("brokers").catch(function () { return []; })]); }).then(function (r) { list = r[0]; clients = r[1]; props = r[2] || []; brokers = r[3] || [];
         if (opts.prop_id) selectedProperty = props.find(function (p) { return p.id === opts.prop_id; }) || null;
         x.rerender(form());
         var target=location.hash.slice(1);
@@ -120,7 +120,9 @@
         return D.put("deals", d).then(function (s) {
           if (isNew) list.push(s); editing = null;
           if (c) D.put("activities", { client_id: c.id, client: c.name, icon: "handshake", text: (isNew ? "Нова сделка: " : "Сделка – ") + s.title + " (" + s.stage + ")", at: new Date().toISOString() }).catch(function () {});
-          say(isNew ? "Сделката е записана" : "Сделката е обновена"); ctx.rerender(form()); return false;
+          say(isNew ? "Сделката е записана" : "Сделката е обновена");
+          if (opts.createOnly) { window.dispatchEvent(new Event("nd-deal-created")); return; }
+          ctx.rerender(form()); return false;
         });
       }
     });
@@ -502,7 +504,7 @@
   function contracts() { go("crm-dogovori.html"); }
   var NAV = { "Сделки": deals, "Документи": contracts, "Файлове": documents, "Договори": contracts, "Отчети": reports };
   function profile() { settings(true); }
-  var MSG = { "Моят профил": profile, "Известия": notifications, "Търсене": search, "Настройки": settings, "Сделки": deals, "Нова сделка": function () { deals({ focusNew: true }); }, "Калкулатор": calculator, "Документи": contracts, "Файлове": documents, "Всички дейности": activities, "Банка": function () { U.bank({}); } };
+  var MSG = { "Моят профил": profile, "Известия": notifications, "Търсене": search, "Настройки": settings, "Сделки": deals, "Нова сделка": function () { deals({ focusNew: true, createOnly: window.NDRoutes?.current === "nachalo" }); }, "Калкулатор": calculator, "Документи": contracts, "Файлове": documents, "Всички дейности": activities, "Банка": function () { U.bank({}); } };
   document.addEventListener("click", function (e) {
     if (!e.target.closest) return;
     var n = e.target.closest("[data-nav]");
@@ -533,8 +535,10 @@
   }).catch(function () {});
 })();
 
-/* every header logo opens the public start page – phones: the mobile home, computers: the desktop site */
+/* Only the legacy chat shell retains public logo navigation. Other CRM
+   pages already have native home links handled by crm-router.js. */
 (function () {
+  if (window.NDRoutes && NDRoutes.current !== "chat") return;
   function home() { return "/"; }
   function wire() {
     [].forEach.call(document.querySelectorAll('a.logo-link, img.logo, img[src$="assets/logo-v2.png"]:not(.nb-logo):not(.kc-logo):not([data-deco])'), function (el) {

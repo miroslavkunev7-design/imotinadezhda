@@ -51,7 +51,7 @@
   }
   function when(t) { return t ? U.bgDateTime(t) : ""; }
   var sections=[
-    ['Наеми','house','naemi',6],['Ново строителство','building-2','nc','p43'],
+    [window.NDRoutes?.pages.naemi || 'Управление на наеми','house','naemi',6],['Ново строителство','building-2','nc','p43'],
     ['Сделки','handshake','sdelki','p31'],['Документи','file-pen','dogovori',21],
     ['Брокери','contact-round','brokeri','p29'],['Компании','building-2','kompanii','p34'],
     ['Запитвания','mail','inquiries',12],['Файлове','file-text','documents',24],
@@ -178,9 +178,13 @@
 
   document.addEventListener("click", function (e) { var b = e.target.closest && e.target.closest('[data-nav="Запитвания"]'); if (b) { e.preventDefault(); e.stopImmediatePropagation(); toggle(); } }, true);
   function menuItems() {
-    return sections.map(function (row, i) {
+    var items = sections.map(function (row, i) {
       return { key: row[2], title: row[0], run: function () { navigate(i); } };
     });
+    if (window.NDRoutes?.current !== 'chat') {
+      items.push({key:'tedPlan', title:'Сделка с Тед', run:function () { location.assign('ted-plan.html'); }});
+    }
+    return items;
   }
   window.NDInquiries = { useHomeActivities:function(promise){if(!loadedAt&&!loading)initialActivities=promise;}, menuItems: menuItems, open: show, more: more, close: hide, card: card, reload: function () { return load(true).then(render); }, mailBadge: function (n) { mailN = n || 0; badge(); render(); }, chatBadge: function (n) { chatN = n || 0; badge(); render(); } };
   // Първо се рисува текущата страница. Отварянето на панела продължава да зарежда веднага.

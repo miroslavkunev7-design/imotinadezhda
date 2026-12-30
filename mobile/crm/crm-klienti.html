@@ -2,12 +2,12 @@
 <html lang="bg">
 <head>
 <meta charset="utf-8">
+<link rel="preload" as="script" href="/mobile/crm/assets/vendor/supabase.js">
+<script src="crm-session.js?v=20261230m1"></script>
+
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <script src="crm-zoomfix.js"></script>
 <meta name="theme-color" content="#4a0f18">
-<link rel="expect" href="#page-ready" blocking="render">
-<style>html:not(.ready) #stage{opacity:0}html.ready #stage{transition:opacity .18s ease}
-</style>
 <title>Клиенти · Имоти Надежда</title>
 
 <style>
@@ -298,7 +298,7 @@ html.locked,html.locked body{overflow:hidden}
 
 /* ================= DESKTOP (same file, same sections, same order) ================= */
 html.desk,html.desk body{height:100%;overflow:hidden}
-html.desk #stage{height:100vh;padding-bottom:0!important;overflow:hidden}
+html.desk #stage{height:100dvh;padding-bottom:0!important;overflow:hidden}
 html.desk .status,html.desk .home-ind,html.desk .dock-bg{display:none}
 html.desk .ctop{width:100%}
 html.desk .flow{display:grid;grid-auto-flow:column;grid-template-rows:auto auto;grid-template-columns:1000px 1000px;column-gap:var(--G,24px);padding:16px 0 0 var(--xL,24px)}
@@ -324,16 +324,7 @@ html.desk .m-notes .mribbon{width:702px}
 html.desk .m-notes .ntext{min-height:230px;height:max(230px,calc(var(--mcvH,1420px) - var(--ntop,960px) - 230px))}
 @media (hover:hover){button:hover{filter:brightness(1.06)}.ma:hover,.fcell:hover{transform:translateY(-2px);transition:transform .18s}}
 
-/* ================= SMOOTH PAGE-TO-PAGE TRANSITION (shared by all CRM pages) ================= */
-@view-transition{navigation:auto}
 body{background:#efc19c}
-::view-transition-old(root){animation:crmOut .22s ease both}
-::view-transition-new(root){animation:crmIn .36s cubic-bezier(.2,.7,.2,1) both}
-@keyframes crmOut{to{opacity:0}}
-@keyframes crmIn{from{opacity:0;transform:translateY(10px)}}
-html.no-vt #stage{animation:crmIn .34s cubic-bezier(.2,.7,.2,1) both}
-html.leaving #stage{opacity:0;transform:translateY(-6px);transition:opacity .17s ease,transform .17s ease}
-@media (prefers-reduced-motion:reduce){::view-transition-old(root),::view-transition-new(root),html.no-vt #stage{animation:none}html.leaving #stage{transition:none}}
 .bank-ov{position:fixed;inset:0;z-index:80;background:rgba(40,5,12,.5);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);opacity:0;transition:opacity .22s}
 .bank-ov.show{opacity:1}.bank-ov[hidden]{display:none}
 .bank-ov iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:transparent}
@@ -381,7 +372,8 @@ html.desk .mcv.tab .m-act{display:block}
 .ma.on{background:linear-gradient(180deg,#b02a45 0%,#83102a 42%,#5a0719 100%);color:#fff;box-shadow:0 0 0 2px #edc47a,0 0 18px rgba(255,214,160,.9),inset 0 2px 3px rgba(255,170,180,.45)}
 .ma.on svg.i{color:#fff}
 </style>
-<link rel="stylesheet" href="crm-blend.css"/>
+<link rel="stylesheet" href="nd-card-sections.css?v=20261230m1">
+<link rel="stylesheet" href="crm-blend.css?v=20261230m1"/>
 <link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#4f0716"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black"><meta name="apple-mobile-web-app-title" content="Надежда CRM"><link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png"><link rel="apple-touch-icon-precomposed" href="/apple-touch-icon-precomposed.png">
 <link rel="stylesheet" href="crm-info.css"/><link rel="stylesheet" href="crm-premium.css"/>
 <link rel="stylesheet" href="crm-v3-klienti.css"/><link rel="stylesheet" href="crm-v3-head.css?v=20261217h1"/>
@@ -454,7 +446,7 @@ html:not(.desk) #canvas .c-filter-reset{min-height:80px;font-size:32px}
   html:not(.desk) #canvas .c-filter-toggle{flex:1}
 }
 </style>
-<link rel="stylesheet" href="/mobile/crm/nd-crm-visual.css?v=20261214s2">
+<link rel="stylesheet" href="/mobile/crm/nd-crm-visual.css?v=20261230m1">
 <link rel="stylesheet" href="/mobile/crm/nd-crm-collection.css?v=20261214dw2">
 <link rel="stylesheet" href="/mobile/nd-forms.css?v=20261214dw4">
 <link rel="stylesheet" href="/mobile/crm/nd-home-system.css?v=20261215p4">
@@ -462,9 +454,9 @@ html:not(.desk) #canvas .c-filter-reset{min-height:80px;font-size:32px}
 <link rel="stylesheet" href="nd-card-client.css?v=20261215nav2">
 <link rel="stylesheet" href="nd-card-forms.css?v=20261215c1">
 <link rel="stylesheet" href="nd-card-nav.css?v=20261215nav3">
-<link rel="preload" href="crm-router.js?v=20261215nav3" as="script">
+<link rel="preload" href="crm-router.js?v=20261230m1" as="script">
 <link rel="stylesheet" href="nd-list-fit.css?v=20261215nav3">
-<script defer src="nd-card-nav.js?v=20261217r1"></script>
+<script defer src="nd-card-nav.js?v=20261230m1"></script>
 <script defer src="nd-detail-controls.js?v=20261215nav2"></script>
 <script defer src="/mobile/nd-head-logo.js?v=20261216a"></script>
 <link rel="stylesheet" href="nd-listing-card.css?v=20261230card12">
@@ -479,9 +471,9 @@ body #stage#stage #canvas#canvas .flow::before,body #stage#stage #canvas#canvas 
 <link rel="stylesheet" href="nd-page-scroll.css?v=20261217s10">
 <link rel="stylesheet" href="nd-suite.css?v=20261220s2">
 <link rel="stylesheet" href="nd-record-card.css?v=20261220c1">
-<script defer src="nd-record-card.js?v=20261220c1"></script>
+<script defer src="nd-record-card.js?v=20261230m1"></script>
 </head>
-<body class="nd-frame nd-clients crm-shell crm-collection">
+<body class="nd-frame nd-clients nd-all-clients crm-shell crm-collection">
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <defs>
     <symbol id="users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></symbol>
@@ -608,8 +600,8 @@ body #stage#stage #canvas#canvas .flow::before,body #stage#stage #canvas#canvas 
 
   <div class="flow">
     <div class="nd-find-person"></div><div class="kdeal deal" role="tablist" aria-label="Вид клиенти">
-      <button type="button" class="dl" data-kcat="all" role="tab" aria-selected="false" aria-pressed="false">Всички</button>
-      <button type="button" class="dl on" data-kcat="sales" role="tab" aria-selected="true" aria-pressed="true"><svg class="i"><use href="#house"/></svg>Купувачи</button>
+      <button type="button" class="dl on" data-kcat="all" role="tab" aria-selected="true" aria-pressed="true">Всички</button>
+      <button type="button" class="dl" data-kcat="sales" role="tab" aria-selected="false" aria-pressed="false"><svg class="i"><use href="#house"/></svg>Купувачи</button>
       <button type="button" class="dl" data-kcat="rent" role="tab" aria-selected="false" aria-pressed="false"><svg class="i"><use href="#key-round"/></svg>Наематели</button>
     </div>
     <!-- ============ SALES ============ -->
@@ -637,7 +629,7 @@ body #stage#stage #canvas#canvas .flow::before,body #stage#stage #canvas#canvas 
     <div class="cgrid" id="grid-sales" data-cat="sales"></div>
 
     <!-- ============ RENT ============ -->
-    <section class="cpanel" data-cat="rent" aria-labelledby="t-rent" hidden>
+    <section class="cpanel" data-cat="rent" aria-labelledby="t-rent">
       <svg class="cribbon" viewBox="0 0 720 68" preserveAspectRatio="none" aria-hidden="true">
         <path d="M0 0 H 720 C 650 5 610 30 562 50 C 532 62 500 64 450 64 H 0 Z" fill="url(#ribbonFill)"/>
         <path d="M0 0 H 720 C 650 5 610 30 562 50 C 532 62 500 64 450 64 H 0 Z" fill="url(#satin)" opacity=".45"/>
@@ -658,7 +650,7 @@ body #stage#stage #canvas#canvas .flow::before,body #stage#stage #canvas#canvas 
         <button type="button" class="c-filter-reset" data-reset>Изчисти филтрите</button>
       </div>
     </section>
-    <div class="cgrid" id="grid-rent" data-cat="rent" hidden></div>
+    <div class="cgrid" id="grid-rent" data-cat="rent"></div>
   </div>
 </div>
 </div>
@@ -693,7 +685,7 @@ body #stage#stage #canvas#canvas .flow::before,body #stage#stage #canvas#canvas 
         <button type="button" class="ma v3-info" id="m-info"><svg class="i"><use href="#user"/></svg>Информация</button>
         <button class="ma" data-act="Редактирай"><svg class="i"><use href="#square-pen"/></svg>Редактирай</button>
         <button class="ma" data-act="Срещи"><svg class="i"><use href="#calendar-check"/></svg>Срещи</button>
-        <button class="ma" data-act="Документи"><svg class="i"><use href="#file-text"/></svg>Документи</button>
+        <button class="ma" data-act="Документи"><svg class="i"><use href="#file-text"/></svg>Клиентско досие</button>
           <button type="button" class="ma" data-act="Договор"><svg class="i"><use href="#file-pen"/></svg>Договор</button>
         <button class="ma" data-act="Банка"><svg class="i"><use href="#landmark"/></svg>Банка</button>
         <button class="ma" data-act="Собственик"><svg class="i"><use href="#user-round"/></svg>Собственик</button>
@@ -762,14 +754,14 @@ body #stage#stage #canvas#canvas .flow::before,body #stage#stage #canvas#canvas 
 
 <!-- ============ BOTTOM NAVIGATION (fixed) ============ -->
 <div class="toast" id="toast" role="status"></div>
-<script src="crm-router.js?v=20261215nav3"></script>
-<script src="crm-premium.js?v=20261215nav2"></script><script src="crm-data.js"></script>
+<script src="crm-router.js?v=20261230m1"></script>
+<script src="crm-premium.js?v=20261230m1"></script><script src="crm-data.js"></script>
 <script src="crm-me.js?v=20261215nav3"></script>
-<script src="crm-ui.js?v=27chatgpt20"></script>
-<script src="crm-lux.js?v=20261215nav2"></script>
-<script src="crm-global.js?v=20261215nav3"></script>
+<script src="crm-ui.js?v=20261230m1"></script>
+<script src="crm-lux.js?v=20261230m1"></script>
+<script src="crm-global.js?v=20261230m1"></script>
 <script src="crm-push.js"></script>
-<script src="crm-inquiries.js?v=20261215nav3"></script>
+<script src="crm-inquiries.js?v=20261230m1"></script>
 <script src="crm-chatheads.js"></script>
 <script src="crm-dictate.js?v=20261215nav3"></script>
 <script src="/mobile/ash.js?v=27chatgpt27-lg53"></script>
@@ -783,7 +775,7 @@ body #stage#stage #canvas#canvas .flow::before,body #stage#stage #canvas#canvas 
 <script src="ted-core.js?v=20261214dw3"></script>
 <script src="ted-ui.js?v=20261214dw6"></script>
 <script src="crm-klienti-tabs.js?v=20261217dk1"></script>
-<script src="crm-doclists.js?v=20261215nav3"></script>
+<script src="crm-doclists.js?v=20261230m1"></script>
 <script src="nd-photo-mark.js?v=20261215nav3"></script>
 <script src="crm-scan.js?v=20261230safe2"></script>
 <script>
@@ -1170,7 +1162,8 @@ body #stage#stage #canvas#canvas .flow::before,body #stage#stage #canvas#canvas 
     if(!cc)return;
     if(act==='Договор'){var note=document.getElementById('m-notes');if(note&&note.value!==(note.dataset.orig||'')&&!confirm('Има незапазани бележки. Да продължа ли към договор, без да ги запазя?'))return;location.href='crm-dogovori.html#kind='+(cc.cat==='rent'?'rent':'pre')+'&client='+encodeURIComponent(cc.id)+(cc.prop?'&prop='+encodeURIComponent(cc.prop):'');return}
     if(act==='Банка'){openBank(cc);return}
-    var T=window.NDKTabs,map={'Редактирай':T.edit,'Срещи':T.meetings,'Документи':T.docs,'Калкулатор':T.calc,'Собственик':T.owner,'Сделка':function(c){if(window.NDDealWorkspace&&window.NDAsh&&window.NDDealWorkspace.mount){window.NDDealWorkspace.mount(c,function(){T.deal(c)})}else T.deal(c)},'Всички активности':T.acts};
+    if(act==='Документи'){if(canLeaveClient())window.NDKTabs.docs(cc);return}
+    var T=window.NDKTabs,map={'Редактирай':T.edit,'Срещи':T.meetings,'Калкулатор':T.calc,'Собственик':T.owner,'Сделка':function(c){if(window.NDDealWorkspace&&window.NDAsh&&window.NDDealWorkspace.mount){window.NDDealWorkspace.mount(c,function(){T.deal(c)})}else T.deal(c)},'Всички активности':T.acts};
     if(map[act])tabOn(act,b.classList.contains('ma')?b:win.querySelector('.m-actions .ma[data-act="'+act+'"]'),function(){map[act](cc)});else say(act+' – '+(win.dataset.client||''))});
   /* табове в картата */
   var tabHost=document.getElementById('m-tabhost'),tabActive=null,tabRO=null;
@@ -1313,7 +1306,6 @@ body #stage#stage #canvas#canvas .flow::before,body #stage#stage #canvas#canvas 
 })();
 </script>
 <script>document.documentElement.classList.add("ready")</script>
-<div id="page-ready" hidden></div>
-<script src="crm-v3-head.js?v=20261217h1"></script>
+<script src="crm-v3-head.js?v=20261230m1"></script>
 </body>
 </html>
