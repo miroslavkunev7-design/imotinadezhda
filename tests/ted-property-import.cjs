@@ -21,6 +21,9 @@ before(async()=>{
 });
 
 function setup(t,opts={}) {
+  const privacy=require("../api/_photo-privacy.js");
+  t.mock.method(privacy,"contacts",async()=>new Set());
+  t.mock.method(privacy,"detectMany",async batch=>batch.map(()=>opts.plan===null ? null : opts.plan || ({phones:[],views:[],panorama:false})));
   const ad={site:"www.olx.bg",phone:"0891234567",photos:["a","a","b"].map(name=>"https://img.olx.bg/images/"+name+".jpg")};
   const calls=[],writes=[],lookups=[],ctx={tenantId:"test-agency"},access={};
   let checks=0;
@@ -139,4 +142,17 @@ test("Drive failure leaves no unbacked draft and releases the lease",async t=>{
   await assert.rejects(m.run(),{message:"drive_unconfirmed"});
   assert.deepEqual(m.writes.map(w=>w.store),["drive"]);
   assert.equal(m.calls.at(-1),"release");
+});
+test("an unverified outdoor view prevents both Drive and CRM writes",async t=>{
+  const m=setup(t,{plan:null});
+  await assert.rejects(m.run(),{message:"photo_ocr_uncertain"});
+  assert.equal(m.writes.length,0);
+});
+test("the imported draft and Drive receive the same protected view",async t=>{
+  const m=setup(t,{plan:{phones:[],views:[[[100,100],[100,600],[600,600],[600,100]]],panorama:false}});
+  await m.run();
+  const [a,b]=m.writes;
+  assert.notEqual(a.images[0].hash,clean.hash);
+  assert.deepEqual(a.images,b.images);
+  assert.deepEqual(b.hashes,[hash(b.images[0].bytes)]);
 });

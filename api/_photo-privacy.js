@@ -46,6 +46,7 @@ async function detectMany(items){
   const parts=[{text:instructions+(grouped?
     ' There are several independent images. Return an object {"results":[{"index":0,"phones":[],"views":[],"panorama":false}]} with one result per image in input order. Never mix their coordinates.':'')}];
   for(const [index,item] of items.entries()){
+    if(item.precise)parts.push({text:"Inspect this frame separately. For any partly legible phone include visible digits only, no guessed digits. Give the smallest tight box around each number, no banner margins. Keep all coordinates between 0 and 1000 inclusive. Use one box_2d per window pane and only positive area rectangles. Do not treat dimensions, property IDs, agency names or dates as telephone numbers."});
     parts.push({text:"Image "+index+(item.exclusive?". Exclusive. Check phones only, views must be [] and panorama false.":". Check both views and phones.")});
     parts.push({inline_data:{mime_type:"image/jpeg",data:item.jpeg.toString("base64")}});
   }
@@ -133,6 +134,6 @@ async function applyPlan(bytes,exclusive,own,plan){
   if(!exclusive && mask){ plan.views=mask; plan.panorama=false; }
   const result=await render(bytes,plan,own);
   return {bytes:result,changed:result!==bytes,views:plan.panorama?1:plan.views.length,
-    phones:plan.phones.filter(p=>!own.has(canonical(p.text))).length,panorama:plan.panorama};
+    phones:plan.phones.filter(p=>!own.has(canonical(p.text))).length,hasOfficeNumber:plan.phones.some(p=>own.has(canonical(p.text))),panorama:plan.panorama};
 }
 module.exports={hash,canonical,officeNumbers,contacts,validate,detect,detectMany,preview,render,protect,applyPlan};

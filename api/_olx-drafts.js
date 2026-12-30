@@ -246,7 +246,7 @@ async function repair(ctx,ad,access,screen) {
   }
   await screen?.checkpoint?.();
   screen?.event?.("clean");
-  const {images,redacted}=await require("./_property-import.js").cleanedGallery(originals,ad.phone,screen?.checkpoint,ad.site);
+  const {images,redacted}=await require("./_property-import.js").cleanedGallery(originals,ad.phone,screen?.checkpoint,ad.site,[true,1,"1","true"].includes(data.exclusive));
   if (!redacted) return null;
   const folderId=data.driveFolderId;
   let replace;

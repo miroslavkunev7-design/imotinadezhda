@@ -124,7 +124,7 @@
         var p = photos[x[0]], cur = x[1], f = keep[p.id];
         var cls = cur && st.last >= 0 ? (st.direction ? " is-hand" : " is-auto") : "";
         if (!f) { var t = document.createElement("div"); t.innerHTML = frameHtml({ id: p.id, title: p.title, focus: p.focus, url: url(p) }, cur, cls, st.direction); f = t.firstChild; }
-        else { f.className = "ndp-frame " + (cur ? "is-front" : "is-back") + (f.classList.contains("is-front") && cur ? (f.className.match(/ is-(hand|auto)/) || [""])[0] : cls); f.setAttribute("aria-hidden", String(!cur)); f.style.setProperty("--entry", st.direction * 24 + "px"); }
+        else { f.className = "ndp-frame " + (cur ? "is-front" : "is-back") + (st.last >= 0 && f.classList.contains("is-front") && cur ? (f.className.match(/ is-(hand|auto)/) || [""])[0] : cls); f.setAttribute("aria-hidden", String(!cur)); f.style.setProperty("--entry", st.direction * 24 + "px"); }
         var fi = f.querySelector(".ndp-fit-image");
         if (cur && fit && !fi) { fi = document.createElement("img"); fi.className = "ndp-fit-image"; fi.draggable = false; fi.alt = ""; fi.src = url(p); f.appendChild(fi); }
         if ((!cur || !fit) && fi) fi.remove();
@@ -363,7 +363,7 @@
     });
     live.forEach(function (c) { c.card.active(c === best); });
   }
-  function pickSoon() { if (!pickT) pickT = setTimeout(function () { pickT = 0; pick(); }, 160); }
+  function pickSoon() { if (!pickT) pickT = requestAnimationFrame(function () { pickT = 0; pick(); }); }
   document.addEventListener("scroll", pickSoon, { passive: true, capture: true });
   window.addEventListener("resize", pickSoon);
   function watch(el) {
@@ -386,7 +386,7 @@
     }
     var io = typeof IntersectionObserver !== "undefined" ? new IntersectionObserver(function (es) {
       es.forEach(function (en) { var c = en.target._ndCard; if (c) { c.entry.seen = en.isIntersecting; c.visible(en.isIntersecting); } });
-      pickSoon();
+      pick();
     }, { rootMargin: "200px 0px" }) : null;
     [].forEach.call(container.querySelectorAll("article.ndp-card"), function (el) {
       if (el._ndCard) return;

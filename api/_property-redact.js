@@ -90,7 +90,7 @@ function glyphs(data,width,height,white) {
   return kept>=6 ? output : null;
 }
 
-function candidates(blocks,found,pending) {
+function candidates(blocks,found,pending,own) {
   if (!Array.isArray(blocks)) uncertain();
   for (const block of blocks) for (const para of block.paragraphs) for (const line of para.lines) {
     let words = [];
@@ -103,6 +103,7 @@ function candidates(blocks,found,pending) {
       if (digits.length < 6 || /^\d{1,4}[./-]\d{1,2}[./-]\d{2,4}$/.test(raw)) return;
       const compact = raw.replace(/[\s()/.\-]/g,"");
       const bg = phone(compact);
+      if(own?.has(require("./_photo-privacy.js").canonical(compact)))return;
       const foreign = /^(?:\+|00)(?!359)[1-9]\d{7,14}$/.test(compact);
       const probable = digits.length >= 9 || /^(?:\+|00|0[2-9]|359)/.test(compact);
       if (!probable) return;
@@ -126,7 +127,7 @@ function candidates(blocks,found,pending) {
   }
 }
 
-async function redact(sharp,worker,image,meta,verified,overlay) {
+async function redact(sharp,worker,image,meta,verified,overlay,own) {
   const side = Math.min(1800,Math.max(1080,meta.width,meta.height));
   let pixels;
   let input=sharp(image.bytes,options).rotate().flatten({background:"white"});
@@ -147,7 +148,7 @@ async function redact(sharp,worker,image,meta,verified,overlay) {
     const png = await sharp(input,{raw:{width,height,channels}}).greyscale().png().toBuffer();
     const result = await worker.recognize(png,{}, {blocks:true,text:false});
     const prev=found.length;
-    candidates(result.data.blocks,found,pending);
+    candidates(result.data.blocks,found,pending,own);
     if(white)for(let k=prev;k<found.length;k++)found[k].white=true;
   }
   await scan(data,3);
@@ -161,7 +162,7 @@ async function redact(sharp,worker,image,meta,verified,overlay) {
     const png = await sharp(typed,{raw:{width,height,channels:1}}).resize(w,h,{fit:"fill"}).png().toBuffer();
     const result = await worker.recognize(png,{}, {blocks:true,text:false});
     const hits=[], incomplete=[];
-    candidates(result.data.blocks,hits,incomplete);
+    candidates(result.data.blocks,hits,incomplete,own);
     const original = b => ({...b,white,x0:b.x0*width/w,x1:b.x1*width/w,y0:b.y0*height/h,y1:b.y1*height/h});
     found.push(...hits.map(original));
     pending.push(...incomplete.map(original));
@@ -194,7 +195,7 @@ async function redact(sharp,worker,image,meta,verified,overlay) {
   return {image:output,changed:true,matched:!!verified && (overlay?.matched || found.some(b=>b.verified===verified))};
 }
 
-async function scrub(images,verifiedPhone,checkpoint,site) {
+async function scrub(images,verifiedPhone,checkpoint,site,own) {
   if (!Array.isArray(images) || !images.length || images.length > 40) invalid();
   let timer, worker, expired = false;
   const verified = phone(verifiedPhone);
@@ -211,12 +212,12 @@ async function scrub(images,verifiedPhone,checkpoint,site) {
     if (expired) return worker.terminate();
     await worker.setParameters({tessedit_pageseg_mode:PSM.SPARSE_TEXT,tessedit_char_whitelist:"0123456789+./() -",user_defined_dpi:"150"});
     const strips=site==="www.imot.bg" ? await require("./_property-imot-overlay.js").find(
-      sharp,worker,images,meta,verified,checkpoint) : [];
+      sharp,worker,images,meta,verified,checkpoint,own) : [];
     const output = [];
     let redacted = 0, matched = 0;
     for (let i=0;i<images.length;i++) {
       await checkpoint?.();
-      const r = await redact(sharp,worker,images[i],meta[i],verified,strips[i]);
+      const r = await redact(sharp,worker,images[i],meta[i],verified,strips[i],own);
       output.push(r.image);
       if (r.changed) redacted++;
       if (r.matched) matched++;

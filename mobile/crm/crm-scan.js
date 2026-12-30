@@ -420,7 +420,7 @@
       var im=await loadImg("data:image/jpeg;base64,"+result.data);
       c.getContext("2d").drawImage(im,0,0,c.width,c.height);
     }
-    return {checked:true,n:result.views,phones:result.phones,changed:result.changed};
+    return {checked:true,n:result.views,phones:result.phones,changed:result.changed,hasOfficeNumber:result.hasOfficeNumber===true};
   }
   // Existing images already carry the agency mark. Only stage a new path when pixels changed.
   async function protectSaved(path) {
@@ -449,8 +449,9 @@
         return loadImg(r[0]).then(function (im) {
           var k = Math.min(1, 2000 / Math.max(im.width, im.height)), c = document.createElement("canvas");
           c.width = Math.round(im.width * k); c.height = Math.round(im.height * k); c.getContext("2d").drawImage(im, 0, 0, c.width, c.height);
-          return cleanLogos(c).then(function (c) {
-            return checkPrivacy(c,opt.windows === false).then(function (win) {
+          return checkPrivacy(c,opt.windows === false).then(function (win) {
+            // The general logo detector cannot distinguish the agency numbers from foreign ones.
+            return (win.hasOfficeNumber ? Promise.resolve(c) : cleanLogos(c)).then(function (c) {
             var W = c.width, H = c.height, g = c.getContext("2d");
             var pos = window.NDPhotoMark(W,H,r[1].naturalWidth,r[1].naturalHeight,function(x,y,w,h) {
               return {data:g.getImageData(x,y,w,h).data, width:w, start:0};

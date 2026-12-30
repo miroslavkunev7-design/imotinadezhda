@@ -132,6 +132,9 @@ async function google(url,init) {
   return Response.json(file);
 }
 beforeEach(async t=>{
+  const privacy=require("../api/_photo-privacy.js");
+  t.mock.method(privacy,"contacts",async()=>new Set());
+  t.mock.method(privacy,"detectMany",async batch=>batch.map(()=>({phones:[],views:[],panorama:false})));
   mode="";observed=[];errors=[];storage=new Map();row=null;
   files=[{id:"root",mimeType:"application/vnd.google-apps.folder",...privateMeta}];
   originals=await Promise.all([image("#fafafa"),image("#839fbb")]);

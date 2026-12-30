@@ -346,7 +346,7 @@
       if (ph) {
         ph.onclick = function (e) {
           var rm = e.target.closest("[data-rmpic]");
-          if (rm) { var i = +rm.getAttribute("data-rmpic"), g = gal[i]; if (!g) return; if (g.kind === "saved") removed.push(g.path); else pendingPics.splice(pendingPics.indexOf(g), 1); releasePreview(g); gal.splice(i, 1); syncPics(); rerender(); return; }
+          if (rm) { var i = +rm.getAttribute("data-rmpic"), g = gal[i]; if (!g) return; if (g.kind === "saved") removed.push(g.path); else { if(g.staged) removed.push(g.staged.path); pendingPics.splice(pendingPics.indexOf(g), 1); } releasePreview(g); gal.splice(i, 1); syncPics(); rerender(); return; }
           if (ph._dragged) { ph._dragged = false; return; }
           var c = e.target.closest("[data-pi]"); if (c) { var k = +c.getAttribute("data-pi"); if (k > 0) { gal.unshift(gal.splice(k, 1)[0]); syncPics(); rerender(); P.say("Основна снимка сменена"); } }
         };
@@ -371,8 +371,17 @@
         var base = "properties/" + (p.code || D.newId()) + "/";
         var total = pendingPics.length, done = 0;
         var photos = gal.slice(), policy = !!p.exclusive, checkedPaths = new Set();
-        var prepared = Promise.all(photos.map(function (g) {
-          return g.kind === "new" ? (g.wmP || (g.wmP = preparePhoto(g))) : null;
+        var versions = photos.map(function (g) { return g.generation; });
+        function verifyGallery() {
+          if (policy !== !!p.exclusive || photos.length !== gal.length || photos.some(function (g, i) {
+            return g !== gal[i] || g.generation !== versions[i];
+          })) throw new Error("Снимките или статусът са променени. Запазете отново.");
+        }
+        var prepared = Promise.all(photos.map(function (g, i) {
+          if (g.kind !== "new") return null;
+          if (!g.wmP || g.wmExcl !== policy && g.wmExcl !== undefined) g.wmP = preparePhoto(g);
+          versions[i] = g.generation;
+          return g.wmP;
         })).then(function (results) {
           var error;
           results.forEach(function (r, i) {
@@ -382,19 +391,32 @@
             }
           });
           if (error) throw new Error(error);
-          if (photos.length !== gal.length || photos.some(function (g, i) { return g !== gal[i]; })) throw new Error("Снимките са променени. Запазете отново.");
+          verifyGallery();
         });
         var up = photos.reduce(function (pr, g, idx) {
           if (g.kind !== "new") return pr;
           return pr.then(function () {
             return g.wmP.then(function (result) {
               if (!result.file || g.wmExcl !== policy || !!p.exclusive !== policy) throw new Error("Статусът е променен. Запазете отново.");
+              verifyGallery();
+              if (g.staged && g.staged.generation === versions[idx]) {
+                checkedPaths.add(g.staged.path);
+                done++;
+                return;
+              }
               var file = result.file;
               var path = base + "photos/" + Date.now() + "-" + String(idx + 1).padStart(3, "0") + "-" + file.name.replace(/[^\w.\-]+/g, "_").slice(-60);
-              return D.upload(path, file).then(function () { g.kind = "saved"; g.path = path; checkedPaths.add(path); done++; if (total > 5 && done % 5 === 0) P.say("Качени снимки: " + done + " / " + total); });
+              return D.upload(path, file).then(function () { if(g.staged) removed.push(g.staged.path);
+                g.staged = { path: path, generation: versions[idx] };
+                verifyGallery();
+                checkedPaths.add(path); done++; if (total > 5 && done % 5 === 0) P.say("Качени снимки: " + done + " / " + total); });
             });
           });
-        }, prepared).then(function () { syncPics(); });
+        }, prepared).then(function () {
+          verifyGallery();
+          p.pics = photos.map(function (g) { return g.kind === "new" ? g.staged.path : g.path; });
+          p.cover = 0;
+        });
         up = pendingVids.reduce(function (pr, f) {
           return pr.then(function () {
             var path = base + "videos/" + Date.now() + "-" + f.name.replace(/[^\w.\-]+/g, "_").slice(-60);
@@ -409,9 +431,9 @@
           });
         }, up);
         return up.then(async function () {
-          if (!!p.exclusive !== policy) throw new Error("Променен е статусът на имота. Запазете отново.");
+          verifyGallery();
           await hideSavedViews(p,wasExclusive,checkedPaths);
-          if (!!p.exclusive !== policy) throw new Error("Променен е статусът на имота. Запазете отново.");
+          verifyGallery();
           var toRemove = removed.slice();
           if (!bundle || !p.log.length) addLog(p, isNew ? "pencil" : "square-pen", isNew ? "Създаден имот " + p.code + (bundle ? " от папка" + (bundle.folder ? " „" + bundle.folder + "“" : "") : "") : "Редакция на имота" + (pendingPics.length ? " · +" + pendingPics.length + " снимки" : ""));
           return D.put("properties", p, {existing:!isNew,form:true}).then(function (saved) {

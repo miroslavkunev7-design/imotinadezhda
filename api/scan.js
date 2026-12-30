@@ -65,9 +65,9 @@ async function isStaff(token) {
 }
 
 /* Чужди логота / надписи върху снимка: откриване (кутии 0–1000) и почистване с Gemini image edit */
-const LOGO_PROMPT = "Намери на снимката на имота всички наложени логота, водни знаци, стикери с име на агенция, надписи с телефон или уебсайт и QR кодове " +
+const LOGO_PROMPT = "Намери на снимката на имота всички наложени логота, водни знаци, стикери с име на агенция, надписи с уебсайт и QR кодове " +
   "(наложени графично или залепени/отпечатани табелки с име на агенция). Това включва и всяко СТАРО лого или надпис на „Имоти Надежда“ / „Недвижими имоти Надежда“ " +
-  "от предишна обява, всеки изписан телефонен номер и всеки наложен номер на обява или код. НЕ отбелязвай обикновени предмети, картини по стените, телевизори, етикети на уреди. " +
+  "от предишна обява и всеки наложен номер на обява или код. Не включвай телефонни номера в областите, за тях има отделна проверка. НЕ отбелязвай обикновени предмети, картини по стените, телевизори, етикети на уреди. " +
   "Върни JSON: {\"boxes\":[{\"box\":[ymin,xmin,ymax,xmax],\"label\":\"кратко описание\"}]} с координати 0–1000. Ако няма – {\"boxes\":[]}.";
 /* 15.12.2026: гледката НАВЪН през прозорците (за имоти, които не са ексклузивни, тя се замъглява в браузъра) */
 const WINDOW_PROMPT = "Това е снимка на имот. Намери всички области, през които се вижда гледката НАВЪН: стъклата на прозорци, балконски и френски врати, " +
@@ -139,7 +139,7 @@ module.exports = async (req, res) => {
       const own=await privacy.contacts();
       const result=await privacy.protect(source,b.exclusive===true,own);
       if(result.changed && result.bytes.length>3000000) throw Error("size");
-      return send(res,200,{ok:true,checked:true,changed:result.changed,phones:result.phones,views:result.views,
+      return send(res,200,{ok:true,checked:true,changed:result.changed,phones:result.phones,views:result.views,hasOfficeNumber:result.hasOfficeNumber,
         data:result.changed ? result.bytes.toString("base64") : undefined});
     } catch {
       return send(res,503,{ok:false,checked:false,error:"Снимката не е проверена за телефони и гледки. Опитайте отново след малко."});
@@ -152,7 +152,7 @@ module.exports = async (req, res) => {
     /* Кой документ е това? – избира графа от подадения списък (key/title) или предлага ново име */
     const rows = (Array.isArray(b.rows) ? b.rows : []).slice(0, 80).map((r) => ({ key: String(r.key || "").slice(0, 40), title: String(r.title || "").slice(0, 120), group: String(r.group || "").slice(0, 80) }));
     if (!b.data || !/^(image\/(jpeg|png|webp|heic|heif)|application\/pdf|text\/plain)$/.test(String(b.mime || ""))) return send(res, 400, { ok: false, error: "Нужен е файл" });
-    const k = process.env.GEMINI_API_KEY || process.env.GOOGLE_GENERATIVE_AI_API_KEY;
+    const k = GEM.KEY();
     if (!k) return send(res, 200, { ok: true, fields: null, note: "no key" });
     const prompt = "Ти си асистент на агенция за недвижими имоти в България. Прикаченият файл е документ на клиент/имот за кредит или сделка. Определи КАКЪВ документ е и в коя графа от списъка попада. " +
       "Списък с графи (key → title, група):\n" + rows.map((r) => r.key + " → " + r.title + (r.group ? " [" + r.group + "]" : "")).join("\n") +
@@ -170,7 +170,7 @@ module.exports = async (req, res) => {
     const OKM = /^(image\/(jpeg|png|webp|heic|heif)|application\/pdf)$/;
     const imgs = (Array.isArray(b.images) ? b.images : b.data ? [{ mime: b.mime, data: b.data }] : []).filter((x) => x && x.data && OKM.test(String(x.mime || ""))).slice(0, 3);
     if (!imgs.length) return send(res, 400, { ok: false, error: "Нужна е снимка или PDF на личната карта" });
-    if (!(process.env.GEMINI_API_KEY || process.env.GOOGLE_GENERATIVE_AI_API_KEY)) return send(res, 200, { ok: true, fields: null, note: "no key" });
+    if (!GEM.KEY()) return send(res, 200, { ok: true, fields: null, note: "no key" });
     const prompt = "Прикачените изображения са българска лична карта (лице и/или гръб) или друг документ за самоличност на клиент на агенция за недвижими имоти" + (b.name ? " (клиент: " + String(b.name).slice(0, 80) + ")" : "") +
       ". Извлечи САМО това, което реално се чете – не измисляй и не допълвай. Върни JSON: {\"isId\": true/false (дали е документ за самоличност), \"name\": трите имена на кирилица, \"egn\": ЕГН (10 цифри), " +
       "\"idNo\": номер на документа, \"idDate\": дата на издаване във формат YYYY-MM-DD, \"idIssuer\": издаден от, във вида „МВР-Шумен“, \"address\": постоянен адрес както е написан (обл., общ., гр./с., ул., №, бл., вх., ет., ап.)}. Липсващите полета са празен низ.";
@@ -188,7 +188,7 @@ module.exports = async (req, res) => {
     const raw = String(b.text || "").replace(/\s+/g, " ").trim().slice(0, 2000);
     if (!raw) return send(res, 400, { ok: false, error: "Няма текст" });
     const plain = raw.charAt(0).toLocaleUpperCase("bg") + raw.slice(1) + (/[.!?…]$/.test(raw) ? "" : ".");
-    if (!(process.env.GEMINI_API_KEY || process.env.GOOGLE_GENERATIVE_AI_API_KEY)) return send(res, 200, { ok: true, text: plain, note: "no key" });
+    if (!GEM.KEY()) return send(res, 200, { ok: true, text: plain, note: "no key" });
     const prev = (Array.isArray(b.existing) ? b.existing : []).slice(-8).map((x) => "- " + String(x).slice(0, 400)).join("\n");
     const prompt = "Ти си асистент на агенция за недвижими имоти в България и дописваш особено условие в договор („" + String(b.contract || "договор").slice(0, 120) + "“). " +
       "Брокерът е издиктувал условието със свои думи. Оформи го като ЕДНА подточка за договора: ясен официален договорен стил на български, едно до три изречения, с правилна пунктуация. " +
@@ -203,7 +203,7 @@ module.exports = async (req, res) => {
   }
   if (b.kind === "logos" || b.kind === "clean" || b.kind === "windows") {
     if (!b.data || !/^image\/(jpeg|png|webp)$/.test(String(b.mime || ""))) return send(res, 400, { ok: false, error: "Нужна е снимка" });
-    const k = process.env.GEMINI_API_KEY || process.env.GOOGLE_GENERATIVE_AI_API_KEY;
+    const k = GEM.KEY();
     if (!k) return send(res, 200, { ok: true, boxes: [], areas: [], checked: false, note: "no key" });
     return logos(res, k, b);
   }
@@ -214,7 +214,7 @@ module.exports = async (req, res) => {
     if (!b.text && !b.data && !(Array.isArray(b.images) && b.images.length)) return send(res, 400, { ok: false, error: "Папката е празна." });
     if (b.data && !MIME_OK.test(mime)) return send(res, 400, { ok: false, error: "Неподдържан файл с опис." });
   } else if (!b.data || !MIME_OK.test(mime)) return send(res, 400, { ok: false, error: "Поддържат се снимки (JPG, PNG, WEBP, HEIC), PDF и текст." });
-  const key = process.env.GEMINI_API_KEY || process.env.GOOGLE_GENERATIVE_AI_API_KEY;
+  const key = GEM.KEY();
   if (!key) return send(res, 500, { ok: false, error: "Няма настроен ключ за анализ (GEMINI_API_KEY)." });
   const parts = [{ text: PROMPTS[kind] + (b.name ? " Име на файла: " + String(b.name).slice(0, 120) : "") }];
   if (kind === "folder") {

@@ -5,6 +5,7 @@ const sources=require("./_property-sources.js");
 const drafts=require("./_olx-drafts.js");
 const drive=require("./_olx-drive.js");
 const redaction=require("./_property-redact.js");
+const privacy=require("./_photo-privacy.js");
 const hash=b=>createHash("sha256").update(b).digest("hex");
 const fail=code=>{throw Error(code);};
 
@@ -68,8 +69,9 @@ async function gallery(ad,check){
   return [...files.values()].map(item=>item.image);
 }
 
-async function cleanedGallery(originals,verifiedPhone,checkpoint,site){
-  const {images,redacted,matched}=await redaction.scrub(originals,verifiedPhone,checkpoint,site);
+async function cleanedGallery(originals,verifiedPhone,checkpoint,site,exclusive=false){
+  const own=await privacy.contacts().catch(()=>fail("photo_ocr_unavailable"));
+  const {images,redacted,matched}=await redaction.scrub(originals,verifiedPhone,checkpoint,site,own);
   if(!Array.isArray(images)||images.length!==originals.length)fail("photo_error");
   let total=0,changed=0;
   for(let i=0;i<images.length;i++){
@@ -95,7 +97,29 @@ async function cleanedGallery(originals,verifiedPhone,checkpoint,site){
   }
   if(redacted!==changed)fail("photo_error");
   if(verifiedPhone!==undefined&&(!Number.isInteger(matched)||matched<0||matched>redacted))fail("photo_error");
-  return {images,redacted,matched};
+  // Imports and repairs must pass the same view and phone checks as manual uploads.
+  // Keep the source format so Drive and CRM store identical, correctly named files.
+  const protectedImages=[];
+  try {
+    for(let i=0;i<images.length;i+=5){
+      if(i)await checkpoint?.();
+      const chunk=images.slice(i,i+5), batch=[];
+      for(const image of chunk)batch.push({jpeg:(await privacy.preview(image.bytes)).data,exclusive});
+      const plans=await privacy.detectMany(batch);
+      for(const [j,image] of chunk.entries()){
+        const result=await privacy.applyPlan(image.bytes,exclusive,own,plans[j]);
+        if(!result.changed){protectedImages.push(image);continue;}
+        const bytes=image.ext==="jpg"?result.bytes:await require("sharp")(result.bytes).toFormat(image.ext).toBuffer();
+        total+=bytes.length-image.bytes.length;
+        if(bytes.length>5000000||total>28000000||extension(bytes,image.mime)!==image.ext)fail("photo_error");
+        protectedImages.push({...image,bytes,hash:hash(bytes)});
+      }
+    }
+  } catch(e) {
+    if(["taken","photo_error"].includes(e?.message))throw e;
+    fail("photo_ocr_uncertain");
+  }
+  return {images:protectedImages,redacted:protectedImages.filter((v,i)=>v.hash!==originals[i].hash).length,matched};
 }
 
 async function persist(ctx,ad,check,access,screen){

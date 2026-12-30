@@ -26,7 +26,7 @@ function median(rows) {
   return out;
 }
 
-async function read(sharp,worker,red,verified,scale) {
+async function read(sharp,worker,red,verified,scale,own) {
   const votes=new Map();
   // JPEG downsampling weakens the translucent red ink. Restore the digit
   // aspect ratio on smaller copies without relaxing the OCR confidence test.
@@ -42,6 +42,7 @@ async function read(sharp,worker,red,verified,scale) {
     if(!value||confidence<82||!bbox||bbox.x1-bbox.x0<320||bbox.y1-bbox.y0<20||bbox.y1-bbox.y0>80)continue;
     const prev=votes.get(value);
     if(prev){
+      if(own?.has(value))return null;
       return {x0:Math.min(prev.x0,bbox.x0)/sx,x1:Math.max(prev.x1,bbox.x1)/sx,
         y0:Math.min(prev.y0,bbox.y0)/1.5,y1:Math.max(prev.y1,bbox.y1)/1.5,matched:value===verified};
     }
@@ -73,7 +74,7 @@ function compare(template,frame,box) {
   return minimum>.50&&score/4>.67;
 }
 
-async function find(sharp,worker,images,meta,verified,checkpoint) {
+async function find(sharp,worker,images,meta,verified,checkpoint,own) {
   if(images.length<2)return [];
   const factors=new Set([1,Math.max(...meta.map(m=>m.width))/1600]);
   for(const scale of factors) {
@@ -86,7 +87,7 @@ async function find(sharp,worker,images,meta,verified,checkpoint) {
     const usable=rows.filter(Boolean);
     if(usable.length<2)continue;
     const red=median(usable);
-    const box=await read(sharp,worker,red,verified,scale);
+    const box=await read(sharp,worker,red,verified,scale,own);
     if(!box)continue;
     const template=await edges(sharp,red);
     const result=[];

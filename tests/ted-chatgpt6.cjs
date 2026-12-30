@@ -192,7 +192,7 @@ async function runSize(browser, size) {
     assert.match(String(home.composerBg), /rgba\(18,\s*28,\s*58|rgba\(255,\s*255,\s*255/i, "frosted composer missing: " + home.composerBg);
     assert.match(String(home.voiceBg), /225,\s*29,\s*72|#e11d48|159,\s*18,\s*57|#9f1239|255,\s*107,\s*122/i, "voice button missing: " + home.voiceBg);
     assert.ok(px(home.composerRadius) >= 28, "composer radius " + home.composerRadius);
-    assert.equal(home.placeholder, "Попитайте DeepShark...");
+    assert.equal(home.placeholder, size[0] < 430 ? "Напишете…" : "Попитайте DeepShark...");
     assert.match(String(home.lvText), /Light/);
     assert.match(String(await page.locator(".nda-h").innerText()), /Onyx 7\.3/);
     const lvContrast = contrast(home.lvColor, "rgb(18, 28, 58)");

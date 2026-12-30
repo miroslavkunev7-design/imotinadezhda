@@ -16,5 +16,21 @@ async function run(){
     }catch(e){console.log("Model check",step,e.onyx||"unavailable");}
   }
 }
+async function language(){
+  // No CRM records. Never send or schedule anything for a real person.
+  const turns=[
+    "Напиши кратка покана за оглед в Шумен в петък от 15:30. Без имена и контакти. Само текста, до 20 думи.",
+    "Преведи предишната покана на английски. Запази часа в 24-часов формат. Само превода."
+  ];
+  const messages=[];
+  for(const [i,content] of turns.entries()){
+    messages.push({role:"user",content});
+    const answer=await ONYX.complete({messages,effort:"light",temperature:0,timeoutMs:45000,maxTokens:400});
+    const text=String(answer.text||"").replace(/\s+/g," ").trim().slice(0,320);
+    if(!text||/https?:|(?:\d[ ()+-]*){7}/i.test(text))return;
+    console.log("Language check",i,JSON.stringify(text));
+    messages.push({role:"assistant",content:text});
+  }
+}
 if(require.main===module)run();
-module.exports={run};
+module.exports={run,language};

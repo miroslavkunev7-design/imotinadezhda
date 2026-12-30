@@ -64,8 +64,14 @@ async function processListing(row,own,stats,apply) {
     for(let n=0;n<group.length;n++){
       const {i,bytes}=group[n],p=paths[i];
       try{
-      const plan=plans[n]||((await batch([group[n]]))[0]);
-      const result=await applyPlan(bytes,isExclusive,own,plan);
+      let result;
+      for(let attempt=0;attempt<3;attempt++){
+        const plan=attempt ? (await batch([{...group[n],precise:true}]))[0] : plans[n];
+        try { result=await applyPlan(bytes,isExclusive,own,plan);break; }
+        catch(e){
+          if(!["photo_ocr_uncertain","unverified"].includes(e.message)||attempt===2)throw e;
+        }
+      }
       stats.checked++;
       if(!result.changed)continue;
       const key=hash(result.bytes);
@@ -99,7 +105,8 @@ async function processListing(row,own,stats,apply) {
   if(+d.num===174)console.log("Photo batch sample",JSON.stringify({changed,errors,views,phones,verified:[5,8].map(i=>next[i]!==paths[i])}));
 }
 async function run(apply=false) {
-  if(apply)require("./chat-model-check.cjs").run().catch(()=>console.log("Model check unavailable"));
+
+  const model=apply ? require("./chat-model-check.cjs").language().catch(()=>console.log("Language check unavailable")) : null;
   const own=await contacts();
   const list=(await rows("nd_properties","id,updated_at,data")).filter(r=>r.data&&pics(r.data).length).sort((a,b)=>Number(+b.data.num===174)-Number(+a.data.num===174));
   const stats={images:list.reduce((n,r)=>n+pics(r.data).length,0),complete:0,checked:0,saved:0,skipped:0,views:0,phones:0,errors:{}};
@@ -117,6 +124,38 @@ async function run(apply=false) {
   }
   await Promise.all(Array.from({length:3},worker));
   console.log("Photo run complete",JSON.stringify(stats));
+  if(apply)await verify();
+  await model;
 }
-module.exports={run,processListing};
+// Re-read the current rows and private receipts after the migration, including drafts.
+async function verify(){
+  const data=await rows("nd_properties","num:data->>num,pics:data->pics,exclusive:data->exclusive,status:data->>status,archived:data->archived");
+  const totals={listings:data.length,withPhotos:0,images:0,reviewed:0,replaced:0,drafts:0,archive:0,exclusive:0,example174:[]};
+  const queue=data.filter(r=>pics(r).length);
+  async function check(){
+    while(queue.length){
+      const row=queue.shift(), paths=pics(row),ex=exclusive(row.exclusive);
+      totals.withPhotos++;
+      totals.images+=paths.length;
+      const isProtected=p=>/\/safe-v1-[0-9a-f]{64}\.jpg$/.test(p);
+      totals.replaced+=paths.filter(isProtected).length;
+      if(row.status==="Чернова")totals.drafts+=paths.length;
+      if(row.archived||row.status==="Архив")totals.archive+=paths.length;
+      if(ex)totals.exclusive+=paths.length;
+      const receipt=await rest(reviewKey(paths,ex)).catch(()=>null);
+      if(receipt&&Buffer.from(await receipt.arrayBuffer()).equals(reviewBody(paths,ex)))totals.reviewed+=paths.length;
+      if(+row.num===174)for(const i of [5,8]){
+        const p=paths[i];
+        if(!isProtected(p)){totals.example174.push(false);continue;}
+        const bytes=await source(p);
+        await sharp(bytes).resize(1,1,{fastShrinkOnLoad:false}).raw().toBuffer();
+        totals.example174.push(p.endsWith("safe-v1-"+hash(bytes)+".jpg"));
+      }
+    }
+  }
+  await Promise.all([check(),check(),check()]);
+  console.log("Photo verification",JSON.stringify(totals));
+  return totals;
+}
+module.exports={run,processListing,verify};
 if(require.main===module)run(process.argv.includes("--apply")).catch(e=>{console.error("Photo run error",errCode(e));process.exitCode=1;});

@@ -14335,3 +14335,55 @@ html body .nda-win.nda-dot-open .nda-dot-modal-card :is(input:not([type=checkbox
   html body .nda-win.nda-dot-open.nda-keyboard-open .nda-dot-chat .nda-dot-tabs .nda-dot-tab {min-height:32px !important; padding:0 8px !important}
   html body .nda-win.nda-dot-open.nda-keyboard-open {box-shadow:0 0 0 120vmax #081d43 !important;border-radius:0 !important}
 }
+
+/* On a phone the action row needs the full card width, including the thumbnail column. */
+@media (max-width: 850px) {
+  html body .nda-win.nda-gpt .nda-m.a .nda-file {
+    display: grid !important;
+    grid-template-columns: 76px minmax(0, 1fr) !important;
+    grid-template-rows: auto auto auto !important;
+    column-gap: 10px !important;
+    row-gap: 5px !important;
+  }
+  html body .nda-win.nda-gpt .nda-m.a .nda-file .nda-file-open:not(.nda-file-preview) {
+    display: contents !important;
+  }
+  html body .nda-win.nda-gpt .nda-m.a .nda-file .nda-file-thumb {
+    grid-area: 1 / 1 / 3 / 2 !important;
+    width: 76px !important;
+    min-width: 0 !important;
+    align-self: center !important;
+    height: 96px !important;
+  }
+  html body .nda-win.nda-gpt .nda-m.a .nda-file .nda-file-open:not(.nda-file-preview) > span:last-child {
+    min-width: 0 !important;
+    padding: 0 !important;
+    align-self: center !important;
+  }
+  html body .nda-win.nda-gpt .nda-m.a .nda-file .nda-file-tools {
+    position: static !important;
+    grid-area: 2 / 2 / 3 / 3 !important;
+    justify-self: start !important;
+    align-self: center !important;
+  }
+  html body .nda-win.nda-gpt .nda-m.a .nda-file .nda-file-acts {
+    grid-column: 1 / -1 !important;
+    grid-row: auto !important;
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    margin: 8px 0 0 !important;
+    padding: 0 !important;
+    gap: 6px !important;
+  }
+  html body .nda-win.nda-gpt .nda-m.a .nda-file .nda-file-acts > a {
+    flex-wrap: nowrap !important;
+    white-space: nowrap !important;
+    word-break: normal !important;
+    min-width: 0 !important;
+    padding-inline: 5px !important;
+    gap: 4px !important;
+    font-size: clamp(12px, 3.65vw, 15px) !important;
+  }
+}

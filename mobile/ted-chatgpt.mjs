@@ -809,7 +809,7 @@ function wireComposer(win, ctx) {
   const sync = () => {
     const c = foot.querySelector(".nda-c"); if (!c) return;
     const ta = c.querySelector("textarea"), snd = c.querySelector(".snd"), orb = c.querySelector(".dotcall");
-    if (ta) ta.placeholder = "Попитайте DeepShark...";
+    if (ta) { ta.placeholder = window.innerWidth < 430 ? "Напишете…" : "Попитайте DeepShark..."; ta.setAttribute("aria-label", "Съобщение до DeepShark"); }
     const has = !!(ta && ta.value.trim());
     if (snd) snd.hidden = !has;
     if (orb) orb.hidden = has;
