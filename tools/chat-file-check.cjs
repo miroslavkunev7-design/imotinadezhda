@@ -26,6 +26,9 @@ async function probe(ext){
   try{
    const answer=await generate({owner,tenant:"qa-file-round-trip",text,previous},async o=>{
      const result=await O.complete(o);
+     const native=require("../api/_onyx-turn").withMedia(result.text,result);
+     const refs=Array.from(native.matchAll(/\/(?:api\/v1\/site-media|sm)\/([\w-]{16,80}\.[a-z0-9]{2,6})/gi),m=>m[1]);
+     if(refs.length)console.log("Native file",JSON.stringify({ext,step,refs}));
      console.log("File model",ext,step,result.calls?.[0]?.function?.name||"text",String(result.text||"").replace(/https?:\S+/g,"[url]").replace(/[^\p{L}\p{N}\s.,!?:-]/gu,"").slice(0,120));
      return result;
    });
