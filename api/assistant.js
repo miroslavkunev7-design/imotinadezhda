@@ -1599,6 +1599,11 @@ module.exports = async (req, res) => {
   try {
     const earlier = convo.slice(0, -1), before = earlier.slice(-1)[0], previous = before && before.role === "assistant" ? before.text : "";
     if (!check && !firstDocs && ctx.staff && lastUser && !(lastUser.files || []).length) {
+      const exported = await require("./_chat-export.js").handle({text:lastUser.text,previous,owner:user.id,tenant:tenantId});
+      if (exported) {
+        await remember(lastUser.text,exported);
+        return send(res,200,{ok:true,text:exported,transcript,actions:[],staff:true,mode:mode||null,model:ONYX.ID,model_name:ONYX.NAME});
+      }
       const docs = require("./_document-request.js");
       const run = (c) => runTool(c, ctx);
       const direct = TURN.onlyTranslate(lastUser.text)

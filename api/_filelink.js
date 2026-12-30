@@ -6,7 +6,7 @@ const SBENV = require("./_supabase-env.js");
 const crypto = require("crypto");
 const STORE = require("./_storage-access.js");
 const SB_URL = SBENV.url();
-const SR = () => process.env.SUPABASE_SERVICE_ROLE_KEY;
+const SR = () => SBENV.serviceRole();
 
 function sig(id, exp) { return crypto.createHmac("sha256", "nd-file-link:" + SR()).update(id + "." + exp).digest("hex").slice(0, 16); }
 function page(res, status, text) {
@@ -26,6 +26,11 @@ module.exports = async (req, res) => {
   const a = Buffer.from(sig(id, exp)), b = Buffer.from(k[2]);
   if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return page(res, 404, "Линкът не е валиден.");
   if (parseInt(exp, 36) * 1000 < Date.now()) return page(res, 410, "Линкът е изтекъл.");
+  const exportsStore = require("./_chat-export-store.js");
+  if (exportsStore.valid(id)) {
+    try { return await exportsStore.serve(res,id,m[2],u.searchParams.get("dl")==="1"); }
+    catch { return page(res,404,"Файлът не е достъпен."); }
+  }
   const H = { apikey: SR(), Authorization: "Bearer " + SR() };
   const r = await fetch(SB_URL + "/rest/v1/nd_documents?id=eq." + encodeURIComponent(id) + "&select=data", { headers: H }).catch(() => null);
   const rows = r && r.ok ? await r.json().catch(() => null) : null;

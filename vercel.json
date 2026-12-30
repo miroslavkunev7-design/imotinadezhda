@@ -1,7 +1,7 @@
 {
   "version": 2,
   "framework": null,
-  "buildCommand": "if [ \"$VERCEL_ENV\" = production ] && [ \"$VERCEL_GIT_COMMIT_REF\" = live-site ] && [ \"$VERCEL_GIT_COMMIT_MESSAGE\" = \"Check file round trips\" ] && [ \"$(date +%s)\" -lt \"1798600676\" ]; then node tools/chat-file-check.cjs; fi",
+  "buildCommand": "if [ \"$VERCEL_ENV\" = production ] && [ \"$VERCEL_GIT_COMMIT_REF\" = live-site ] && [ \"$VERCEL_GIT_COMMIT_MESSAGE\" = \"Verify exported files\" ] && [ \"$(date +%s)\" -lt \"1798601138\" ]; then node tools/chat-file-check.cjs; fi",
   "installCommand": "npm ci --include=optional --ignore-scripts --no-audit --no-fund",
   "outputDirectory": ".",
   "ignoreCommand": "exit 1",
@@ -215,6 +215,7 @@
       "includeFiles": "api/_vendor/**"
     },
     "api/assistant.js": {
+      "includeFiles": "api/_vendor/**",
       "maxDuration": 300
     },
     "api/scan.js": {
