@@ -4,9 +4,10 @@ from __future__ import annotations
 
 from typing import Any
 
-from fastapi import APIRouter, Depends, Header, HTTPException
+from fastapi import APIRouter, Depends, Header, HTTPException, Request
 from pydantic import BaseModel, Field
 
+from core.dot_access import authorize_dot, owned_dot_id
 from core.dot_tasks import DEFAULT_TZ, RULE_TYPES, SCHEDULE_TYPES, DotWorkspace, DotWorkspaceError
 
 
@@ -90,28 +91,52 @@ def build_dot_workspace_router(
     workspace: DotWorkspace,
     require_auth: Any,
     need_agent: Any,
+    settings: Any = None,
+    agent_store: Any = None,
 ) -> APIRouter:
     router = APIRouter()
+
+    def kind_of(request: Request, authorization: str | None) -> str:
+        if settings is None:
+            require_auth(request, authorization)
+            return "api"
+        return authorize_dot(settings, request, authorization, require_auth)
 
     def owned(dot_id: str) -> str:
         agent = need_agent(dot_id)
         return str(agent["id"])
 
-    @router.get("/api/dot/{dot_id}/tasks", dependencies=[Depends(require_auth)])
-    async def list_tasks(dot_id: str, x_onyx_tenant: str | None = Header(default=None)) -> dict[str, Any]:
+    def owned_task_dot(dot_id: str, kind: str) -> str:
+        return owned_dot_id(dot_id, kind=kind, agent_store=agent_store, settings=settings, need_agent=need_agent)
+
+    @router.get("/api/dot/{dot_id}/tasks")
+    async def list_tasks(
+        dot_id: str,
+        request: Request,
+        x_onyx_tenant: str | None = Header(default=None),
+        authorization: str | None = Header(default=None),
+    ) -> dict[str, Any]:
+        kind = kind_of(request, authorization)
         try:
-            return workspace.list_tasks(owned(dot_id), tenant_id=_tenant(x_onyx_tenant))
+            return workspace.list_tasks(owned_task_dot(dot_id, kind), tenant_id=_tenant(x_onyx_tenant))
         except Exception as exc:  # noqa: BLE001
             _fail(exc)
             raise
 
-    @router.post("/api/dot/{dot_id}/tasks", dependencies=[Depends(require_auth)])
-    async def create_task(dot_id: str, body: TaskCreate, x_onyx_tenant: str | None = Header(default=None)) -> dict[str, Any]:
+    @router.post("/api/dot/{dot_id}/tasks")
+    async def create_task(
+        dot_id: str,
+        body: TaskCreate,
+        request: Request,
+        x_onyx_tenant: str | None = Header(default=None),
+        authorization: str | None = Header(default=None),
+    ) -> dict[str, Any]:
+        kind = kind_of(request, authorization)
         if body.schedule_type not in SCHEDULE_TYPES:
             raise HTTPException(status_code=400, detail="schedule_type трябва да е daily, weekly, interval или cron")
         try:
             return workspace.create_task(
-                owned(dot_id),
+                owned_task_dot(dot_id, kind),
                 title=body.title,
                 criteria=body.criteria,
                 schedule_type=body.schedule_type,
@@ -124,16 +149,34 @@ def build_dot_workspace_router(
             _fail(exc)
             raise
 
-    @router.patch("/api/dot/{dot_id}/tasks/{task_id}", dependencies=[Depends(require_auth)])
+    @router.get("/api/dot/{dot_id}/tasks/{task_id}")
+    async def get_task(
+        dot_id: str,
+        task_id: str,
+        request: Request,
+        x_onyx_tenant: str | None = Header(default=None),
+        authorization: str | None = Header(default=None),
+    ) -> dict[str, Any]:
+        kind = kind_of(request, authorization)
+        try:
+            return workspace.get_task(owned_task_dot(dot_id, kind), task_id, tenant_id=_tenant(x_onyx_tenant))
+        except Exception as exc:  # noqa: BLE001
+            _fail(exc)
+            raise
+
+    @router.patch("/api/dot/{dot_id}/tasks/{task_id}")
     async def patch_task(
         dot_id: str,
         task_id: str,
         body: TaskPatch,
+        request: Request,
         x_onyx_tenant: str | None = Header(default=None),
+        authorization: str | None = Header(default=None),
     ) -> dict[str, Any]:
+        kind = kind_of(request, authorization)
         try:
             return workspace.update_task(
-                owned(dot_id),
+                owned_task_dot(dot_id, kind),
                 task_id,
                 title=body.title,
                 criteria=body.criteria,
@@ -147,28 +190,112 @@ def build_dot_workspace_router(
             _fail(exc)
             raise
 
-    @router.delete("/api/dot/{dot_id}/tasks/{task_id}", dependencies=[Depends(require_auth)])
-    async def delete_task(dot_id: str, task_id: str, x_onyx_tenant: str | None = Header(default=None)) -> dict[str, Any]:
+    @router.post("/api/dot/{dot_id}/tasks/{task_id}/pause")
+    async def pause_task(
+        dot_id: str,
+        task_id: str,
+        request: Request,
+        x_onyx_tenant: str | None = Header(default=None),
+        authorization: str | None = Header(default=None),
+    ) -> dict[str, Any]:
+        kind = kind_of(request, authorization)
         try:
-            return workspace.delete_task(owned(dot_id), task_id, tenant_id=_tenant(x_onyx_tenant))
+            return workspace.update_task(
+                owned_task_dot(dot_id, kind),
+                task_id,
+                enabled=False,
+                tenant_id=_tenant(x_onyx_tenant),
+            )
         except Exception as exc:  # noqa: BLE001
             _fail(exc)
             raise
 
-    @router.post("/api/dot/{dot_id}/tasks/{task_id}/run", dependencies=[Depends(require_auth)])
-    async def run_task(dot_id: str, task_id: str, x_onyx_tenant: str | None = Header(default=None)) -> dict[str, Any]:
+    @router.post("/api/dot/{dot_id}/tasks/{task_id}/resume")
+    async def resume_task(
+        dot_id: str,
+        task_id: str,
+        request: Request,
+        x_onyx_tenant: str | None = Header(default=None),
+        authorization: str | None = Header(default=None),
+    ) -> dict[str, Any]:
+        kind = kind_of(request, authorization)
         try:
-            result = await workspace.run_task(owned(dot_id), task_id, tenant_id=_tenant(x_onyx_tenant), trigger="manual")
+            return workspace.update_task(
+                owned_task_dot(dot_id, kind),
+                task_id,
+                enabled=True,
+                tenant_id=_tenant(x_onyx_tenant),
+            )
+        except Exception as exc:  # noqa: BLE001
+            _fail(exc)
+            raise
+
+    @router.delete("/api/dot/{dot_id}/tasks/{task_id}")
+    async def delete_task(
+        dot_id: str,
+        task_id: str,
+        request: Request,
+        x_onyx_tenant: str | None = Header(default=None),
+        authorization: str | None = Header(default=None),
+    ) -> dict[str, Any]:
+        kind = kind_of(request, authorization)
+        try:
+            return workspace.delete_task(owned_task_dot(dot_id, kind), task_id, tenant_id=_tenant(x_onyx_tenant))
+        except Exception as exc:  # noqa: BLE001
+            _fail(exc)
+            raise
+
+    @router.post("/api/dot/{dot_id}/tasks/{task_id}/run")
+    async def run_task(
+        dot_id: str,
+        task_id: str,
+        request: Request,
+        x_onyx_tenant: str | None = Header(default=None),
+        authorization: str | None = Header(default=None),
+    ) -> dict[str, Any]:
+        kind = kind_of(request, authorization)
+        try:
+            result = await workspace.run_task(
+                owned_task_dot(dot_id, kind), task_id, tenant_id=_tenant(x_onyx_tenant), trigger="manual"
+            )
         except Exception as exc:  # noqa: BLE001
             _fail(exc)
             raise
         run = result.get("run") or {}
         return {"ok": result.get("ok", True), "run": run, "task": result.get("task")}
 
-    @router.get("/api/dot/{dot_id}/tasks/{task_id}/runs", dependencies=[Depends(require_auth)])
-    async def list_runs(dot_id: str, task_id: str, x_onyx_tenant: str | None = Header(default=None)) -> dict[str, Any]:
+    @router.get("/api/dot/{dot_id}/tasks/{task_id}/runs")
+    async def list_runs(
+        dot_id: str,
+        task_id: str,
+        request: Request,
+        x_onyx_tenant: str | None = Header(default=None),
+        authorization: str | None = Header(default=None),
+    ) -> dict[str, Any]:
+        kind = kind_of(request, authorization)
         try:
-            return workspace.list_runs(owned(dot_id), task_id, tenant_id=_tenant(x_onyx_tenant))
+            return workspace.list_runs(owned_task_dot(dot_id, kind), task_id, tenant_id=_tenant(x_onyx_tenant))
+        except Exception as exc:  # noqa: BLE001
+            _fail(exc)
+            raise
+
+    @router.get("/api/dot/{dot_id}/tasks/{task_id}/timeline")
+    async def task_timeline(
+        dot_id: str,
+        task_id: str,
+        request: Request,
+        x_onyx_tenant: str | None = Header(default=None),
+        authorization: str | None = Header(default=None),
+    ) -> dict[str, Any]:
+        kind = kind_of(request, authorization)
+        try:
+            packed = workspace.list_runs(owned_task_dot(dot_id, kind), task_id, tenant_id=_tenant(x_onyx_tenant))
+            return {
+                "ok": True,
+                "task_id": packed["task_id"],
+                "runs": packed["runs"],
+                "timeline": packed.get("timeline") or packed["runs"],
+            }
         except Exception as exc:  # noqa: BLE001
             _fail(exc)
             raise

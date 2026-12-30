@@ -2338,7 +2338,7 @@ def create_app(
     # /api/dot/activity/all is registered before /api/dot/{dot_id}/… so the feed is never shadowed.
     app.include_router(build_dot_activity_router(dot_activity, require_auth, need_agent, settings, agent_store))
     app.include_router(build_dot_memory_router(dot_memory, require_auth, need_agent, settings, agent_store))
-    app.include_router(build_dot_workspace_router(dot_workspace, require_auth, need_agent))
+    app.include_router(build_dot_workspace_router(dot_workspace, require_auth, need_agent, settings, agent_store))
     return app
 
 

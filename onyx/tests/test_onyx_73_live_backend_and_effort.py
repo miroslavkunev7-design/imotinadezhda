@@ -99,7 +99,105 @@ def test_site_token_cannot_read_studio_only_dot(client: TestClient, settings) ->
     admin = client.get(f"/api/dot/{studio_id}/history", headers=HEADERS, params={"limit": 10})
     assert admin.status_code == 200, admin.text
     workspace = client.get(f"/api/dot/{studio_id}/tasks", headers=SITE)
-    assert workspace.status_code == 401
+    assert workspace.status_code in {401, 403, 404}
+
+
+def test_translator_tasks_accept_site_token_and_map_slug(client: TestClient, settings) -> None:
+    _site(settings)
+    created = client.post(
+        "/api/site-chat/agents/create",
+        headers=SITE,
+        json={"id": "translator", "name": "Translator"},
+    )
+    assert created.status_code == 200, created.text
+
+    missing = client.get("/api/dot/translator/tasks")
+    assert missing.status_code == 401
+
+    listed = client.get("/api/dot/translator/tasks", headers=SITE)
+    assert listed.status_code == 200, listed.text
+    assert listed.json()["tasks"] == []
+    mapped = get_store(settings).get_agent("translator")
+    assert mapped is not None
+    UUID(str(mapped.get("studio_id")))
+    assert listed.json()["dot_id"] == str(mapped["studio_id"])
+
+    keyed = client.get("/api/dot/translator/tasks", headers=SITE_KEY)
+    assert keyed.status_code == 200, keyed.text
+
+    payload = {
+        "title": "Сутрешен превод",
+        "criteria": "Преведи новите запитвания и върни броя.",
+        "schedule_type": "daily",
+        "schedule_expr": "09:00",
+        "timezone": "Europe/Sofia",
+    }
+    made = client.post("/api/dot/translator/tasks", headers=SITE, json=payload)
+    assert made.status_code == 200, made.text
+    task = made.json()["task"]
+    UUID(str(task["id"]))
+    assert task["dot_id"] == str(mapped["studio_id"])
+
+    detail = client.get(f"/api/dot/translator/tasks/{task['id']}", headers=SITE)
+    assert detail.status_code == 200, detail.text
+    assert detail.json()["task"]["id"] == task["id"]
+    assert "runs" in detail.json()
+    assert "timeline" in detail.json()
+
+    paused = client.post(f"/api/dot/translator/tasks/{task['id']}/pause", headers=SITE)
+    assert paused.status_code == 200, paused.text
+    assert paused.json()["task"]["enabled"] is False
+
+    resumed = client.post(f"/api/dot/translator/tasks/{task['id']}/resume", headers=SITE)
+    assert resumed.status_code == 200, resumed.text
+    assert resumed.json()["task"]["enabled"] is True
+
+    patched = client.patch(
+        f"/api/dot/translator/tasks/{task['id']}",
+        headers=SITE,
+        json={"title": "Вечерен превод"},
+    )
+    assert patched.status_code == 200, patched.text
+    assert patched.json()["task"]["title"] == "Вечерен превод"
+
+    runs = client.get(f"/api/dot/translator/tasks/{task['id']}/runs", headers=SITE)
+    assert runs.status_code == 200, runs.text
+    assert runs.json()["runs"] == []
+
+    timeline = client.get(f"/api/dot/translator/tasks/{task['id']}/timeline", headers=SITE)
+    assert timeline.status_code == 200, timeline.text
+    assert timeline.json()["timeline"] == []
+
+    gone = client.delete(f"/api/dot/translator/tasks/{task['id']}", headers=SITE)
+    assert gone.status_code == 200, gone.text
+    leftover = client.get("/api/dot/translator/tasks", headers=SITE)
+    assert leftover.status_code == 200
+    assert leftover.json()["tasks"] == []
+
+    lists = client.get("/api/dot/translator/lists", headers=SITE)
+    assert lists.status_code == 401
+
+
+def test_site_token_cannot_use_studio_only_tasks(client: TestClient, settings) -> None:
+    _site(settings)
+    studio = client.post("/api/agents", headers=HEADERS, json={"name": "Само студио задачи", "memory_scope": "isolated"})
+    assert studio.status_code == 200, studio.text
+    studio_id = studio.json()["agent"]["id"]
+    hidden = client.get(f"/api/dot/{studio_id}/tasks", headers=SITE)
+    assert hidden.status_code in {401, 403, 404}
+    created = client.post(
+        f"/api/dot/{studio_id}/tasks",
+        headers=SITE,
+        json={
+            "title": "Не трябва",
+            "criteria": "сайтът няма достъп",
+            "schedule_type": "daily",
+            "schedule_expr": "09:00",
+        },
+    )
+    assert created.status_code in {401, 403, 404}
+    admin = client.get(f"/api/dot/{studio_id}/tasks", headers=HEADERS)
+    assert admin.status_code == 200, admin.text
 
 
 def test_cloud_supabase_url_default_and_env_override(monkeypatch: pytest.MonkeyPatch) -> None:

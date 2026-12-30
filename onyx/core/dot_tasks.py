@@ -554,6 +554,12 @@ class DotWorkspace:
         )
         return {"ok": True, "dot_id": str(dot_id), "tasks": [self._public_task(row) for row in rows]}
 
+    def get_task(self, dot_id: str, task_id: str, tenant_id: str | None = None) -> dict[str, Any]:
+        tenant = self._assert_dot(str(dot_id), tenant_id)
+        row = self._owned_task(dot_id, task_id, tenant)
+        runs = self.list_runs(dot_id, task_id, tenant_id=tenant)["runs"]
+        return {"ok": True, "task": self._public_task(row), "runs": runs, "timeline": runs}
+
     def create_task(
         self,
         dot_id: str,
@@ -679,7 +685,8 @@ class DotWorkspace:
             """,
             (str(task_id), str(dot_id), tenant),
         )
-        return {"ok": True, "task_id": str(task_id), "runs": [self._public_run(row) for row in rows]}
+        packed = [self._public_run(row) for row in rows]
+        return {"ok": True, "task_id": str(task_id), "runs": packed, "timeline": packed}
 
     def due_tasks(self, now: datetime | None = None) -> list[dict[str, Any]]:
         moment = now or _now()
