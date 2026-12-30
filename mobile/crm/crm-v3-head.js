@@ -80,7 +80,7 @@
       geometry.observe(cv,{attributes:true,attributeFilter:['style','class']});
       geometry.observe($root,{attributes:true,attributeFilter:['class']});
     }
-    addEventListener('resize',settle);
+    addEventListener('resize',document.body.classList.contains('nd-talk') ? run : settle);
     addEventListener('orientationchange',settle);
     if(window.visualViewport)window.visualViewport.addEventListener('resize',settle);
     addEventListener('pageshow',run);
