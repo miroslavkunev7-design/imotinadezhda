@@ -13416,13 +13416,11 @@ html body .nda-win .nda-plug-close {
 }
 
 /* v=27chatgpt27-lg40 — Dot bubbles, iPhone keyboard lock, full-bleed chat, glass effort pill */
+/* Keep the document at its natural height so opening chat preserves the scroll position. */
 html.nda-gpt-open,
 html.nda-gpt-open body {
   overflow: hidden !important;
   overscroll-behavior: none !important;
-  position: relative !important;
-  width: 100% !important;
-  height: 100% !important;
 }
 html body .nda-win.nda-gpt,
 html body .nda-win.tg-app,

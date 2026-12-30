@@ -121,17 +121,15 @@ function bindDesktopSidebar(win) {
 function bindKeyboardViewport(win) {
   if (!win || win._kbBound) return;
   win._kbBound = true;
+  // The keyboard moves the visual viewport, never the CRM document behind the overlay.
   const sync = () => {
+    if (win.hidden || !win.isConnected) return;
     const vv = window.visualViewport;
+    if (vv && Math.abs(vv.scale - 1) > 0.02) return;
     const height = Math.round(vv ? vv.height : window.innerHeight);
     const top = Math.round(vv ? vv.offsetTop : 0);
-    document.documentElement.style.setProperty("--vvh", height + "px");
-    document.documentElement.style.setProperty("--vv-top", top + "px");
-    if (!win.hidden) {
-      document.documentElement.classList.add("nda-gpt-open");
-      document.documentElement.style.overflow = "hidden";
-      if (document.body) document.body.style.overflow = "hidden";
-    }
+    win.style.setProperty("--vvh", height + "px");
+    win.style.setProperty("--vv-top", top + "px");
     const active = document.activeElement;
     const focused = !!(active && win.contains(active) && /^(INPUT|TEXTAREA)$/.test(active.tagName));
     if (focused) win._kbHoldUntil = Date.now() + 560;
@@ -139,12 +137,10 @@ function bindKeyboardViewport(win) {
     win.classList.toggle("nda-viewport-shrunk", shrunk);
     const mobile = window.innerWidth < 900;
     const hold = Date.now() < (win._kbHoldUntil || 0);
-    win.classList.toggle("nda-keyboard-open", mobile && !win.hidden && (shrunk || focused || hold));
-    if (mobile && (window.scrollY || window.scrollX)) window.scrollTo(0, 0);
+    win.classList.toggle("nda-keyboard-open", mobile && (shrunk || focused || hold));
   };
   win._kbSync = sync;
   window.addEventListener("resize", sync);
-  window.addEventListener("scroll", sync, { passive: true });
   if (window.visualViewport) {
     visualViewport.addEventListener("resize", sync);
     visualViewport.addEventListener("scroll", sync);
@@ -246,12 +242,13 @@ export function unifyShell(win) {
     note.textContent = "DeepShark може да греши. Проверявайте важното.";
     foot.appendChild(note);
   }
+  // CSS owns the scroll lock. Leave the host page's inline overflow settings intact.
   document.documentElement.classList.toggle("nda-gpt-open", !win.hidden);
-  document.documentElement.style.overflow = win.hidden ? "" : "hidden";
-  document.documentElement.style.overflowX = "hidden";
-  if (document.body) {
-    document.body.style.overflow = win.hidden ? "" : "hidden";
-    document.body.style.overflowX = "hidden";
+  if (win.hidden) {
+    win._kbHoldUntil = 0;
+    win.classList.remove("nda-keyboard-open", "nda-viewport-shrunk");
+  } else {
+    win._kbSync?.();
   }
   bindDotEscape(win);
   } finally { win._unifying = false; }
@@ -466,7 +463,6 @@ export function mountShell(ctx) {
     const shade = document.createElement("button");
     shade.type = "button"; shade.className = "nda-shade"; shade.setAttribute("aria-label", "Скрий менюто");
     bindPress(shade, () => {
-      if (Date.now() - (win._drawerAt || 0) < 380) return;
       win.classList.remove("nda-drawer");
     });
     win.appendChild(shade);
@@ -757,7 +753,6 @@ function hideLegacyPills() {
 function toggleDrawer(win) {
   if (isNarrow()) {
     win.classList.toggle("nda-drawer");
-    if (win.classList.contains("nda-drawer")) win._drawerAt = Date.now();
   } else {
     win.classList.toggle("nda-collapsed");
     writeDeskCollapsed(win.classList.contains("nda-collapsed"));
@@ -767,17 +762,11 @@ function toggleDrawer(win) {
 function bindPress(el, fn) {
   if (!el || el._gptPress) return;
   el._gptPress = true;
-  let last = 0;
-  const run = (e) => {
-    if (e && e.type === "pointerup" && e.button && e.button !== 0) return;
-    const now = Date.now();
-    if (now - last < 420) return;
-    last = now;
-    if (e) { e.preventDefault(); e.stopPropagation(); }
+  el.addEventListener("click", (e) => {
+    e.preventDefault();
+    e.stopPropagation();
     fn(e);
-  };
-  el.addEventListener("pointerup", run);
-  el.addEventListener("click", run);
+  });
 }
 
 function paintHome(win) {
@@ -1034,14 +1023,8 @@ function showPage(win, kind, token, prefs, savePrefs) {
 export function attachPlusMenu(win, token, pickChat) {
   const foot = win.querySelector(".nda-foot");
   if (!foot) return;
-  let plusAt = 0;
-  let pointerToggleAt = 0;
   const openPlus = async (e) => {
-    const att = e.target.closest && e.target.closest(".att");
-    if (!att) return;
-    const now = Date.now();
-    if (e.type === "click" && now - pointerToggleAt < 450) { e.preventDefault(); e.stopPropagation(); return; }
-    plusAt = now;
+    if (!e.target.closest?.(".att")) return;
     e.preventDefault(); e.stopPropagation();
     let menu = win.querySelector(".nda-plus");
     if (menu) { menu.remove(); return; }
@@ -1083,20 +1066,8 @@ export function attachPlusMenu(win, token, pickChat) {
       }
     };
   };
-  let attPress = false;
-  foot.addEventListener("pointerdown", (e) => {
-    attPress = !!(e.target.closest && e.target.closest(".att"));
-  }, true);
-  foot.addEventListener("pointerup", (e) => {
-    if (!attPress) return;
-    attPress = false;
-    pointerToggleAt = Date.now();
-    const fake = { type: "pointerup", target: foot.querySelector(".att") || e.target, preventDefault() { e.preventDefault(); }, stopPropagation() { e.stopPropagation(); } };
-    openPlus(fake);
-  }, true);
-  foot.addEventListener("click", (e) => {
-    if (e.target.closest && e.target.closest(".att")) openPlus(e);
-  }, true);
+  // The composer is replaced when switching tools. Delegate a single native activation.
+  foot.addEventListener("click", openPlus, true);
 }
 
 const FALLBACK_AGENTS = [

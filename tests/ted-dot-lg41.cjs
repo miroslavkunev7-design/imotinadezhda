@@ -87,7 +87,7 @@ function isOpaqueNavy(style) {
   return false;
 }
 
-async function openApp(browser, size) {
+async function openCRM(browser, size, section = "nachalo") {
   const agents = LIVE_AGENTS.map((a) => Object.assign({}, a));
   const ctx = await browser.newContext({
     viewport: { width: size[0], height: size[1] },
@@ -123,8 +123,13 @@ async function openApp(browser, size) {
   });
   const page = await ctx.newPage();
   page.setDefaultTimeout(25000);
-  await page.goto(host + "/mobile/crm/crm-nachalo.html");
+  await page.goto(host + "/mobile/crm/crm-" + section + ".html");
   await page.waitForFunction(() => window.NDAsh);
+  return { ctx, page, agents };
+}
+
+async function openApp(browser, size) {
+  const { ctx, page, agents } = await openCRM(browser, size);
   await page.locator(".nda-fab:visible, #ndside .sb-ted:visible").first().click();
   await page.waitForSelector(".nda-win.nda-gpt-ready");
   return { ctx, page, agents };
@@ -156,11 +161,11 @@ async function inspectGlass(page, selector) {
   });
 }
 
-module.exports = {openApp, openDots};
+module.exports = {openCRM, openApp, openDots};
 if (require.main === module) (async () => {
   fs.mkdirSync(OUT, { recursive: true });
   const html = fs.readFileSync(path.join(root, "mobile/crm/crm-nachalo.html"), "utf8");
-  assert.match(html, /ash\.js\?v=27chatgpt27-lg44/);
+  assert.match(html, /ash\.js\?v=27chatgpt27-lg45/);
   assert.ok(fs.existsSync(path.join(root, "mobile/assets/dot/shapes/robot-512.webp")));
   assert.ok(fs.existsSync(path.join(root, "mobile/assets/dot/panel/custom-color-wheel.webp")));
   assert.ok(fs.existsSync(path.join(root, "mobile/assets/dot/robot-head-640-alpha.webp")));
