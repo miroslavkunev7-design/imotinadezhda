@@ -128,7 +128,12 @@ async function infoOfBytes(buf, name, mime) {
   const real = sniff(buf); mime = mime || "";
   if (real === "application/pdf" || (!real && (/pdf/i.test(mime) || /\.pdf$/i.test(name || "")))) { const pdf = await loadPdf(buf); return { kind: "pdf", pages: pdf.getPageCount(), size: buf.length, buf }; }
   if (real) return { kind: "image", pages: 1, size: buf.length, buf, mime: real };
-  if (/^image\//.test(mime) || /\.(jpe?g|png)$/i.test(name || "")) return { kind: "image", pages: 1, size: buf.length, buf, mime: mime || (/png$/i.test(name) ? "image/png" : "image/jpeg") };
+  if (/^image\//.test(mime) || /\.(jpe?g|png|webp)$/i.test(name || "")) return { kind: "image", pages: 1, size: buf.length, buf, mime: mime || (/png$/i.test(name) ? "image/png" : /webp$/i.test(name) ? "image/webp" : "image/jpeg") };
+  if (/wordprocessingml/i.test(mime) || /\.docx$/i.test(name || "")) {
+    let text = "";
+    try { text = String(require("./_dw-docs.js").extract(buf, "docx") || "").replace(/\s+/g, " ").trim(); } catch (e) { text = ""; }
+    if (text) return { kind: "text", pages: 1, size: buf.length, buf, mime: mime || "application/vnd.openxmlformats-officedocument.wordprocessingml.document", text: text.slice(0, 200000) };
+  }
   return { kind: "other", pages: null, size: buf.length, buf, mime };
 }
 async function pagesOf(ctx, doc) {
@@ -597,7 +602,7 @@ async function translateForBank(ctx, i) {
   else {
     const s0 = chatSources(i)[0]; if (!s0) throw new ToolError("Подай doc_id (документ от CRM) или path от ATTACHMENTS (файл от чата).");
     const src = await loadSource(ctx, s0);
-    if (src.info.kind === "other") throw new ToolError("Форматът не се превежда: " + (src.info.mime || "неизвестен") + ". Качете PDF, JPG или PNG.");
+    if (src.info.kind === "other") throw new ToolError("Форматът не се превежда: " + (src.info.mime || "неизвестен") + ". Качете PDF, JPG, PNG, WEBP или DOCX.");
     job = { v: 1, id: crypto_.randomUUID(), name: src.name, src: s0, client_id: i.client_id || (src.doc && src.doc.client_id) || null, client_name: i.client_name || null, title: i.title || null, header_doc_id: i.header_doc_id || null, header_path: i.header_path || null, target: i.target || "bg", append_original: !!i.append_original, done: {}, langs: [], warnings: [], started: new Date().toISOString() };
   }
   const src = await loadSource(ctx, job.src);

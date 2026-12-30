@@ -939,7 +939,7 @@ describe("main.js wiring (static checks)", () => {
   });
 
   it("contains no secrets", () => {
-    const PUBLIC_ANON = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoiYW5vbiIsImlzcyI6InN1cGFiYXNlIiwiaWF0IjoxNzk4MDIxNTM0LCJleHAiOjIxMTMzODE1MzR9.82GIDzW1zCWJRioOJukspchpilVjUTjGiLQ0rPWMPL8";
+    const PUBLIC_ANON = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJ4dHh5Z2FrYWZ3dXNzdHBwdGtnIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzk2NzM3MDYsImV4cCI6MjA5NTI0OTcwNn0.bf6lLdApnbICmMEyOvTOy7KEsBBeT5hCsjM_M6aElXg";
     const all = fs.readdirSync(path.join(root, "electron"), { recursive: true })
       .filter((f) => /\.(js|cjs)$/.test(String(f)) && !String(f).startsWith("realgpt"))
       .map((f) => read(path.join("electron", String(f)))).join("\n").split(PUBLIC_ANON).join("");

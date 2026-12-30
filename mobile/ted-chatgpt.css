@@ -14409,6 +14409,26 @@ html body .nda-win .nda-dot-turn.a .nda-file-acts { display:flex; flex-wrap:wrap
 html body .nda-win .nda-dot-turn.a .nda-file-acts > a { display:flex; justify-content:center; align-items:center; gap:4px; padding:8px; border:1px solid #ffffff63; border-radius:20px; font-size:14px; color:white; text-decoration:none; white-space:nowrap; min-height:42px; flex:auto;}
 html body .nda-win .nda-dot-turn.a .nda-file-acts svg { width:17px; height:17px; }
 html body .nda-win .nda-dot-turn.a .nda-file-acts .nda-file-get { background:#144bd0; }
+html body .nda-win .nda-dot-sections { margin: 0 0 10px; }
+html body .nda-win .nda-dot-section-bar { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+html body .nda-win .nda-dot-section-add,
+html body .nda-win .nda-dot-section-chip,
+html body .nda-win .nda-dot-settings,
+html body .nda-win .nda-dot-set-card {
+  border: 1px solid rgba(232, 244, 255, 0.55);
+  background: linear-gradient(145deg, rgba(86, 132, 230, 0.28), rgba(12, 42, 128, 0.62));
+  backdrop-filter: blur(16px) saturate(135%);
+  color: #f4f8ff;
+  border-radius: 16px;
+}
+html body .nda-win .nda-dot-section-add { padding: 8px 12px; }
+html body .nda-win .nda-dot-section-chip { display:inline-flex; gap:6px; align-items:center; padding: 6px 8px; }
+html body .nda-win .nda-dot-section h2 { margin: 10px 8px 4px; font-size: 13px; letter-spacing: .04em; color: #d7e6ff; }
+html body .nda-win .nda-dot-settings { padding: 12px; display:grid; gap: 12px; }
+html body .nda-win .nda-dot-settings .nda-dot-title { display:flex; flex-direction:column; gap:2px; }
+html body .nda-win .nda-dot-set-card { padding: 12px; display:grid; gap: 8px; }
+html body .nda-win .nda-dot-set-label, html body .nda-win .nda-dot-link { display:flex; gap:8px; align-items:center; }
+html body .nda-win .nda-dot-delete { min-height: 44px; border: 0; border-radius: 14px; background: #144bd0; color: #fff; }
 @media (max-width:560px) {
   html body .nda-win .nda-view .vh {display:grid; grid-template-columns:auto 1fr auto; gap:6px; align-items:center;}
   html body .nda-win .nda-view .vh b {grid-row:1;grid-column:1/3;}

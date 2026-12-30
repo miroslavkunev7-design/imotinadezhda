@@ -1,10 +1,10 @@
 // Gives the assistant chat a fresh access token of the user signed in to the CRM
-// (Supabase project db.169-58-15-6.sslip.io, same sign-in as /mobile/crm), so the
+// (Supabase project bxtxygakafwusstpptkg.supabase.co, same sign-in as /mobile/crm), so the
 // assistant's tools (/api/tools) run with exactly this user's rights. Returns null when signed out.
 (function () {
   var KEY = 'nd-crm-auth';
-  var AUTH_URL = 'https://db.169-58-15-6.sslip.io/auth/v1';
-  var PUBLISHABLE = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoiYW5vbiIsImlzcyI6InN1cGFiYXNlIiwiaWF0IjoxNzk4MDIxNTM0LCJleHAiOjIxMTMzODE1MzR9.82GIDzW1zCWJRioOJukspchpilVjUTjGiLQ0rPWMPL8';
+  var AUTH_URL = 'https://bxtxygakafwusstpptkg.supabase.co/auth/v1';
+  var PUBLISHABLE = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJ4dHh5Z2FrYWZ3dXNzdHBwdGtnIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzk2NzM3MDYsImV4cCI6MjA5NTI0OTcwNn0.bf6lLdApnbICmMEyOvTOy7KEsBBeT5hCsjM_M6aElXg';
   window.crmAgentToken = async function () {
     var s;
     try { s = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { s = null; }

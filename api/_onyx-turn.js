@@ -11,7 +11,7 @@ const READ = /\.(search|get|list|match|download_link|find|inspect|extract_text|r
 const NOUN = { clients: "клиент", properties: "имот", calendar: "събитие в календара", deals: "сделка", documents: "документ", files: "файл", rentals: "наем", companies: "компания", images: "снимка", email: "имейл", contracts: "договор", video: "видео", memory: "паметта", cases: "казус", telegram: "съобщение в Telegram", meta: "публикация във Facebook или Instagram", automation: "автоматизация", projects: "проект", buildings: "сграда", floors: "етаж", units: "обект", imports: "импорт", interior: "интериор", tour: "обиколка", tours: "обиколка", models: "3D модел", finance: "финансов анализ" };
 const VERB = [[/\.(delete|forget)$/, "изтриване"], [/\.set_status$/, "смяна на статус"], [/\.add_note$/, "бележка"], [/\.(send|post)$/, "изпращане"], [/\.unpublish$/, "спиране"], [/\.publish$/, "публикуване"], [/\.(update|edit|set_media|done|mark_paid|mark_reviewed|archive|assign)$/, "промяна"], [/\.(attach|download|remember|log_turn|apply|geometry_save|style_save)$/, "запис"], [/\.run$/, "пускане"]];
 /* „clients.update“ → „промяна (клиент)“ */
-const label = (a) => { const n = NOUN[a.split(".")[0]]; return n ? (VERB.find(([re]) => re.test(a)) || [0, "създаване"])[1] + " (" + n + ")" : a.slice(0, 80); };
+const label = (a) => { const n = NOUN[String(a || "").split(".")[0]]; return n ? (VERB.find(([re]) => re.test(a)) || [0, "създаване"])[1] + " (" + n + ")" : "действие"; };
 const changed = (actions) => [...new Set((actions || []).filter((a) => !/ ✗$/.test(a) && !READ.test(a)).map(label))];
 
 /* ---- потвърждението ---- */
@@ -168,7 +168,7 @@ function guard(run, ctx, last, previous) {
     if (isoDates(input)) call = { name: call.name, args: Object.assign({}, call.args, { input_json: JSON.stringify(input) }) };
     /* Документ, посочен по име вместо по id: кодът го намира сам с documents.find, за да не се иска id от служителя. */
     if (DOC_BY_ID.test(tool)) { const fixed = await resolveDocs(tool, input, timed); if (fixed) { input = fixed.input; call = { name: call.name, args: Object.assign({}, call.args, { input_json: JSON.stringify(input) }) }; if (fixed.error) return { ok: false, error: fixed.error, how_to_use: "Кажи на служителя кои документи са намерени (име, папка, дата) и го попитай кой има предвид. Не искай id." }; } }
-    if (!READ.test(tool)) ctx.failed.set(tool, label(tool));
+    if (!READ.test(tool)) ctx.failed.set(tool, label(tool) || "действие");
     if (input.confirm && input.confirm !== "false") {
       const about = ABOUT.find(([re]) => re.test(tool));
       if (!yes) return refuse("Служителят още не е потвърдил това действие.");
@@ -191,6 +191,7 @@ function guard(run, ctx, last, previous) {
     const before = ctx.actions.length, res = await timed(call);
     if (res && res.ok) {
       ctx.failed.delete(tool);
+      if (/^documents\.translate/.test(tool) && res.result && (res.result.status === "in_progress" || res.result.download_url || (res.result.files && res.result.files.length))) ctx.failed.delete(tool);
       learn(res.result);
       if (res.result && res.result.draft_saved) { drafts.add(tool.replace(/\.preview$/, ".send")); ctx.ask = String(res.result.ask || ""); }
       return res;
@@ -207,10 +208,25 @@ function guard(run, ctx, last, previous) {
 
 /* ---- краят на отговора ---- */
 /* „Да“ след „…изпратя ли…“ праща черновата без модел (api/assistant.js), затова фразата стои точно когато има нова чернова */
+const TOOL_NAME = /\b(?:crm|documents|clients|properties|files|calendar|deals|email|contracts|images|memory|cases|rentals|companies|imports|finance|analyze)(?:\.[a-z0-9_]+)+\b/gi;
+function scrubPublic(text) {
+  return String(text || "")
+    .replace(TOOL_NAME, "")
+    .replace(/\bcrm\b/gi, (m, off, s) => (/[./]/.test(s[off + 3] || "") ? "" : m))
+    .replace(/[ \t]{2,}/g, " ")
+    .replace(/ ?([,;:]) ?(?=[,.;:]|$)/g, "$1")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
 function finish(text, ctx) {
-  const t = phrase(text, ctx), no = [...new Set([...(ctx.failed || new Map()).values()])], unsure = [...new Set(ctx.unsure || [])];
+  const t = scrubPublic(phrase(text, ctx));
+  const no = [...new Set([...(ctx.failed || new Map()).values()].map((x) => scrubPublic(String(x || "").trim())).filter(Boolean))];
+  const unsure = [...new Set((ctx.unsure || []).map((x) => scrubPublic(String(x || "").trim())).filter(Boolean))];
   /* моделът може да каже „готово“ и без да е станало – тогава под отговора стои какво наистина не е изпълнено */
-  return t + (no.length && !questionOf(t) && !/не (е |са |бе |беше )?(успя|изпълн|ста|мог|може|запис|изпрат|изтри|смен)/i.test(t) ? "\n\nБележка: не е изпълнено: " + no.join(", ") + "." : "") +
+  const note = no.length && !questionOf(t) && !/не (е |са |бе |беше )?(успя|изпълн|ста|мог|може|запис|изпрат|изтри|смен)/i.test(t)
+    ? "\n\nБележка: не е изпълнено: " + no.join(", ") + "."
+    : "";
+  return t + note +
     (unsure.length ? "\n\nБележка: не е ясно дали е изпълнено: " + unsure.join(", ") + ". Проверете в CRM." : "");
 }
 function phrase(text, ctx) {
@@ -351,7 +367,7 @@ function clientFrom(text, docs) {
   return part.length && (part.length === 1 || part[0].hit > part[1].hit) ? part[0].n : "";
 }
 function pickDocs(text, docs) {
-  const t = norm(text), can = (d) => /pdf|image\/(jpe?g|png|webp)/i.test(d.mime || "") || /\.(pdf|jpe?g|png|webp)$/i.test(d.name || "");
+  const t = norm(text), can = (d) => /pdf|image\/(jpe?g|png|webp)|wordprocessingml/i.test(d.mime || "") || /\.(pdf|jpe?g|png|webp|docx)$/i.test(d.name || "");
   let list = docs.filter((d) => can(d) && !/^\s*(превод|prevod|translation)/i.test(d.name || ""));
   const isPdf = (d) => /pdf/i.test(d.mime || "") || /\.pdf$/i.test(d.name || ""), pic = /снимк|изображени|jpe?g|png/i.test(t), pdf = /(от|файл\S*|извлечени\S*|документ\S*)\s+(pdf|пдф)/i.test(t);
   if (pic && !pdf) list = list.filter((d) => !isPdf(d)); else if (pdf && !pic) list = list.filter(isPdf);
@@ -365,6 +381,46 @@ function pickDocs(text, docs) {
 function onlyTranslate(text) {
   const t = String(text || "").trim();
   return t.length < 300 && !/\?$/.test(t) && TRANSLATE_ASK.test(t) && !/имейл|мейл|e-?mail|изпрати\s+(го|ги|я|на|до)|обобщ|анализ|сравн|обясни|провери|обедин|един общ|запиши|създай|какво пише/i.test(t);
+}
+function wantsTranslate(text) {
+  const t = String(text || "").trim();
+  return t.length > 0 && t.length < 400 && TRANSLATE_ASK.test(t);
+}
+function translatableFile(f) {
+  const name = String(f && f.name || ""), mime = String(f && f.mime || "");
+  return /^(image\/(jpeg|jpg|png|webp)|application\/pdf|application\/vnd\.openxmlformats-officedocument\.wordprocessingml\.document)$/i.test(mime)
+    || /\.(jpe?g|png|webp|pdf|docx)$/i.test(name);
+}
+async function finishAttachedTranslation(userText, files, ctx, run, upload) {
+  if (!wantsTranslate(userText) || (ctx.jobs || []).length) return null;
+  const list = (Array.isArray(files) ? files : []).filter(translatableFile);
+  if (!list.length) return "Прикачете снимка, PDF или DOCX, за да направя превод.";
+  const call = (tool, input) => run({ name: "crm", args: { tool, input_json: JSON.stringify(input) } });
+  const links = [], failed = [];
+  for (const f of list.slice(0, 8)) {
+    let saved = null;
+    try { saved = upload ? await upload(f) : null; } catch (e) { saved = null; }
+    if (!saved || !saved.path) { failed.push("„" + (f.name || "файл") + "“ – файлът не се качи"); continue; }
+    const input = { path: saved.path, name: saved.name || f.name, mime: saved.mime || f.mime };
+    if (/шапк/i.test(String(userText || "")) && ctx.header_path) input.header_path = ctx.header_path;
+    const r = await call("documents.translate", input).catch((e) => ({ ok: false, error: String(e && e.message || e) }));
+    if (r && r.ok) ctx.failed && ctx.failed.delete && ctx.failed.delete("documents.translate");
+    if (!r || !r.ok) { failed.push("„" + (f.name || "файл") + "“ – " + String((r && r.error) || "няма отговор").slice(0, 160)); continue; }
+    const x = r.result || {};
+    if (x.status === "in_progress" && x.job_id) {
+      ctx.jobs = ctx.jobs || [];
+      if (!ctx.jobs.some((j) => j.job_id === x.job_id)) ctx.jobs.push({ job_id: x.job_id, name: x.name || f.name || "", total_pages: x.total_pages || 0, translated_pages: x.translated_pages || 0, parts: x.parts || 1 });
+      continue;
+    }
+    (Array.isArray(x.files) && x.files.length ? x.files : [x]).forEach((file) => {
+      if (file && file.download_url) links.push("[" + (file.name || "Превод") + "](" + file.download_url + ")");
+    });
+  }
+  const pending = (ctx.jobs || []).length;
+  const ok = links.length + pending;
+  return scrubPublic((ok ? (links.length ? "Готово." : "Превеждам " + (ok === 1 ? "файла" : ok + " файла") + " на български. Готовите PDF файлове ще се покажат тук.") : "Преводът не тръгна.") +
+    (links.length ? "\n\n" + links.join("\n") : "") +
+    (failed.length ? "\n\nНе са преведени: " + failed.join("; ") : ""));
 }
 /* null = не е заявка за превод или не е ясно за кого; иначе текстът на отговора (задачите са в ctx.jobs, изборът – в ctx.choices) */
 async function finishTranslation(userText, ctx, run) {
@@ -393,7 +449,7 @@ async function finishTranslation(userText, ctx, run) {
   }
   const picked = pickDocs(userText, all.filter((d) => d.client === client)), many = picked.many;
   /* казано е точно име („фактури 26 …“) → само този файл, не и „фактури 24/25 …“ */
-  const exact = named.filter((d) => d.client === client && (/\.(pdf|jpe?g|png|webp)$/i.test(d.name || "") || /pdf|image/i.test(d.mime || "")));
+  const exact = named.filter((d) => d.client === client && (/\.(pdf|jpe?g|png|webp|docx)$/i.test(d.name || "") || /pdf|image|wordprocessingml/i.test(d.mime || "")));
   const longest = Math.max(0, ...exact.map((d) => base(d).length)), sharp = exact.filter((d) => base(d).length === longest);
   const list = sharp.length === 1 ? sharp : picked.list;
   if (!list.length) return "При клиента „" + client + "“ няма PDF или снимка, която да се преведе по тази заявка.";
@@ -407,10 +463,10 @@ async function finishTranslation(userText, ctx, run) {
     if (!r || !r.ok) { failed.push("„" + todo[i].name + "“ – " + (/не е достъпен|not found/i.test(String(r && r.error)) ? "файлът го няма в хранилището, качете го отново" : String((r && r.error) || "няма отговор").slice(0, 160))); return; }
     const x = r.result || {}; (Array.isArray(x.files) && x.files.length ? x.files : [x]).forEach((f) => { if (f && f.download_url) links.push("[" + (f.name || "Превод") + "](" + f.download_url + ")"); });
   });
-  const ok = todo.length - failed.length, office = many ? all.filter((d) => d.client === client && /\.(docx?|xlsx?|pptx?|odt|ods|csv|txt)$/i.test(d.name || "")) : [];
-  return (ok ? (links.length ? "Готово." : "Превеждам " + (ok === 1 ? "документа" : ok + " документа") + " на български. Готовите PDF файлове ще се покажат тук.") : "Преводът не тръгна.") +
+  const ok = todo.length - failed.length, office = many ? all.filter((d) => d.client === client && /\.(xlsx?|pptx?|odt|ods|csv|txt)$/i.test(d.name || "")) : [];
+  return scrubPublic((ok ? (links.length ? "Готово." : "Превеждам " + (ok === 1 ? "документа" : ok + " документа") + " на български. Готовите PDF файлове ще се покажат тук.") : "Преводът не тръгна.") +
     (links.length ? "\n\n" + links.join("\n") : "") + (/на (английски|немски|нидерландски|френски|испански|турски)/i.test(userText) ? "\n\nПреводът засега е само на български." : "") +
-    (list.length > 8 ? "\n\nПърво са пуснати 8 от " + list.length + " файла." : "") + (office.length ? "\n\nWord и Excel още не се превеждат тук: " + office.slice(0, 5).map((d) => "„" + d.name + "“").join(", ") + "." : "") + (failed.length ? "\n\nНе са преведени: " + failed.join("; ") : "");
+    (list.length > 8 ? "\n\nПърво са пуснати 8 от " + list.length + " файла." : "") + (office.length ? "\n\nExcel и други таблици още не се превеждат тук: " + office.slice(0, 5).map((d) => "„" + d.name + "“").join(", ") + "." : "") + (failed.length ? "\n\nНе са преведени: " + failed.join("; ") : ""));
 }
 function withMedia(text, media) {
   let t = String(text || "");
@@ -426,4 +482,4 @@ function withMedia(text, media) {
   (media && Array.isArray(media.files) ? media.files : []).forEach((x) => add(x, false));
   return t;
 }
-module.exports = { READ, changed, label, questionOf, confirmed, guard, finish, files, ensurePicture, finishTranslation, onlyTranslate, pickDocs, clientFrom, wantsPicture, IMAGE_ASK, withMedia };
+module.exports = { READ, changed, label, questionOf, confirmed, guard, finish, files, ensurePicture, finishTranslation, finishAttachedTranslation, onlyTranslate, wantsTranslate, pickDocs, clientFrom, wantsPicture, IMAGE_ASK, withMedia, scrubPublic };

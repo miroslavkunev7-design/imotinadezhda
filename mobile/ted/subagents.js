@@ -4,8 +4,9 @@
   window.__tedSubagents = true;
   function token() {
     try {
-      var raw = localStorage.getItem("ted-web:secure:session");
+      var raw = localStorage.getItem("ted-web:secure:session") || localStorage.getItem("nd-crm-auth");
       var sess = raw ? JSON.parse(raw) : null;
+      if (sess && sess.currentSession) sess = sess.currentSession;
       return sess && (sess.access_token || sess.accessToken) || "";
     } catch (e) { return ""; }
   }
@@ -27,7 +28,7 @@
     var root = el("div", "");
     root.id = "ted-subagents";
     root.setAttribute("data-testid", "mobile-subagents");
-    root.style.cssText = "position:fixed;right:12px;bottom:72px;z-index:40;max-width:min(360px,92vw);background:#fffdf9;border:1px solid #f2b1357a;border-radius:14px;padding:10px 12px;box-shadow:0 8px 24px #0002;font:14px/1.4 sans-serif;display:none";
+    root.style.cssText = "position:fixed;right:12px;bottom:72px;z-index:40;max-width:min(360px,92vw);background:linear-gradient(145deg,rgba(86,132,230,.34),rgba(12,42,128,.72));border:1px solid rgba(232,244,255,.55);border-radius:18px;padding:10px 12px;box-shadow:inset 0 1px 5px rgba(255,255,255,.22),0 8px 22px rgba(4,17,51,.28);backdrop-filter:blur(16px) saturate(135%);color:#f4f8ff;font:14px/1.4 sans-serif;display:none";
     var head = el("div", "", "Подагенти и стая");
     head.style.cssText = "font-weight:700;margin-bottom:6px;display:flex;justify-content:space-between;align-items:center";
     var close = el("button", "", "×");

@@ -70,7 +70,7 @@ async function fakeFetch(url, init) {
     const next = model.shift(); if (!next) throw new Error("няма подготвен отговор");
     return typeof next === "function" ? next(c.body, c) : next;
   }
-  if (u.hostname === "db.169-58-15-6.sslip.io") {
+  if (u.hostname === "db.169-58-15-6.sslip.io" || u.hostname === "bxtxygakafwusstpptkg.supabase.co") {
     if (u.pathname === "/auth/v1/user") return h.authorization === "Bearer staff-token" ? json({ id: UID, email: "broker@example.test" }) : json({}, 401);
     if (u.pathname === "/rest/v1/rpc/nd_is_staff") return json(true);
     if (u.pathname.includes("/.onyx-receipts/")) {
@@ -708,7 +708,7 @@ test("graphic_card themes sanitize hex colors, apply scoped CSS vars, and keep i
   assert.match(src, /state\.theme/); assert.match(src, /gcPersistTheme/);
   const htmls = ["mobile/ilj.html", "mobile/crm/crm-chat.html", "mobile/crm/crm-nachalo.html"].map((f) => fs.readFileSync(path.join(__dirname, "..", f), "utf8"));
   assert.match(htmls[0], /ash\.js\?v=27chatgpt20/);
-  htmls.slice(1).forEach((h) => { assert.match(h, /ash\.js\?v=27chatgpt27-lg48/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt27-lg41/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt27-lg40/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt27-lg39/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt27-lg38/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt27-lg37/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt27-lg36/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt27-lg35/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt27-lg34/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt27-lg33/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt27-lg32/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt27-lg31/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt27-lg29/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt27-lg28/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt27-lg27/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt27-lg26/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt27-lg24/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt27-lg11/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt27-lg10/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt27-lg1["']/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt26-m8a/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt26-m7a/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt26-m6c/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt26-m6(?!c)/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt20/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt14/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt13/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt12/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt11/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt10/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt9/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt8/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt7/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt5/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt4/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt3/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt2(?!\d)/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt1(?!\d)/); assert.doesNotMatch(h, /ash\.js\?v=26gc5/); });
+  htmls.slice(1).forEach((h) => { assert.match(h, /ash\.js\?v=27chatgpt27-lg49/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt27-lg41/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt27-lg40/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt27-lg39/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt27-lg38/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt27-lg37/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt27-lg36/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt27-lg35/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt27-lg34/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt27-lg33/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt27-lg32/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt27-lg31/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt27-lg29/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt27-lg28/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt27-lg27/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt27-lg26/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt27-lg24/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt27-lg11/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt27-lg10/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt27-lg1["']/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt26-m8a/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt26-m7a/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt26-m6c/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt26-m6(?!c)/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt20/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt14/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt13/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt12/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt11/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt10/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt9/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt8/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt7/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt5/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt4/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt3/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt2(?!\d)/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt1(?!\d)/); assert.doesNotMatch(h, /ash\.js\?v=26gc5/); });
   const crmUi = fs.readFileSync(path.join(__dirname, "..", "mobile/crm/crm-ui.js"), "utf8");
   assert.match(crmUi, /title="DeepShark"/); assert.match(crmUi, /<span>DeepShark<\/span>/); assert.doesNotMatch(crmUi, /title="Тед Асистент"/); assert.doesNotMatch(crmUi, /<span>Тед<\/span>/);
   const css = fs.readFileSync(path.join(__dirname, "..", "mobile/ted-chatgpt.css"), "utf8");
@@ -1028,4 +1028,16 @@ test("Short client name, PDF output and ambiguity use the actual CRM result", as
   assert.deepEqual(b.body.actions,["documents.find"]);
   tools["documents.find"]=()=>json({ok:false,error:"Няколко клиенти"});
   assert.match((await chat(q)).body.text,/Уточнете/);
+});
+test("Attached image translation returns a PDF card and never leaks tool names or an empty failure note", async () => {
+  start();
+  tools["documents.translate"] = (input) => json({ ok: true, result: { name: "Превод – IMG_5270.pdf", download_url: "https://imotinadezhda.bg/f/prevod.pdf", path: input.path } });
+  const r = await chat("Преведи тази снимка в PDF", { files: [{ name: "IMG_5270.jpeg", mime: "image/jpeg", data: JPG.data }] });
+  assert.match(r.body.text, /\[Превод – IMG_5270\.pdf\]\(https:\/\/imotinadezhda\.bg\/f\/prevod\.pdf\)/);
+  assert.doesNotMatch(r.body.text, /documents\.translate|documents\.find|crm\.|Бележка: не е изпълнено: \./);
+  assert.equal(toOnyx().length, 0);
+  const TURN = require("./_onyx-turn.js");
+  const note = TURN.finish("Готово.", { failed: new Map([["documents.translate", ""]]), unsure: [] });
+  assert.doesNotMatch(note, /Бележка: не е изпълнено/);
+  assert.doesNotMatch(TURN.scrubPublic("documents.translate и crm.clients.search"), /documents\.translate|crm\.clients/);
 });

@@ -7,8 +7,8 @@
   "use strict";
   var NC = window.NC; if (!NC) return;
   var U = NC.util, esc = U.esc, F = NC.find;
-  var URL = "https://db.169-58-15-6.sslip.io";
-  var KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoiYW5vbiIsImlzcyI6InN1cGFiYXNlIiwiaWF0IjoxNzk4MDIxNTM0LCJleHAiOjIxMTMzODE1MzR9.82GIDzW1zCWJRioOJukspchpilVjUTjGiLQ0rPWMPL8";   /* публичният ключ на сайта (същият като в mobile/site-data.js) */
+  var URL = "https://bxtxygakafwusstpptkg.supabase.co";
+  var KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJ4dHh5Z2FrYWZ3dXNzdHBwdGtnIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzk2NzM3MDYsImV4cCI6MjA5NTI0OTcwNn0.bf6lLdApnbICmMEyOvTOy7KEsBBeT5hCsjM_M6aElXg";   /* публичният ключ на сайта (същият като в mobile/site-data.js) */
   var H = { apikey: KEY, Authorization: "Bearer " + KEY, "Content-Type": "application/json" };
   var SLUG = /^[a-z0-9][a-z0-9-]{2,60}$/, SIG = {}, MODELS = {};
   /* 12.11: проектът в Шумен има собствена страница; „Ново строителство ▾“ → „В проект“ / „Завършено“ (?t=plan|done) */

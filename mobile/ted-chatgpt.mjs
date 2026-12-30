@@ -1298,6 +1298,9 @@ function writeJson(key, value) {
   try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) {}
 }
 function readLocalDots() { return (readJson(LOCAL_DOTS_KEY + ":" + (window.ND?.user?.id || "guest"), []) || []).map(normalizeAgent).filter((a) => a.id); }
+function sectionsKey() { return "nd-dot-sections:" + (window.ND?.user?.id || "guest"); }
+function readSections() { return (readJson(sectionsKey(), []) || []).filter((s) => s && s.id && s.name); }
+function writeSections(rows) { writeJson(sectionsKey(), rows); }
 function writeLocalDots(rows) { writeJson(LOCAL_DOTS_KEY + ":" + (window.ND?.user?.id || "guest"), rows); }
 // Do not lose the visible answer or its context when storage is disabled/full.
 const unsavedThreads = new Map();
@@ -1344,8 +1347,10 @@ function normalizeAgent(a, index) {
     hiddenLocal: a.hiddenLocal === true,
     notifications: a.notifications !== false,
     system_prompt: a.system_prompt || a.prompt || "",
-    linked_ids: Array.isArray(a.linked_ids) ? a.linked_ids : [],
-    link_all: a.link_all !== false
+    linked_ids: Array.isArray(a.linked_ids) ? a.linked_ids : Array.isArray(a.teammate_ids) ? a.teammate_ids : [],
+    teammate_ids: Array.isArray(a.teammate_ids) ? a.teammate_ids : Array.isArray(a.linked_ids) ? a.linked_ids : [],
+    link_all: a.link_all === true,
+    section: a.section || a.graph || ""
   };
 }
 
@@ -1813,6 +1818,7 @@ function showDotChat(win, token, ctx, agent) {
     '<button type="button" class="nda-dot-glass-btn" data-dot-back aria-label="Към Моите DOT">‹</button>' +
     '<button type="button" class="nda-dot-hero-btn" data-dot-avatar aria-label="' + escapeHtml(agent.name) + '"></button>' +
     '<div class="nda-dot-title"><strong>'+escapeHtml(agent.name)+'</strong><span>Onyx 7.3</span></div>' +
+    '<button type="button" class="nda-dot-glass-btn" data-dot-settings aria-label="Настройки на DOT">⚙</button>' +
     '<button type="button" class="nda-dot-glass-btn" data-dot-call aria-label="Гласов разговор"><img src="/mobile/assets/dot/top-call-icon.png" alt=""></button>' +
     "</header>" +
     workspaceTabsHtml("chat") +
@@ -1832,6 +1838,7 @@ function showDotChat(win, token, ctx, agent) {
   bindWorkspaceTabs(win, token, agent);
   hydrateDotHistory(win, token, agent);
   page.querySelector("[data-dot-back]").onclick = () => showDotHub(win, token, ctx);
+  page.querySelector("[data-dot-settings]").onclick = () => showDotSettings(win, token, ctx, agent);
   page.querySelector("[data-dot-call]").onclick = () => {
     const openCall = (ctx && ctx.openDotCall) || (win._gptCtx && win._gptCtx.openDotCall);
     if (typeof openCall === "function") openCall();
@@ -1997,12 +2004,14 @@ function showDotHub(win, token, ctx) {
     '<button type="button" class="nda-mydots-add" data-new aria-label="Нов DOT"><img src="/mobile/assets/dot/my/add-icon.png" alt=""></button>' +
     "</header>" +
     "<h1>Моите DOT</h1>" +
+    '<div class="nda-dot-sections" data-sections></div>' +
     '<div class="nda-mydots-card" data-list></div>' +
     '<button type="button" class="nda-mydots-hidden" data-hidden>Скрити чатове <img src="/mobile/assets/dot/my/hidden-chats-chevron.png" alt=""> <b>0</b></button>' +
     '<div class="nda-mydots-hidden-list" data-hidden-list hidden></div>' +
     '<label class="nda-mydots-search"><img src="/mobile/assets/dot/my/search-icon.png" alt=""><i></i><input data-dots-search type="search" placeholder="Търсене в моите DOT..." aria-label="Търсене в моите DOT"></label>' +
     "</div>";
   const list = page.querySelector("[data-list]");
+  const sectionsBox = page.querySelector("[data-sections]");
   const hiddenBtn = page.querySelector("[data-hidden]");
   const hiddenList = page.querySelector("[data-hidden-list]");
   const q = page.querySelector("[data-dots-search]");
@@ -2030,18 +2039,30 @@ function showDotHub(win, token, ctx) {
       '<span class="nda-mydots-meta"><b>' + escapeHtml(a.name) + "</b><small>" + escapeHtml(preview.slice(0,120)) + "</small></span>" +
       "<time>" + escapeHtml(latest?.at ? stampDot(latest.at) : "") + "</time></button>";
   }
+  function paintSections() {
+    const rows = readSections();
+    sectionsBox.innerHTML = '<div class="nda-dot-section-bar">' +
+      '<button type="button" class="nda-dot-section-add" data-section-add>Нова графа</button>' +
+      rows.map((s) => '<span class="nda-dot-section-chip"><b>' + escapeHtml(s.name) + '</b><button type="button" data-section-rename="' + escapeHtml(s.id) + '" aria-label="Преименувай графа">✎</button><button type="button" data-section-del="' + escapeHtml(s.id) + '" aria-label="Изтрий графа">×</button></span>').join("") +
+      "</div>";
+  }
   function paint() {
     const term = (q.value || "").toLowerCase();
     const match = (a) => !term || (a.name + " " + (a.last_message || "")).toLowerCase().includes(term);
     const vis = agents.filter((a) => !a.hidden && match(a));
     const hid = agents.filter((a) => a.hidden && match(a));
     hiddenBtn.querySelector("b").textContent = String(hid.length);
-    list.innerHTML = vis.map(rowHtml).join("") || '<p class="nda-mydots-empty">Няма DOT.</p>';
+    const groups = readSections();
+    const block = (title, rows) => rows.length ? '<section class="nda-dot-section"><h2>' + escapeHtml(title) + "</h2>" + rows.map(rowHtml).join("") + "</section>" : "";
+    const loose = vis.filter((a) => !a.section || !groups.some((s) => s.id === a.section));
+    list.innerHTML = (groups.map((s) => block(s.name, vis.filter((a) => a.section === s.id))).join("") + block(groups.length ? "Без графа" : "", loose)) || '<p class="nda-mydots-empty">Няма DOT.</p>';
+    if (!list.innerHTML) list.innerHTML = '<p class="nda-mydots-empty">Няма DOT.</p>';
     hiddenList.innerHTML = hid.map(rowHtml).join("");
     hiddenList.hidden = !showHidden;
     hiddenBtn.classList.toggle("on", showHidden);
     mountDotList(list);
     mountDotList(hiddenList);
+    paintSections();
   }
   async function toggleHide(id) {
     const agent = agents.find((a) => a.id === id);
@@ -2051,6 +2072,37 @@ function showDotHub(win, token, ctx) {
   }
   q.oninput = paint;
   hiddenBtn.onclick = () => { showHidden = !showHidden; paint(); };
+  sectionsBox.onclick = (e) => {
+    if (e.target.closest("[data-section-add]")) {
+      const name = String(prompt("Име на графа") || "").trim().slice(0, 40);
+      if (!name) return;
+      const rows = readSections();
+      rows.push({ id: "g" + Date.now().toString(36), name });
+      writeSections(rows);
+      paint();
+      return;
+    }
+    const rename = e.target.closest("[data-section-rename]");
+    if (rename) {
+      const rows = readSections();
+      const hit = rows.find((s) => s.id === rename.getAttribute("data-section-rename"));
+      const name = hit && String(prompt("Ново име", hit.name) || "").trim().slice(0, 40);
+      if (!hit || !name) return;
+      hit.name = name;
+      writeSections(rows);
+      paint();
+      return;
+    }
+    const del = e.target.closest("[data-section-del]");
+    if (!del) return;
+    const id = del.getAttribute("data-section-del");
+    writeSections(readSections().filter((s) => s.id !== id));
+    agents.forEach((a) => { if (a.section === id) a.section = ""; });
+    const local = readLocalDots();
+    local.forEach((a) => { if (a.section === id) a.section = ""; });
+    writeLocalDots(local);
+    paint();
+  };
   page.querySelector("[data-profile]").onclick = () => toggleDrawer(win);
   page.querySelector("[data-new]").onclick = () => openNewDotModal(win, token, ctx, (agent) => {
     agents = mergeDots(agents, [agent]);
@@ -2180,6 +2232,50 @@ function openCreateAgent(win, token, onDone) {
   };
 }
 
+function showDotSettings(win, token, ctx, agent) {
+  if (!agent) return;
+  const page = prepareDotPage(win);
+  const others = (win._dotAgents || readLocalDots()).filter((a) => a.id !== agent.id);
+  const sections = readSections();
+  const linked = agent.teammate_ids || agent.linked_ids || [];
+  page.innerHTML = '<div class="nda-dot-settings">' +
+    '<header class="nda-dot-topbar"><button type="button" class="nda-dot-glass-btn" data-dot-back aria-label="Назад">‹</button><div class="nda-dot-title"><strong>Настройки</strong><span>' + escapeHtml(agent.name) + "</span></div></header>" +
+    '<label class="nda-dot-set-label">Графа<select data-section>' + '<option value="">Без графа</option>' + sections.map((s) => '<option value="' + escapeHtml(s.id) + '"' + (agent.section === s.id ? " selected" : "") + ">" + escapeHtml(s.name) + "</option>").join("") + "</select></label>" +
+    '<section class="nda-dot-set-card"><h3>Свързани DOT</h3><p>Изберете само тези, с които този DOT може да говори.</p>' +
+    (others.map((a) => '<label class="nda-dot-link"><input type="checkbox" data-peer-link="' + escapeHtml(a.id) + '"' + (linked.includes(a.id) ? " checked" : "") + "> " + escapeHtml(a.name) + "</label>").join("") || "<p>Няма други DOT.</p>") +
+    "</section>" +
+    '<button type="button" class="nda-dot-delete" data-dot-delete>Изтрий DOT</button></div>';
+  page.querySelector("[data-dot-back]").onclick = () => showDotChat(win, token, ctx, agent);
+  page.querySelector("[data-section]").onchange = async (e) => {
+    agent.section = e.target.value;
+    const local = readLocalDots();
+    const hit = local.find((a) => a.id === agent.id);
+    if (hit) hit.section = agent.section; else local.push(agent);
+    writeLocalDots(local);
+    await agentsRest(token, "POST", "/api/agents", { action: "update", id: dotApiId(agent), section: agent.section }).catch(() => null);
+  };
+  page.querySelectorAll("[data-peer-link]").forEach((box) => {
+    box.onchange = async () => {
+      const ids = [...page.querySelectorAll("[data-peer-link]:checked")].map((el) => el.getAttribute("data-peer-link"));
+      agent.link_all = false;
+      agent.linked_ids = ids;
+      agent.teammate_ids = ids;
+      const local = readLocalDots();
+      const hit = local.find((a) => a.id === agent.id);
+      if (hit) { hit.linked_ids = ids; hit.teammate_ids = ids; hit.link_all = false; }
+      writeLocalDots(local);
+      await agentsRest(token, "POST", "/api/agents", { action: "update", id: dotApiId(agent), link_all: false, linked_ids: ids, teammate_ids: ids }).catch(() => null);
+    };
+  });
+  page.querySelector("[data-dot-delete]").onclick = async () => {
+    if (!confirm("Да изтрия ли „" + agent.name + "“?")) return;
+    const gone = await agentsRest(token, "POST", "/api/agents", { action: "delete", id: dotApiId(agent) }).catch(() => null);
+    if (!gone || gone.ok === false) { alert((gone && gone.error) || "Изтриването не стана."); return; }
+    writeLocalDots(readLocalDots().filter((a) => a.id !== agent.id));
+    showDotHub(win, token, ctx);
+  };
+}
+
 function showAgentProfile(win, token, agent, agents, ctx) {
   if (!agent) return;
   const page = pageRoot(win);
@@ -2187,8 +2283,8 @@ function showAgentProfile(win, token, agent, agents, ctx) {
   page.innerHTML = '<div class="nda-bot"><header class="nda-sub-top">' + backBtnHtml() + '</header><header class="nda-bot-top"><button type="button" class="nda-ico" data-hub aria-label="Назад">‹</button><button type="button" class="nda-ico" data-share aria-label="Сподели">↗</button><button type="button" class="nda-ico" data-more aria-label="Още">…</button></header>' +
     '<div class="nda-bot-hero">' + mascotHtml(agent, 108, 0) + '<h2>' + escapeHtml(agent.name) + '</h2><button type="button" class="nda-editpill" data-edit>Редактирай</button></div>' +
     '<section class="nda-bot-card"><button type="button" data-row="coding"><span>Coding</span><small>0 working &gt;</small></button><button type="button" data-row="library"><span>Library</span><small>&gt;</small></button><button type="button" data-row="computer"><span>Computer</span><small>Active &gt;</small></button></section>' +
-    '<section class="nda-bot-card"><h3>Свързани агенти</h3><label class="nda-bot-toggle"><span>Всички агенти са свързани</span><input type="checkbox" data-linkall ' + (agent.link_all ? "checked" : "") + "></label>" +
-    '<div class="nda-bot-chips">' + others.map((a, i) => '<button type="button" class="nda-chip" data-peer="' + escapeHtml(a.id) + '">' + mascotHtml(a, 28, i) + escapeHtml(a.name) + "</button>").join("") + "</div>" +
+    '<section class="nda-bot-card"><h3>Свързани агенти</h3><p class="nda-bot-note">Връзката е само ако я включите. Новите DOT не са свързани предварително.</p>' +
+    '<div class="nda-bot-chips">' + others.map((a, i) => '<label class="nda-chip"><input type="checkbox" data-peer-link="' + escapeHtml(a.id) + '"' + ((agent.teammate_ids || agent.linked_ids || []).includes(a.id) ? " checked" : "") + ">" + mascotHtml(a, 28, i) + escapeHtml(a.name) + "</label>").join("") + "</div>" +
     '<button type="button" class="nda-sendpeer" data-sendpeer>Изпрати задача към друг агент</button></section>' +
     '<section class="nda-bot-card"><h3>Настройки на бота</h3><button type="button" data-row="channels"><span>Канали / Slack</span><small>&gt;</small></button><button type="button" data-row="routines"><span>Рутини</span><small>0 on &gt;</small></button><button type="button" data-row="skills"><span>Умения (Skills)</span><small>&gt;</small></button>' +
     '<label class="nda-bot-toggle"><span>Известия</span><input type="checkbox" data-notify ' + (agent.notifications ? "checked" : "") + "></label></section></div>";
@@ -2201,11 +2297,15 @@ function showAgentProfile(win, token, agent, agents, ctx) {
     agent.notifications = !!e.target.checked;
     await api(token, { action: "agents_update", id: agent.id, notifications: agent.notifications });
   };
-  page.querySelector("[data-linkall]").onchange = async (e) => {
-    agent.link_all = !!e.target.checked;
-    agent.linked_ids = agent.link_all ? others.map((a) => a.id) : [];
-    await api(token, { action: "agents_update", id: agent.id, link_all: agent.link_all, linked_ids: agent.linked_ids });
-  };
+  page.querySelectorAll("[data-peer-link]").forEach((box) => {
+    box.onchange = async () => {
+      const ids = [...page.querySelectorAll("[data-peer-link]:checked")].map((el) => el.getAttribute("data-peer-link"));
+      agent.link_all = false;
+      agent.linked_ids = ids;
+      agent.teammate_ids = ids;
+      await agentsRest(token, "POST", "/api/agents", { action: "update", id: agent.id, link_all: false, linked_ids: ids, teammate_ids: ids });
+    };
+  });
   page.querySelector("[data-sendpeer]").onclick = () => openAgentMessage(win, token, agent, others);
   page.querySelectorAll("[data-peer]").forEach((b) => { b.onclick = () => openAgentMessage(win, token, agent, others, b.getAttribute("data-peer")); });
   bindMascotTilt(page);

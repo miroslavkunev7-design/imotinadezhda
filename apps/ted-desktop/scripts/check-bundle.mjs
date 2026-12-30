@@ -20,7 +20,7 @@ const RULES = [
   { kind: "secret", name: "Supabase secret key (sb_secret_)", re: /sb_secret_/g },
   { kind: "secret", name: "ключ от вида sk-…", re: new RegExp(B + "sk-[A-Za-z0-9_-]{20,}", "g"), accept: looksLikeKey },
   { kind: "secret", name: "Google API ключ (AIza…)", re: new RegExp(B + "AIza[A-Za-z0-9_-]{35}", "g") },
-  { kind: "secret", name: "JWT (eyJ….….…)", re: new RegExp(B + "eyJ[A-Za-z0-9_-]{8,}\\.ey[A-Za-z0-9_-]{8,}\\.[A-Za-z0-9_-]{8,}", "g"), accept: (s) => s !== "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoiYW5vbiIsImlzcyI6InN1cGFiYXNlIiwiaWF0IjoxNzk4MDIxNTM0LCJleHAiOjIxMTMzODE1MzR9.82GIDzW1zCWJRioOJukspchpilVjUTjGiLQ0rPWMPL8" },
+  { kind: "secret", name: "JWT (eyJ….….…)", re: new RegExp(B + "eyJ[A-Za-z0-9_-]{8,}\\.ey[A-Za-z0-9_-]{8,}\\.[A-Za-z0-9_-]{8,}", "g"), accept: (s) => s !== "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJ4dHh5Z2FrYWZ3dXNzdHBwdGtnIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzk2NzM3MDYsImV4cCI6MjA5NTI0OTcwNn0.bf6lLdApnbICmMEyOvTOy7KEsBBeT5hCsjM_M6aElXg" },
   // Header followed by key material; the bare header also appears in harmless parser code.
   { kind: "secret", name: "частен ключ (PEM)", re: /-----BEGIN [A-Z ]*PRIVATE KEY-----(?:\\[nr]|\s)*[A-Za-z0-9+/]{40,}/g },
   { kind: "demo", name: "демо данни (SAMPLE_)", re: /SAMPLE_/g },

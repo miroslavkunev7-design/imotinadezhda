@@ -893,7 +893,7 @@ module.exports = async (req, res) => {
           const did = TURN.changed(ctx.actions);
           return respond(200, { ok: true, status: "done", text: "Задачата изисква твърде много стъпки – разделете я на по-малки." + (did.length ? " Дотук е изпълнено: " + did.join(", ") + "." : "") + ((ctx.unsure || []).length ? " Не е ясно дали е изпълнено: " + ctx.unsure.join(", ") + ". Проверете в CRM." : ""), reply: null, actions: ctx.actions, staff: true, model: model.id, model_name: model.name, ui: ctx.ui || null });
         }
-        const out = TURN.withMedia(TURN.finish(await TURN.ensurePicture(next.text, ctx, packed.lastUserText, (c) => runTool(c, ctx)), ctx), next) + (packed.notes || []).map((n) => "\n\nБележка: " + n).join("");
+        const out = TURN.scrubPublic(TURN.withMedia(TURN.finish(await TURN.ensurePicture(next.text, ctx, packed.lastUserText, (c) => runTool(c, ctx)), ctx), next) + (packed.notes || []).map((n) => "\n\nБележка: " + n).join(""));
         if (!ctx.choices && ctx.multi && ctx.multi.items.length > 1 && /\?/.test(out)) {
           const task = String(packed.lastUserText || "").slice(0, 300);
           ctx.choices = { question: "Кой клиент?", options: ctx.multi.items.map((c) => ({ label: [c.name, c.city || c.phone].filter(Boolean).join(" · "), message: task + " – клиент: " + c.name + " (client_id: " + c.id + ")" })) };
@@ -903,6 +903,7 @@ module.exports = async (req, res) => {
         if (!packed.dotTurn && !packed.check && packed.lastUserText) await HIST.append(token, tenantId, user.id, [{ role: "user", text: packed.lastUserText }, { role: "assistant", text: out, ui_blocks: uiBlocks }], packed.channel || "ted").catch(() => null);
         const note = packed.n8nNote ? packed.n8nNote + " – отговори " + model.name : model.replaced ? "Избраният преди модел вече не се предлага – отговори " + model.name : null;
         const text = out + (ctx.sources && ctx.sources.length ? "\n\nИзточници:\n" + ctx.sources.filter((x, i0, a) => x.url && a.findIndex((y) => y.url === x.url) === i0).slice(0, 6).map((x) => "• " + (x.title || x.url) + " – " + x.url).join("\n") : "");
+        if (ctx.choices && Array.isArray(ctx.choices.options)) ctx.choices.options = ctx.choices.options.map((o) => ({ label: TURN.scrubPublic(o.label), message: TURN.scrubPublic(o.message) }));
         return respond(200, { ok: true, status: "done", reply: text, text, ui_blocks: uiBlocks || null, images: next.images || null, files: next.files || null, matched: packed.matched, learningUnavailable: packed.learningUnavailable, jobs: ctx.jobs.length ? ctx.jobs : undefined, transcript: packed.transcript, choices: ctx.choices || null, actions: ctx.actions, staff: true, listings: ctx.listings || null, video: ctx.video || null, ui: ctx.ui || null, email: ctx.email || null, mode: packed.mode || null, model: model.id, model_name: model.name, fallback: note, site_login_required: siteLogin || undefined, events: siteLogin ? [siteLogin] : undefined });
       } catch (e) {
         if (e && e.onyx === "empty") { const recovered = await rescue(); if (recovered) return recovered; }
@@ -1598,21 +1599,34 @@ module.exports = async (req, res) => {
   const model = LLM.chatPick(N8N.isN8n(b.model) ? "" : String(b.model || ""));
   try {
     const earlier = convo.slice(0, -1), before = earlier.slice(-1)[0], previous = before && before.role === "assistant" ? before.text : "";
-    if (!check && !firstDocs && ctx.staff && lastUser && !(lastUser.files || []).length) {
+    if (!check && !firstDocs && ctx.staff && lastUser) {
+      const docs = require("./_document-request.js");
+      const run = (c) => runTool(c, ctx);
+      const attached = lastUser.files || [];
+      if (attached.length && TURN.wantsTranslate(lastUser.text)) {
+        const direct = await TURN.finishAttachedTranslation(lastUser.text, attached, ctx, run, (f) => N8N.upload(ctx.token, f)).catch(() => docs.failed);
+        if (direct) {
+          const clean = TURN.scrubPublic(direct);
+          await remember(lastUser.text, clean);
+          return send(res, 200, { ok:true, text:clean, transcript, jobs:ctx.jobs.length ? ctx.jobs : undefined, choices:ctx.choices || null,
+            actions:ctx.actions, staff:true, mode:mode || null, model:ONYX.ID, model_name:ONYX.NAME });
+        }
+      }
+      if (!attached.length) {
       const exported = await require("./_chat-export.js").handle({text:lastUser.text,previous,owner:user.id,tenant:tenantId});
       if (exported) {
         await remember(lastUser.text,exported);
         return send(res,200,{ok:true,text:exported,transcript,actions:[],staff:true,mode:mode||null,model:ONYX.ID,model_name:ONYX.NAME});
       }
-      const docs = require("./_document-request.js");
-      const run = (c) => runTool(c, ctx);
       const direct = TURN.onlyTranslate(lastUser.text)
         ? await TURN.finishTranslation(lastUser.text, ctx, run).catch(() => docs.failed)
         : await docs.lookup(lastUser.text, run);
       if (direct) {
-        await remember(lastUser.text, direct);
-        return send(res, 200, { ok:true, text:direct, transcript, jobs:ctx.jobs.length ? ctx.jobs : undefined, choices:ctx.choices || null,
+        const clean = TURN.scrubPublic(direct);
+        await remember(lastUser.text, clean);
+        return send(res, 200, { ok:true, text:clean, transcript, jobs:ctx.jobs.length ? ctx.jobs : undefined, choices:ctx.choices || null,
           actions:ctx.actions, staff:true, mode:mode || null, model:ONYX.ID, model_name:ONYX.NAME });
+      }
       }
     }
     if (!model) throw new ONYX.OnyxError("not_configured");
@@ -1653,7 +1667,7 @@ module.exports = async (req, res) => {
     const uiBlocks = chatOpts.ui_blocks && chatOpts.ui_blocks.length ? chatOpts.ui_blocks : undefined;
     const did = TURN.changed(ctx.actions);
     if (text === null) return send(res, 200, { ok: true, text: "Задачата изисква твърде много стъпки – разделете я на по-малки." + (did.length ? " Дотук е изпълнено: " + did.join(", ") + "." : "") + (ctx.unsure.length ? " Не е ясно дали е изпълнено: " + ctx.unsure.join(", ") + ". Проверете в CRM." : ""), actions: ctx.actions, staff: ctx.staff, model: model.id, model_name: model.name, ui: ctx.ui || null });
-    const out = TURN.withMedia(TURN.finish(await TURN.ensurePicture(text, ctx, lastUser && lastUser.text, (c) => runTool(c, ctx)), ctx), chatOpts) + read.notes.map((n) => "\n\nБележка: " + n).join("");
+    const out = TURN.scrubPublic(TURN.withMedia(TURN.finish(await TURN.ensurePicture(text, ctx, lastUser && lastUser.text, (c) => runTool(c, ctx)), ctx), chatOpts) + read.notes.map((n) => "\n\nБележка: " + n).join(""));
     /* няколко клиента със същото име и моделът пита „кой“ без бутони → бутоните се правят тук, от реалния резултат */
     if (!ctx.choices && ctx.multi && ctx.multi.items.length > 1 && /\?/.test(out)) {
       const task = String(lastUser && lastUser.text || "").slice(0, 300);
@@ -1663,6 +1677,7 @@ module.exports = async (req, res) => {
     if (lastUser) await remember(lastUser.text, out, uiBlocks);
     const note = n8nNote ? n8nNote + " – отговори " + model.name : model.replaced ? "Избраният преди модел вече не се предлага – отговори " + model.name : null;
     const siteLogin = siteLoginOf(chatOpts) || siteLoginOf(ctx);
+    if (ctx.choices && Array.isArray(ctx.choices.options)) ctx.choices.options = ctx.choices.options.map((o) => ({ label: TURN.scrubPublic(o.label), message: TURN.scrubPublic(o.message) }));
     return send(res, 200, { ok: true, ...prefsMeta(), jobs: ctx.jobs.length ? ctx.jobs : undefined, text: out + (ctx.sources && ctx.sources.length ? "\n\nИзточници:\n" + ctx.sources.filter((x, i0, a) => x.url && a.findIndex((y) => y.url === x.url) === i0).slice(0, 6).map((x) => "• " + (x.title || x.url) + " – " + x.url).join("\n") : ""), ui_blocks: uiBlocks || null, images: chatOpts.images || null, files: chatOpts.files || null, transcript, choices: ctx.choices || null, actions: ctx.actions, staff: ctx.staff, listings: ctx.listings || null, video: ctx.video || null, ui: ctx.ui || null, email: ctx.email || null, mode: mode || null, model: model.id, model_name: model.name, fallback: note, site_login_required: siteLogin || undefined, events: siteLogin ? [siteLogin] : undefined });
   } catch (e) {
     const failed = ONYX.failure(e, { n8n: N8N.enabled(), before: n8nNote, effort, actions: ctx.actions, done: TURN.changed(ctx.actions), unsure: ctx.unsure });

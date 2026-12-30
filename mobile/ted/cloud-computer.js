@@ -4,8 +4,9 @@
   window.__tedCloudComputer = true;
   function session() {
     try {
-      var raw = localStorage.getItem("ted-web:secure:session");
-      return raw ? JSON.parse(raw) : null;
+      var raw = localStorage.getItem("ted-web:secure:session") || localStorage.getItem("nd-crm-auth");
+      var sess = raw ? JSON.parse(raw) : null;
+      return sess && sess.currentSession ? sess.currentSession : sess;
     } catch (e) { return null; }
   }
   function token(owner) {
@@ -35,7 +36,7 @@
     root.style.maxHeight = "calc(100dvh - 94px)";
     root.style.overflowY = "auto";
     root.style.boxSizing = "border-box";
-    var head = el("div", "", "Компютърът на Тед");
+    var head = el("div", "", "Компютърът на DeepShark");
     head.style.cssText = "color:#ffe7bb;font:700 19px/1.2 Georgia,serif;margin-bottom:12px;display:flex;justify-content:space-between;align-items:center";
     var close = el("button", "", "×");
     close.style.cssText = "border:1px solid #e8bc78;border-radius:50%;width:32px;height:32px;color:#ffe9bc;background:#51081bb5;font-size:20px;cursor:pointer";
@@ -64,7 +65,7 @@
       btn(label, "mobile-ted-" + mode, async function () {
         if (opening) return;
         var s = session(), owner = s && s.user && s.user.id;
-        if (!owner || !token(owner)) { note.textContent = "Първо влез в профила си в Тед."; return; }
+        if (!owner || !token(owner)) { note.textContent = "Първо влез в профила си в DeepShark."; return; }
         opening = true;
         note.textContent = "Зареждам…";
         try {

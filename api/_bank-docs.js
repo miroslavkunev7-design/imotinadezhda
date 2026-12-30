@@ -141,6 +141,14 @@ async function translateStep(deps, job, info, budgetMs, opts) {
   if (info.kind === "image") {
     const r = await translateImage(deps, info, job.target); if (!r.text.trim()) throw Object.assign(new Error("Преводът не върна страници"), { status: 502 }); job.done[1] = r.text; String(r.lang).split(/[,\s]+/).forEach((l) => l && addLang(job, l)); return job;
   }
+  if (info.kind === "text") {
+    const text = String(info.text || "").trim();
+    if (!text) throw Object.assign(new Error("Документът няма текст за превод"), { status: 422 });
+    const r = await translateChunk(deps, [{ n: 1, text }], info, job.target, (opts && opts.aiMs) || 50000);
+    const page = r && r.pages && r.pages[0] && String(r.pages[0].text || "").trim();
+    if (!page) throw Object.assign(new Error("Преводът не върна страници"), { status: 502 });
+    job.done[1] = page; String(r.lang || "").split(/[,\s]+/).forEach((l) => l && addLang(job, l)); return job;
+  }
   /* На вълни: няколко части се превеждат едновременно (o.concurrency), всяка с времето на една AI заявка (o.aiMs).
      Нова вълна започва само ако има време да завърши – иначе задачата се връща „in_progress“ и следващото извикване
      продължава оттук. Провалена част не спира задачата: страниците ѝ остават за следващата вълна.
