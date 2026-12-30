@@ -3997,6 +3997,9 @@ class SiteChat:
         self._waiting = 0
         self._jobs: dict[str, _Job] = {}
         self.clock = time.time
+        self._chat_engine: Any = None
+        self._tools: Any = None
+        self._skills: Any = None
 
     async def answer(self, body: SiteChatRequest, *, site_deadline: bool = True) -> dict[str, Any]:
         prepared = await self._prepare(body)
@@ -5892,9 +5895,15 @@ class SiteChat:
         approvals: Any = None,
         rows: Any = None,
         db: Any = None,
+        chat_engine: Any = None,
+        tools: Any = None,
+        skills: Any = None,
     ) -> None:
         """Use the running server's native stores (Postgres + scheduler). Without this, memory stores are used."""
         self._m9 = {"agents": agents, "automations": automations, "engine": engine, "tasks": tasks}
+        self._chat_engine = chat_engine
+        self._tools = tools
+        self._skills = skills
         self._m10 = {
             "plugins": plugins,
             "proposals": proposals,
@@ -5939,9 +5948,37 @@ class SiteChat:
         if "@" not in user_text:
             return None
         try:
+            from core.cognitive.skills import skills_prompt
+            from core.dot_access import ensure_studio_agent
             from core.site_dot_agents import get_store, relay_mentions
 
-            relayed = await relay_mentions(get_store(self.settings), self.llm, user_text)
+            tools_block = ""
+            skills_block = ""
+            if self._tools is not None:
+                tools_block = self._tools.tools_prompt(None, None, None)
+            if self._skills is not None:
+                skills_block = skills_prompt(self._skills.load_all())
+
+            async def runner(target: dict[str, Any], text: str) -> str:
+                agents = (getattr(self, "_m9", None) or {}).get("agents")
+                engine = self._chat_engine
+                if agents is None or engine is None:
+                    return ""
+                studio = ensure_studio_agent(agents, target, self.settings)
+                allowed = list(studio.get("allowed_tools") or []) or None
+                if self._tools is not None:
+                    # Touch the offered set so a missing registration fails here, not silently later.
+                    self._tools._offered(allowed, None, str(studio["id"]))
+                return await engine.run_task(str(studio["id"]), text)
+
+            relayed = await relay_mentions(
+                get_store(self.settings),
+                self.llm,
+                user_text,
+                runner=runner,
+                tools_block=tools_block,
+                skills_block=skills_block,
+            )
         except Exception as exc:  # noqa: BLE001 - the usual path stays available
             log.warning("dot agent mention relay failed: %s", exc)
             return None
@@ -6457,7 +6494,7 @@ class SiteChat:
                     state = "⏳ не е свързан — очаква данни за вход от Миро (" + ", ".join(ways) + ")" if ways else "⏳ не е свързан"
             lines.append(f"- **{c.get('name')}** (`{c.get('provider')}`): {state}")
         crm = data.get("crm") or {}
-        lines += ["", f"**Self-hosted Supabase CRM** (`db.169-58-15-6.sslip.io`): {crm.get('text', 'непроверено')}"]
+        lines += ["", f"**Supabase CRM** (`{crm_supabase_host()}`): {crm.get('text', 'непроверено')}"]
         sync = data.get("sync") or {}
         lines += [
             "",
@@ -8542,6 +8579,22 @@ _M10_RISK_BG = {"low": "нисък", "medium": "среден", "high": "висо
 _M10_SOFIA = "Europe/Sofia"
 
 
+CLOUD_CRM_SUPABASE = "https://bxtxygakafwusstpptkg.supabase.co"
+
+
+def crm_supabase_url() -> str:
+    """Cloud CRM by default. SUPABASE_URL / ND_SUPABASE_URL / ONYX_CRM_SUPABASE_URL still win."""
+    for key in ("ONYX_CRM_SUPABASE_URL", "ND_SUPABASE_URL", "SUPABASE_URL"):
+        value = (os.environ.get(key) or "").strip().rstrip("/")
+        if value:
+            return value if value.startswith("http") else f"https://{value}"
+    return CLOUD_CRM_SUPABASE
+
+
+def crm_supabase_host() -> str:
+    return crm_supabase_url().replace("https://", "").replace("http://", "")
+
+
 def _m10_time(value: Any) -> str:
     from datetime import datetime, timezone
     from zoneinfo import ZoneInfo
@@ -8677,7 +8730,7 @@ def _m10_read_live(settings: Any) -> dict[str, Any]:
     ok, out = _m10_docker(["image", "inspect", "onyx-sandbox:latest", "--format", "{{.Id}}"])
     data["sandbox"] = {"image": bool(ok and out)}
 
-    status, _ = _m10_http("https://db.169-58-15-6.sslip.io/auth/v1/health")
+    status, _ = _m10_http(f"{crm_supabase_url()}/auth/v1/health")
     if status is None:
         crm = "❌ недостъпен"
     elif status in (200, 401):

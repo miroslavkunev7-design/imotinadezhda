@@ -82,9 +82,24 @@ class AgentStore:
         return list(self._agents.values())
 
     def get_agent(self, agent_id: str) -> dict[str, Any] | None:
+        wanted = str(agent_id or "").strip()
         if self._use_db():
-            return self.db.get_agent(str(agent_id))
-        return self._agents.get(str(agent_id))
+            found = self.db.get_agent(wanted)
+            if found:
+                return found
+            lookup = getattr(self.db, "get_agent_by_slug", None)
+            return lookup(wanted) if callable(lookup) else None
+        found = self._agents.get(wanted)
+        if found:
+            return found
+        lowered = wanted.lower()
+        slug = lowered.replace(" ", "-")
+        for row in self._agents.values():
+            if str(row.get("slug") or "").lower() in {lowered, slug}:
+                return row
+            if str(row.get("name") or "").lower() == lowered:
+                return row
+        return None
 
     def get_default(self) -> dict[str, Any] | None:
         for item in self.list_agents():

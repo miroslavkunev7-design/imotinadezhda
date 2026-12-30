@@ -2318,6 +2318,9 @@ def create_app(
         approvals=permissions,
         rows=rows,
         db=db,
+        chat_engine=engine,
+        tools=tools,
+        skills=skills,
     )
     site_chat.bind_computer(computer, permissions)
     from core.site_plugin_vault import hub_for
@@ -2332,9 +2335,10 @@ def create_app(
     from api.routes.dot_memory import build_dot_memory_router
     from api.routes.dot_workspace import build_dot_workspace_router
 
-    app.include_router(build_dot_memory_router(dot_memory, require_auth, need_agent))
+    # /api/dot/activity/all is registered before /api/dot/{dot_id}/… so the feed is never shadowed.
+    app.include_router(build_dot_activity_router(dot_activity, require_auth, need_agent, settings, agent_store))
+    app.include_router(build_dot_memory_router(dot_memory, require_auth, need_agent, settings, agent_store))
     app.include_router(build_dot_workspace_router(dot_workspace, require_auth, need_agent))
-    app.include_router(build_dot_activity_router(dot_activity, require_auth, need_agent, settings))
     return app
 
 

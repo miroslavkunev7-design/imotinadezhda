@@ -151,11 +151,14 @@ _FROM_DEPTH = {"fast": "light", "deep": "ultra"}
 # Старите имена на нивата и изписванията от CRM.
 _ALIASES = {
     "basic": "light",
+    "low": "light",
     "pro": "medium",
     "extrahigh": "xhigh",
     "ultracode": "max",
     "obsidian": "ultra",
 }
+# Effort changes reasoning depth, context and token budget. It never hides a tool or a skill.
+TOOLS_FOLLOW_EFFORT = False
 CODER_CONTEXT = 16384
 # Старите имена на модела. Сочат към нивото на текущия отговор и към Ultra.
 _LEGACY = ("onyx_core_model", "onyx_deep_model")
@@ -214,6 +217,11 @@ def is_strict(agent: dict[str, Any] | None) -> bool:
 def current() -> EffortLevel:
     """The level of the answer being prepared. Tools and searches started by it read the same level."""
     return _CURRENT.get()
+
+
+def tools_for_level(_level: Any = None) -> None:
+    """Every effort level offers the same tools. ``None`` means the registry decides, never the level."""
+    return None
 
 
 def set_current(level: EffortLevel) -> None:
