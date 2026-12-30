@@ -178,9 +178,13 @@
 
   document.addEventListener("click", function (e) { var b = e.target.closest && e.target.closest('[data-nav="Запитвания"]'); if (b) { e.preventDefault(); e.stopImmediatePropagation(); toggle(); } }, true);
   function menuItems() {
-    return sections.map(function (row, i) {
+    var items = sections.map(function (row, i) {
       return { key: row[2], title: row[0], run: function () { navigate(i); } };
     });
+    if (window.NDRoutes?.current !== 'chat') {
+      items.push({key:'tedPlan', title:'Сделка с Тед', run:function () { location.assign('ted-plan.html'); }});
+    }
+    return items;
   }
   window.NDInquiries = { useHomeActivities:function(promise){if(!loadedAt&&!loading)initialActivities=promise;}, menuItems: menuItems, open: show, more: more, close: hide, card: card, reload: function () { return load(true).then(render); }, mailBadge: function (n) { mailN = n || 0; badge(); render(); }, chatBadge: function (n) { chatN = n || 0; badge(); render(); } };
   // Първо се рисува текущата страница. Отварянето на панела продължава да зарежда веднага.

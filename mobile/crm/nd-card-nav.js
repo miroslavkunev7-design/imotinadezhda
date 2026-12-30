@@ -32,7 +32,7 @@
     ['Работно място', {activities:'clock', reports:'file', calculator:'calc'}],
     ['Портфолио', {naemi:'key', nc:'construction', archive:'folder'}],
     ['Контакти', {brokeri:'user', kompanii:'company', inquiries:'inbox'}],
-    ['Сделки и документи', {sdelki:'deal', dogovori:'file', documents:'folder', bank:'bank'}],
+    ['Сделки и документи', {sdelki:'deal', dogovori:'file', documents:'folder', bank:'bank', tedPlan:'file'}],
     ['Кореспонденция', {poshta:'mail', chat:'chat'}],
     ['Акаунт', {profile:'user', settings:'settings'}]
   ];
