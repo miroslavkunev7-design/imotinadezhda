@@ -1812,11 +1812,16 @@ html.desk body #stage#stage #canvas#canvas :is(.iflow,.icol,.icol-r){height:auto
     try{return decodeURIComponent(hash)}catch(ignore){return hash}
   }
   window.addEventListener('nd-property-view',function(e){showCollection(e.detail==='archive')});
-  window.addEventListener('hashchange',function(){
+  function followProperty(){
     var hash=propertyHash();
     if(!hash||hash==='archive') showCollection(hash==='archive');
-    else if(det[hash]) openProp(hash);
-  });
+    else if(hash==='new' && listState==='ready'){
+      showCollection(false);
+      history.replaceState(history.state,'',location.pathname+location.search);
+      document.querySelector('.ia[data-view="new"]').click();
+    }else if(det[hash]) openProp(hash);
+  }
+  window.addEventListener('hashchange',followProperty);
   showCollection(location.hash==='#archive');fit();
   function refreshFilters(){fill(sel.region,'region',uniq(props.map(function(p){return p.region}).filter(Boolean)));cities();hoods();['region','city','hood'].forEach(function(k){show(sel[k])})}
   var VIS=null;
@@ -1882,11 +1887,7 @@ html.desk body #stage#stage #canvas#canvas :is(.iflow,.icol,.icol-r){height:auto
       }).catch(function(){}).finally(function(){favoritesReady=true});
       return loadAll();
     }).then(function(){
-      var hh=propertyHash();
-      if(hh==='new'){
-        history.replaceState(null,'',location.pathname+location.search);
-        var nb=document.querySelector('.ia[data-view="new"]');if(nb)nb.click();
-      }else if(det[hh])openProp(hh);
+      if(propertyHash() && propertyHash()!=='archive')followProperty();
     }).catch(function(e){
       if(listState!=='ready'){listState='error';render(applied)}
       say('Грешка при зареждане: '+(e&&e.message||e));

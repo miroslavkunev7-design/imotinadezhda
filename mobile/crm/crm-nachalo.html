@@ -341,8 +341,8 @@ html.leaving #stage{opacity:0;transform:translateY(-6px);transition:opacity .17s
   <section class="abs panel" data-row="3" style="top:877px;height:132px" aria-label="Бързи действия">
     <h2 class="ptitle" style="left:36px;top:12px"><svg class="i"><use href="#zap"/></svg>Бързи действия</h2>
     <div class="qa-row">
-      <button class="qa" data-href="crm-klienti.html"><svg class="i"><use href="#user-plus"/></svg>Нов клиент</button>
-      <button class="qa" data-href="crm-imoti.html"><svg class="i"><use href="#house-plus"/></svg>Нов имот</button>
+      <button class="qa" data-go="crm-klienti.html#new"><svg class="i"><use href="#user-plus"/></svg>Нов клиент</button>
+      <button class="qa" data-go="crm-imoti.html#new"><svg class="i"><use href="#house-plus"/></svg>Нов имот</button>
       <button class="qa" data-msg="Нова сделка" style="width:157px"><svg class="i" style="width:1.2em"><use href="#handshake-plus"/></svg>Нова сделка</button>
       <button class="qa" data-msg="Калкулатор"><svg class="i"><use href="#calculator"/></svg>Калкулатор</button>
       <button class="qa" data-msg="Банка"><svg class="i"><use href="#landmark"/></svg>Банка</button>
@@ -518,9 +518,6 @@ html.leaving #stage{opacity:0;transform:translateY(-6px);transition:opacity .17s
   function ago(t){var m=Math.round((Date.now()-new Date(t))/6e4);if(isNaN(m))return '';if(m<1)return 'сега';if(m<60)return 'преди '+m+' мин';var h=Math.round(m/60);if(h<24)return 'преди '+h+' ч';var d=Math.round(h/24);return d===1?'вчера':'преди '+d+' дни'}
   function link(el,href){el.removeAttribute('data-msg');el.setAttribute('data-go',href)}
   document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('#canvas [data-go]');if(!b)return;e.preventDefault();e.stopImmediatePropagation();window.goTo(b.getAttribute('data-go'))},true);
-  /* quick actions open the real forms */
-  qa('.qa[data-href="crm-klienti.html"]').forEach(function(b){b.setAttribute('data-href','crm-klienti.html#new');b.removeAttribute('data-href');b.setAttribute('data-go','crm-klienti.html#new')});
-  qa('.qa[data-href="crm-imoti.html"]').forEach(function(b){b.removeAttribute('data-href');b.setAttribute('data-go','crm-imoti.html#new')});
   /* date pill: pick a date and open that week in the calendar */
   var dp=q('.datepill');
   if(dp){dp.removeAttribute('data-msg');var inp=document.createElement('input');inp.type='date';inp.value=iso();inp.setAttribute('aria-label','Избор на дата');
