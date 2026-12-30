@@ -4,11 +4,10 @@ from __future__ import annotations
 
 from typing import Any
 
-import secrets
-
-from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request
+from fastapi import APIRouter, Header, HTTPException, Query, Request
 from pydantic import BaseModel, Field
 
+from core.dot_access import authorize_dot, owned_dot_id, site_activity_ids, token_kind
 from core.dot_activity import LEVELS, PAGE_LIMIT, DotActivity, DotActivityError
 
 
@@ -49,44 +48,24 @@ def _flag(value: str | bool | None) -> bool:
     return str(value or "").strip().lower() in {"1", "true", "yes", "on"}
 
 
-def _site_dot_ids(settings: Any) -> list[str]:
-    try:
-        from core.site_dot_agents import get_store
-
-        return get_store(settings).site_ids()
-    except Exception:  # noqa: BLE001 - an empty site scope is safer than leaking studio events
-        return []
-
-
-def _same_token(given: str, expected: str) -> bool:
-    if not given or not expected or expected == "CHANGE_ME" or len(given) != len(expected):
-        return False
-    return secrets.compare_digest(given.encode(), expected.encode())
-
-
-def _token_kind(settings: Any, request: Request, authorization: str | None) -> str | None:
-    given = (authorization or "").removeprefix("Bearer ").strip()
-    site = str(getattr(settings, "onyx_site_token", "") or "")
-    api = str(getattr(settings, "onyx_api_token", "") or "")
-    # The studio key keeps the full tenant feed. A distinct site key is accepted and scoped.
-    if _same_token(given, api):
-        return "api"
-    if _same_token(given, site):
-        return "site"
-    return None
-
-
 def build_dot_activity_router(
     activity: DotActivity,
     require_auth: Any,
     need_agent: Any,
     settings: Any = None,
+    agent_store: Any = None,
 ) -> APIRouter:
     router = APIRouter()
 
-    def owned(dot_id: str) -> str:
-        agent = need_agent(dot_id)
-        return str(agent["id"])
+    def kind_of(request: Request, authorization: str | None) -> str:
+        if settings is None:
+            require_auth(request, authorization)
+            return "api"
+        return authorize_dot(settings, request, authorization, require_auth)
+
+    def owned(dot_id: str, kind: str) -> str:
+        store = agent_store
+        return owned_dot_id(dot_id, kind=kind, agent_store=store, settings=settings, need_agent=need_agent)
 
     @router.get("/api/dot/activity/all")
     async def activity_all(
@@ -96,12 +75,13 @@ def build_dot_activity_router(
         x_onyx_tenant: str | None = Header(default=None),
         authorization: str | None = Header(default=None),
     ) -> dict[str, Any]:
-        kind = _token_kind(settings, request, authorization) if settings is not None else None
+        kind = token_kind(settings, request, authorization) if settings is not None else None
         if kind is None:
             require_auth(request, authorization)
             kind = "api"
         try:
-            scope = _site_dot_ids(settings) if kind == "site" else None
+            store = agent_store or getattr(request.app.state, "agent_store", None)
+            scope = site_activity_ids(settings, store) if kind == "site" else None
             return activity.list_all(
                 tenant_id=_tenant(x_onyx_tenant),
                 limit=limit,
@@ -112,16 +92,19 @@ def build_dot_activity_router(
             _fail(exc)
             raise
 
-    @router.get("/api/dot/{dot_id}/activity", dependencies=[Depends(require_auth)])
+    @router.get("/api/dot/{dot_id}/activity")
     async def activity_feed(
         dot_id: str,
+        request: Request,
         limit: int = Query(default=PAGE_LIMIT, ge=1, le=200),
         unread_only: str | bool = Query(default=False),
         x_onyx_tenant: str | None = Header(default=None),
+        authorization: str | None = Header(default=None),
     ) -> dict[str, Any]:
+        kind = kind_of(request, authorization)
         try:
             return activity.list_events(
-                owned(dot_id),
+                owned(dot_id, kind),
                 tenant_id=_tenant(x_onyx_tenant),
                 limit=limit,
                 unread_only=_flag(unread_only),
@@ -130,38 +113,50 @@ def build_dot_activity_router(
             _fail(exc)
             raise
 
-    @router.post("/api/dot/{dot_id}/activity/mark-read", dependencies=[Depends(require_auth)])
+    @router.post("/api/dot/{dot_id}/activity/mark-read")
     async def mark_read(
         dot_id: str,
+        request: Request,
         body: MarkRead | None = None,
         x_onyx_tenant: str | None = Header(default=None),
+        authorization: str | None = Header(default=None),
     ) -> dict[str, Any]:
+        kind = kind_of(request, authorization)
         payload = body or MarkRead()
         try:
-            return activity.mark_read(owned(dot_id), event_ids=payload.event_ids, tenant_id=_tenant(x_onyx_tenant))
+            return activity.mark_read(owned(dot_id, kind), event_ids=payload.event_ids, tenant_id=_tenant(x_onyx_tenant))
         except Exception as exc:  # noqa: BLE001
             _fail(exc)
             raise
 
-    @router.get("/api/dot/{dot_id}/proactivity", dependencies=[Depends(require_auth)])
-    async def get_proactivity(dot_id: str, x_onyx_tenant: str | None = Header(default=None)) -> dict[str, Any]:
+    @router.get("/api/dot/{dot_id}/proactivity")
+    async def get_proactivity(
+        dot_id: str,
+        request: Request,
+        x_onyx_tenant: str | None = Header(default=None),
+        authorization: str | None = Header(default=None),
+    ) -> dict[str, Any]:
+        kind = kind_of(request, authorization)
         try:
-            return activity.get_prefs(owned(dot_id), tenant_id=_tenant(x_onyx_tenant))
+            return activity.get_prefs(owned(dot_id, kind), tenant_id=_tenant(x_onyx_tenant))
         except Exception as exc:  # noqa: BLE001
             _fail(exc)
             raise
 
-    @router.put("/api/dot/{dot_id}/proactivity", dependencies=[Depends(require_auth)])
+    @router.put("/api/dot/{dot_id}/proactivity")
     async def put_proactivity(
         dot_id: str,
         body: ProactivityPut,
+        request: Request,
         x_onyx_tenant: str | None = Header(default=None),
+        authorization: str | None = Header(default=None),
     ) -> dict[str, Any]:
+        kind = kind_of(request, authorization)
         if body.proactivity_level is not None and body.proactivity_level not in LEVELS:
             raise HTTPException(status_code=400, detail="proactivity_level трябва да е off, low, balanced или high")
         try:
             return activity.put_prefs(
-                owned(dot_id),
+                owned(dot_id, kind),
                 tenant_id=_tenant(x_onyx_tenant),
                 proactivity_level=body.proactivity_level,
                 quiet_hours_start=body.quiet_hours_start,
@@ -176,16 +171,19 @@ def build_dot_activity_router(
             _fail(exc)
             raise
 
-    @router.post("/api/dot/{dot_id}/proactivity/check", dependencies=[Depends(require_auth)])
+    @router.post("/api/dot/{dot_id}/proactivity/check")
     async def check_proactivity(
         dot_id: str,
+        request: Request,
         body: ProactivityCheck | None = None,
         x_onyx_tenant: str | None = Header(default=None),
+        authorization: str | None = Header(default=None),
     ) -> dict[str, Any]:
+        kind = kind_of(request, authorization)
         payload = body or ProactivityCheck()
         try:
             return activity.check_proactivity(
-                owned(dot_id),
+                owned(dot_id, kind),
                 tenant_id=_tenant(x_onyx_tenant),
                 emit=payload.emit,
                 kind=payload.kind or "checkin",

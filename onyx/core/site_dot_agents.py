@@ -194,6 +194,8 @@ class DotAgentStore:
             "link_all": False,
             "section_id": section_id,
             "seeded": bool(seeded or payload.get("seeded")),
+            "studio_id": str(payload.get("studio_id") or "") or None,
+            "allowed_tools": list(payload.get("allowed_tools") or []),
             "created_at": _now(),
             "updated_at": _now(),
         }
@@ -264,6 +266,11 @@ class DotAgentStore:
                 row["notifications"] = bool(patch["notifications"])
             if "hidden" in patch and patch["hidden"] is not None:
                 row["hidden"] = bool(patch["hidden"])
+            if "studio_id" in patch:
+                row["studio_id"] = str(patch.get("studio_id") or "") or None
+            if "allowed_tools" in patch:
+                tools = patch.get("allowed_tools")
+                row["allowed_tools"] = [str(item) for item in tools] if isinstance(tools, (list, tuple)) else []
             if "section_id" in patch:
                 section_id = str(patch.get("section_id") or "").strip() or None
                 if section_id and not self._section_exists(data, section_id):
@@ -409,7 +416,15 @@ def reset_stores() -> None:
         _STORES.clear()
 
 
-async def relay_mentions(store: DotAgentStore, llm: Any, user_text: str) -> dict[str, Any] | None:
+async def relay_mentions(
+    store: DotAgentStore,
+    llm: Any,
+    user_text: str,
+    *,
+    runner: Any = None,
+    tools_block: str = "",
+    skills_block: str = "",
+) -> dict[str, Any] | None:
     names = _MENTION.findall(user_text or "")
     if not names:
         return None
@@ -424,15 +439,26 @@ async def relay_mentions(store: DotAgentStore, llm: Any, user_text: str) -> dict
         return None
     target = mentioned[0]
     prompt = str(target.get("system_prompt") or f"Ти си {target['name']}.")
-    try:
-        data = await llm.complete(
-            [{"role": "system", "content": prompt}, {"role": "user", "content": user_text}],
-            options={"temperature": 0.3, "num_predict": 400},
-        )
-        content = str((data.get("message") or {}).get("content") or "").strip()
-    except Exception as exc:  # noqa: BLE001
-        log.warning("dot mention reply failed: %s", type(exc).__name__)
-        content = ""
+    extra = "\n\n".join(part for part in (skills_block, tools_block) if part)
+    if extra:
+        prompt = f"{prompt}\n\n{extra}"
+    content = ""
+    if runner is not None:
+        try:
+            content = str(await runner(target, user_text) or "").strip()
+        except Exception as exc:  # noqa: BLE001
+            log.warning("dot mention runner failed: %s", type(exc).__name__)
+            content = ""
+    if not content:
+        try:
+            data = await llm.complete(
+                [{"role": "system", "content": prompt}, {"role": "user", "content": user_text}],
+                options={"temperature": 0.3, "num_predict": 400},
+            )
+            content = str((data.get("message") or {}).get("content") or "").strip()
+        except Exception as exc:  # noqa: BLE001
+            log.warning("dot mention reply failed: %s", type(exc).__name__)
+            content = ""
     if not content:
         content = f"{target['name']} получи съобщението."
     return {"content": content, "agent": target}
@@ -447,6 +473,8 @@ def _same_token(given: str, expected: str) -> bool:
 
 def _allowed(settings: Any, request: Request, authorization: str | None) -> bool:
     given = (authorization or "").removeprefix("Bearer ").strip()
+    if not given:
+        given = str(request.headers.get("x-site-key") or "").strip()
     tokens = [getattr(settings, "onyx_site_token", ""), getattr(settings, "onyx_api_token", "")]
     return any(_same_token(given, str(token or "")) for token in tokens)
 

@@ -673,6 +673,10 @@ class Database(MemoryTables, SurfaceQueries):
         return [dict(row) for row in rows]
 
     def get_agent(self, agent_id: str) -> dict[str, Any] | None:
+        try:
+            UUID(str(agent_id))
+        except (TypeError, ValueError, AttributeError):
+            return self.get_agent_by_slug(str(agent_id))
         with self.pool.connection() as conn:
             row = conn.execute(
                 """
@@ -681,6 +685,23 @@ class Database(MemoryTables, SurfaceQueries):
                 FROM agents WHERE id = %s
                 """,
                 (agent_id,),
+            ).fetchone()
+        return dict(row) if row else None
+
+    def get_agent_by_slug(self, slug: str) -> dict[str, Any] | None:
+        wanted = str(slug or "").strip()
+        if not wanted:
+            return None
+        with self.pool.connection() as conn:
+            row = conn.execute(
+                """
+                SELECT id, name, slug, icon, role, system_prompt, default_mode, default_depth,
+                       allowed_tools, memory_scope, is_default, default_effort, min_effort, created_at, updated_at
+                FROM agents WHERE slug = %s OR lower(name) = lower(%s)
+                ORDER BY is_default DESC
+                LIMIT 1
+                """,
+                (wanted, wanted),
             ).fetchone()
         return dict(row) if row else None
 

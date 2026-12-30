@@ -469,6 +469,10 @@ class DotActivity:
         limit = max(1, min(int(limit or PAGE_LIMIT), 200))
         unread_sql = " AND read_at IS NULL" if unread_only else ""
         ids = [str(item) for item in (dot_ids or []) if str(item).strip()] if dot_ids is not None else None
+        if ids is not None and self._pg:
+            from core.dot_access import is_uuid
+
+            ids = [item for item in ids if is_uuid(item)]
         if ids is not None and not ids:
             return {"ok": True, "events": [], "unread_count": 0}
         scope_sql = ""

@@ -955,6 +955,11 @@ class ChatEngine:
         enabled = set(self.permissions.get_settings(agent_id).get("skills") or []) if agent_id else set()
         usable = [skill for skill in self.skills.load_all(agent_id or None) if usable_skill(skill, enabled)]
         chosen = self.skills.match(message, skills=usable)
+        agent = self.agents.get_agent(agent_id) if agent_id and getattr(self, "agents", None) else None
+        # Site DOT agents get the full usable catalog. Studio keeps topic matches plus switched-on skills.
+        # Effort never removes a skill from either set.
+        if agent and str(agent.get("role") or "") == "site-dot":
+            return chosen + [skill for skill in usable if skill not in chosen]
         return chosen + [skill for skill in usable if skill.slug in enabled and skill not in chosen]
 
     async def _work_in_browser(self, turn: Turn, urls: list[str], emit: Emit) -> bool:
