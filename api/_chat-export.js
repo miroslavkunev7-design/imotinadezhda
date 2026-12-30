@@ -37,8 +37,56 @@ function dataRequest(text){
     .replace(/(?<![a-z0-9])\(?\.?(?:pdf|docx|xlsx|pptx|word|excel|powerpoint|csv|txt|markdown|md)\)?(?![a-z0-9])/gi," ")
     .replace(/в същия формат/giu,"").replace(/\s+/g," ").trim();
 }
+function heading(s){
+  return String(s).toLowerCase().trim().replace(/\s*\([^)]*\)$/,"").trim();
+}
+function arrangeTable(obj,text,prior){
+  const asked=/колони\s*:?\s*([^.\n;]+(?:,[^.\n;]+)+)/iu.exec(text);
+  const headers=asked?asked[1].split(",").map(s=>s.trim()):prior?.source.rows?.[0];
+  if(headers?.length&&Array.isArray(obj.rows)){
+    // Some models output field/value pairs instead of the requested column layout.
+    const orient=rows=>{
+      const labels=rows[0].map(heading);
+      if(labels.length!==headers.length||new Set(labels).size!==labels.length)return false;
+      const order=headers.map(h=>labels.indexOf(heading(h)));
+      if(order.includes(-1))return false;
+      obj.rows=[headers,...rows.slice(1).map(row=>order.map(i=>row[i]))];
+      return true;
+    };
+    if(!orient(obj.rows)&&!(obj.rows.every(row=>row.length===2)&&orient([obj.rows.map(row=>row[0]),obj.rows.map(row=>row[1])])))throw Error("structure");
+  }
+  if(!Array.isArray(obj.rows)||obj.rows.length<2)return obj;
+  const rows=obj.rows;
+  const cellRate=/в\s+([A-Z])([1-9]\d*)\s+[^.\n]*?(\d+(?:[.,]\d+)?)\s*%\s+от\s+(?:[^.\n]*?\s+)?([A-Z][1-9]\d*)/iu.exec(text);
+  if(cellRate){
+    const x=cellRate[1].toUpperCase().charCodeAt(0)-65,y=Number(cellRate[2])-1;
+    if(!y||!rows[y]||x>=rows[0].length)throw Error("structure");
+    rows[y][x]="="+cellRate[4].toUpperCase()+"*"+cellRate[3].replace(",",".")+"%";
+  }
+  const percent=/в\s+([\p{L} ]+?)\s+изчисли\s+(\d+(?:[.,]\d+)?)\s*%\s+от\s+([\p{L} ]+)/iu.exec(text);
+  if(percent){
+    const find=name=>rows[0].findIndex(h=>heading(name)===heading(h)||heading(name).replace(/(та|то|ът|те)$/,"")===heading(h));
+    const x=find(percent[1]),from=find(percent[3]);
+    if(x>=0&&from>=0&&x!==from)for(let y=1;y<rows.length;y++)rows[y][x]="="+String.fromCharCode(65+from)+(y+1)+"*"+percent[2].replace(",",".")+"%";
+  }
+  if(prior?.source.rows&&!cellRate&&!percent&&!/(?:изтрий|замени|премахни|промени|смени)\s+формул/iu.test(text)){
+    const old=prior.source.rows;
+    if(old.length===rows.length&&old[0].every((v,i)=>v===rows[0][i]))old.forEach((row,i)=>row.forEach((v,j)=>{
+      if(typeof v==="string"&&v.startsWith("="))rows[i][j]=v;
+    }));
+  }
+  if(/изпълнение на python|реално изпълнение|резултат.*код/i.test(obj.title||""))obj.title=prior?.source.title||"Справка";
+  return obj;
+}
+function slideCount(text){
+  const words={"един":1,"два":2,"три":3,"четири":4,"пет":5,"шест":6,"седем":7,"осем":8,"девет":9,"десет":10};
+  const m=/(?:^|\s)(\d+|един|два|три|четири|пет|шест|седем|осем|девет|десет)\s+слайд/iu.exec(text);
+  return m?(words[m[1].toLowerCase()]||Number(m[1])):0;
+}
 async function compose(text,ext,prior,complete){
-  const messages=[{role:"system",content:instructions(ext,prior)},
+  const n=ext==="pptx"&&(slideCount(text)||prior?.source.sections?.length);
+  const example=n&&n<25?" Изисканите "+n+" секции трябва да са в ЕДИН масив. Формат "+JSON.stringify({title:"Заглавие",sections:Array.from({length:n},(_,i)=>({title:"Част "+(i+1),lines:["данни"]}))}):"";
+  const messages=[{role:"system",content:instructions(ext,prior)+example},
     {role:"user",content:"Подреди данните като JSON по зададената схема. Върни само JSON.\n"+JSON.stringify({request:dataRequest(text),source:prior?.source})}];
   const r=await complete({messages,effort:"light",temperature:0,timeoutMs:80000,maxTokens:5100});
   if(r.cut)throw Error("model_content");
@@ -46,7 +94,9 @@ async function compose(text,ext,prior,complete){
   let obj;
   try{obj=typeof arg==="string"?JSON.parse(arg.slice(arg.indexOf("{"),arg.lastIndexOf("}")+1)):arg;}
   catch{throw Error("model_json");}
+  if(ext==="csv"||ext==="xlsx")obj=arrangeTable(obj,text,prior);
   const doc=normalized(obj,ext);
+  if(n&&doc.sections.length!==n)throw Error("structure");
   if(prior?.ext===ext){
     const src=prior.source;
     if(JSON.stringify(doc)===JSON.stringify(src))throw Error("unchanged");
@@ -76,7 +126,7 @@ async function handle(args){
   catch(e){
     if(e.message==="previous")return "Не успях да отворя предишния файл с текущия профил. Моля, приложете го отново.";
     if(e.message==="unchanged")return "Не открих промяна в новата версия. Посочете точно какво да заменя. Предишният файл е запазен.";
-    if(e.message==="structure")return "Промените засегнаха и други части от документа. Запазих предишната версия без промяна.";
+    if(e.message==="structure")return "Не успях да потвърдя поисканото оформление. Не върнах непълен файл. Уточнете редовете или разделите.";
     return "Не успях да създам и проверя файла. Няма записана промяна върху оригинала. Опитайте отново.";
   }
 }

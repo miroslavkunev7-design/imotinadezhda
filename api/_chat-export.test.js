@@ -35,7 +35,7 @@ test("writes all file types, reads back signed link and enforces owner, tenant, 
   for(const ext of storage.formats){
     const src=["xlsx","csv"].includes(ext)?table:source;
     const complete=async()=>({text:JSON.stringify(src)});
-    const previous=await generate({text:requests(ext)[0],owner,tenant},complete);
+    const previous=await generate({text:"Създай документ ."+ext,owner,tenant},complete);
     const ref=storage.reference(previous);
     assert.equal(ref.ext,ext);
     const obj=await storage.prior(ref,owner,tenant);
@@ -62,4 +62,18 @@ test("writes all file types, reads back signed link and enforces owner, tenant, 
     assert.notEqual(second.data,obj.data);
     assert.deepEqual((await read(link)).body,r.body);
   }
+});
+test("uses requested column order and recalculates both stored and displayed percentages",async()=>{
+  const {compose}=require("./_chat-export");
+  for(const ext of ["csv","xlsx"]){
+    const source=await compose("Създай "+ext+" с колони Артикул, Цена, Отстъпка. "+(ext==="xlsx"?"В C2 използвай формула за 7% от цената в B2":"В Отстъпка изчисли 7% от цената."),ext,null,
+      async()=>({text:JSON.stringify({title:"Оферта",rows:[["Цена",1000],["Артикул","B3"],["Отстъпка",70]]})}));
+    assert.deepEqual(source.rows,[["Артикул","Цена","Отстъпка"],["B3",1000,"=B2*7%"]]);
+    const edit=await compose("Смени цената на 2000, преизчисли отстъпката.",ext,{ext,source},async()=>({text:JSON.stringify({title:"Оферта",rows:[source.rows[0],["B3",2000,70]]})}));
+    assert.equal(scalar(edit.rows,edit.rows[1][2]).result,140);
+  }
+});
+test("incomplete presentations fail before a file is published",async()=>{
+  const {compose}=require("./_chat-export");
+  await assert.rejects(compose("Направи .pptx с три слайда","pptx",null,async()=>({text:JSON.stringify(source)})),/structure/);
 });

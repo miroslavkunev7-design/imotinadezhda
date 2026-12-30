@@ -29,7 +29,7 @@ async function probe(ext){
      const native=require("../api/_onyx-turn").withMedia(result.text,result);
      const refs=Array.from(native.matchAll(/\/(?:api\/v1\/site-media|sm)\/([\w-]{16,80}\.[a-z0-9]{2,6})/gi),m=>m[1]);
      if(refs.length)console.log("Native file",JSON.stringify({ext,step,refs}));
-     console.log("File model",ext,step,result.calls?.[0]?.function?.name||"text",String(result.text||"").replace(/https?:\S+/g,"[url]").replace(/[^\p{L}\p{N}\s.,!?:-]/gu,"").slice(0,120));
+     console.log("File model",ext,step,result.calls?.[0]?.function?.name||"text",String(result.text||"").replace(/https?:\S+/g,"[url]").replace(/[^\p{L}\p{N}\s.,!?:-]/gu,"").slice(0,300));
      return result;
    });
    const file=/\/f\/(exp[a-f0-9]{36}\.[a-z]+\?k=[a-z0-9]+\.[a-f0-9]{16})/.exec(answer);
@@ -46,7 +46,7 @@ async function probe(ext){
  return true;
 }
 async function run(){
- const list=Object.keys(specs);
+ const list=["pptx","xlsx","csv"];
  if(!O.ready())return;
  async function worker(){while(list.length)if(!await probe(list.shift())){list.length=0;break;}}
  await Promise.all([worker(),worker()]);

@@ -1,7 +1,7 @@
 {
   "version": 2,
   "framework": null,
-  "buildCommand": "if [ \"$VERCEL_ENV\" = production ] && [ \"$VERCEL_GIT_COMMIT_REF\" = live-site ] && [ \"$VERCEL_GIT_COMMIT_MESSAGE\" = \"Separate data and rendering\" ] && [ \"$(date +%s)\" -lt \"1798601398\" ]; then node tools/chat-file-check.cjs; fi",
+  "buildCommand": "if [ \"$VERCEL_ENV\" = production ] && [ \"$VERCEL_GIT_COMMIT_REF\" = live-site ] && [ \"$VERCEL_GIT_COMMIT_MESSAGE\" = \"Check sheet layout and math\" ] && [ \"$(date +%s)\" -lt \"1798601551\" ]; then node tools/chat-file-check.cjs; fi",
   "installCommand": "npm ci --include=optional --ignore-scripts --no-audit --no-fund",
   "outputDirectory": ".",
   "ignoreCommand": "exit 1",
