@@ -1,0 +1,146 @@
+/* The property reader's Lux styling for the ten related readers.
+   This layer precedes the legacy module layers. Keep forms, mail frames,
+   printable pages, maps, plans and other embedded content in their own CSS. */
+@layer nc-active-pane {
+  @media screen { .pc-active [data-pc-card] [data-pc-inactive] {display:none!important} }
+}
+@layer nc-sections {
+@media screen {
+  .pc-active [data-pc-card] {
+    --unit:1px;
+    --detail-surface:linear-gradient(145deg,#fffdfaeb,#f2eae3ed);
+    --detail-shadow:0 3px 8px #56201e43,inset 0 0 5px #fff9ec;
+    --detail-heading:clamp(20px,6.2cqi,28px);
+    --detail-scale:1;
+    & .pc-tabs {flex-wrap:nowrap!important;align-self:start!important;scroll-padding-inline:6px}
+    & .pc-tabs .pc-tab {scroll-margin-inline:5px}
+    & .pc-tabs :focus-visible {outline:2px solid #aa0825;outline-offset:-3px}
+    & :is(.mpanel,.bsec,.nr-summary,.od-c,.od-d,.nc-zone,.od-sec,.ndg,.dh-caption,.od-mail,.mail-records,.v3-esec,#ev-brief) {
+      min-width:0!important;
+      scroll-margin-block-start:calc(8 * var(--unit));
+    }
+    /* Use the reader's inverse zoom only inside the legacy scaled canvases. */
+    &:is([data-pc-card="kompanii"],[data-pc-card="naemi"],[data-pc-card="nc"]) {
+      --detail-scale:var(--ncd-z,1);
+      --unit:calc(1px / var(--detail-scale));
+    }
+    & :is(.mpanel,.bm-prof,.bsec,.nc-zone,.od-sec,.v3-esec,.od-mail,.mail-records,
+           .dh-caption,#nr-event .nr-summary,#ev-brief:has(a),#nd-f-body>.ndg,#nc-panel .ndg,
+           .od-case .od-c,.od-case .od-d) {
+      background:var(--nc-panel)!important;border:var(--unit) solid #fffdfa!important;
+      border-radius:calc(12 * var(--unit))!important;box-shadow:var(--detail-shadow)!important;
+      padding:calc(10 * var(--unit))!important;
+      box-sizing:border-box!important;overflow-wrap:anywhere;
+    }
+    & :is(.m-data,#bs-info,.nc-zone:first-of-type,#nr-event .nr-summary,
+           .od-case .od-c,.dh-caption,#nd-f-body>.ndg:first-child,#nc-panel .a-info.ndg) {
+      background:linear-gradient(103deg,#fffcf8 20%,#fff9f1e0 54%,#fff8ed30),
+        linear-gradient(0deg,#f3e7df 0%,transparent 55%),
+        var(--nc-overview) 90% 0 / 75% calc(212 * var(--unit)) no-repeat,var(--nc-panel)!important;
+    }
+    & :is(.mpanel,.bsec,.bm-prof,.nc-zone,.od-sec,.ndg,.od-c,.od-d,.v3-esec,.nr-summary)::before,
+    & :is(.mpanel,.bsec,.bm-prof,.nc-zone,.od-sec,.ndg,.od-c,.od-d,.v3-esec,.nr-summary)::after,
+    & :is(.bsec .bimg,#nc-panel .nc-ov .ndg-img) {display:none!important}
+    & :is(.mtitle,.bsh,.nr-summary>header strong,.nc-readhead h3,.nc-readhead h4,
+           .od-c>.v3-st,.od-d>b,.od-eh h3,.dh-caption h2,.ndg-h) {
+      color:#100e0d!important;
+      font:900 calc(var(--detail-heading) / var(--detail-scale))/1.07 var(--nc-display)!important;
+      letter-spacing:-.03em!important;white-space:normal!important;text-wrap:balance;
+      height:auto!important;min-width:0!important;background:none!important;
+      text-shadow:none!important;border:none!important;box-shadow:none!important;
+      & svg.i {font-size:1.08em!important;width:1em!important;height:1em!important;color:#ad0925!important;flex:none}
+    }
+    & :is(.nc-readhead,.nr-summary>header,.mtitle,.od-c>.v3-st,.ndg-h,.bsh) {
+      display:flex!important;position:static!important;align-items:center!important;
+      width:auto!important;min-height:0!important;height:auto!important;flex-wrap:nowrap!important;
+      padding:0!important;border:none!important;margin:0 0 calc(10 * var(--unit))!important;
+      gap:calc(7 * var(--unit))!important;
+    }
+    & :is(#nr-broker .nr-summary,.nc-values,.dmain,.nr-line) {
+      background:none!important;box-shadow:none!important;border:0!important;
+    }
+    & :is(.nr-line,.nc-values,.dmain,.od-case .od-c,.od-info .od-c,.nc-rows) {
+      display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;
+      gap:calc(5 * var(--unit))!important;
+    }
+    & :is(.od-c>.v3-st,.nr-cell:only-child,.nc-value.nc-wide,.nc-value:last-child:nth-child(odd),
+      .od-c>:last-child:nth-child(even):not(:only-child),.nc-value:only-child) {grid-column:1/-1!important}
+    & :is(.nc-value,.dmain>.ditem.view,.nr-cell,.od-c>a,.od-c>span,.nc-rows>.nc-row,
+           .ndq-doc,.nc-note-text,.m-act .arow,.mail-records>a,#ev-brief>a,.m-files>p,.od-mail>.mtx) {
+      background:var(--detail-surface)!important;border:var(--unit) solid #fffaf5b3!important;
+      border-radius:calc(9 * var(--unit))!important;box-shadow:0 2px 5px #5f32242b!important;
+      margin:0!important;padding:calc(10 * var(--unit))!important;
+      width:auto!important;min-width:0!important;height:auto!important;min-height:calc(58 * var(--unit))!important;
+      color:#1b1615!important;white-space:normal!important;overflow-wrap:anywhere!important;
+      box-sizing:border-box!important;
+    }
+    & :is(.nc-row,.nc-value,.nr-cell,.od-case .od-c>:is(a,span)) {
+      display:flex!important;flex-direction:column!important;align-items:flex-start!important;
+      justify-content:center!important;gap:calc(3 * var(--unit))!important;
+    }
+    & :is(.nc-value>span,.nr-cell>span,.nc-row>.k,.od-c .v3-l,.dmain .dl) {
+      font:700 calc(13 * var(--unit))/1.1 var(--nc-condensed)!important;color:#271f1c!important;
+      white-space:normal!important;overflow-wrap:anywhere!important;
+    }
+    & :is(.nc-value>strong,.nr-cell>b,.nc-row>.v,.od-c .v3-v,.dmain .dvv:not(.emp)) {
+      font:700 calc(16 * var(--unit))/1.13 var(--nc-condensed)!important;color:#181411!important;
+      margin:0!important;white-space:pre-wrap!important;overflow-wrap:anywhere!important;
+    }
+    & :is(.nc-edit,.nr-lead button,.od-add,.nc-ov button.nc-btn,.bm-acts .ba,.b-add,.b-ok,.role-add,
+           .ndq-acts button,.ev-acts .ea.hot,.v4-acts button:not([data-act=delete])) {
+      background:var(--nc-satin)!important;color:#fff!important;
+      border:var(--unit) solid #edc183!important;box-shadow:var(--nc-edge)!important;
+      border-radius:calc(9 * var(--unit))!important;min-height:calc(44 * var(--unit))!important;
+      padding:calc(7 * var(--unit)) calc(10 * var(--unit))!important;
+      font:700 calc(16 * var(--unit))/1.07 var(--nc-condensed)!important;
+      text-shadow:0 1px 1px #38051180!important;white-space:normal!important;
+      & svg.i {color:#ffe187!important}
+      &:disabled {opacity:.55!important}
+    }
+    & :is(.m-prefs .dgh,.ev-acts .ea:not(.hot),.ndq-t tr,.nc-ov .pick,.dh-caption p) {
+      background:var(--detail-surface)!important;box-shadow:0 2px 5px #5f32242b!important;
+      border-radius:calc(9 * var(--unit))!important;
+    }
+    & .ndq-t {border-collapse:separate!important;border-spacing:0 5px!important}
+    & .ndq-t td {border:none!important;padding:10px!important;background:none!important}
+    & .ndq-t td:first-child {color:#271f1c!important;font-size:14px!important}
+    & .ndq-t td:last-child {color:#181411!important;font-size:16px!important}
+    & #nr-broker .nr-summary {padding:0!important}
+    & .nr-line {margin:5px 0!important}
+    & .dh-caption p {padding:10px!important;margin:10px 0 0!important;font:700 16px/1.2 var(--nc-condensed)!important}
+    & .od-mail::before {content:"Писмо";display:block;font:900 var(--detail-heading)/1.07 var(--nc-display);margin-bottom:10px}
+    & .od-info .od-c {padding-block:0!important}
+    &[data-pc-card="poshta"] .od-info .od-c {grid-template-columns:minmax(0,1fr)!important}
+    & .od-mail>.mtx {min-height:0!important}
+    & .nc-ov .ndg-f {margin:0!important;padding:0!important}
+    & .nc-rows>.nc-row {grid-template-columns:1fr!important}
+    & .nc-ov .ndg-h {inset:auto!important}
+    & .od-d>b {display:block!important}
+    & #m-fields .dmain>.ditem:has(.dl svg) {padding-inline-start:36px!important}
+    & .dmain {overflow:visible!important}
+    & #m-fields .dmain>.ditem:has(.dro) {background:var(--detail-surface)!important;border-radius:9px!important;border:none!important}
+    & #bs-info:has(.nr-summary)>.bsh {display:none!important}
+    & .nc-readhead :is(h3,h4) {flex:1 1 auto!important;width:auto!important;margin:0!important}
+    & :is(.mtitle,.nc-readhead h3,.nc-readhead h4):has(~ .nc-edit),
+    & .mtitle:has(.nc-edit) {font-size:clamp(16px,5cqi,23px)!important}
+    & .nc-edit {flex:none!important;margin-inline-start:auto!important;padding-inline:8px!important}
+    & .nc-edit svg.i {max-width:18px!important;color:#ffe187!important}
+    & .ndq-t tr td:first-child {border-radius:9px 0 0 9px!important}
+    & .ndq-t tr td:last-child {border-radius:0 9px 9px 0!important}
+    & .ndq-t tr:target {outline:1px solid #aa0825}
+    & .nc-readout {--detail-scale:1;--unit:1px}
+    & .od-c .v3-l {display:flex!important;align-items:center!important;gap:calc(6 * var(--unit))!important}
+    & [data-pc-selected] {grid-column:1/-1!important;grid-row:auto!important}
+    &:has([data-pc-selected]) :is(.bm-left,.bm-right,.bpair,.od-info,.nc-readout):has([data-pc-selected]) {
+      grid-column:1/-1!important;grid-template-columns:minmax(0,1fr)!important
+    }
+    &:has([data-pc-selected]) :is(.bm-left,.bm-right,.bpair,.od-info):has([data-pc-inactive]):not(:has([data-pc-selected],.bm-acts)) {
+      display:none!important
+    }
+  }
+  @container(min-width:737px) {
+    .pc-active [data-pc-card] :is(.mtitle,.bsh,.nr-summary>header strong,.nc-readhead h3,.nc-readhead h4,
+      .od-c>.v3-st,.od-d>b,.od-eh h3,.dh-caption h2,.ndg-h) {--detail-heading:clamp(21px,2.07cqi,39px)}
+  }
+}
+}
