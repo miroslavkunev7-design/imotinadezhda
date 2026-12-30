@@ -19,6 +19,7 @@ SITE_DOT_PATHS = (
     "/activity",
     "/activity/mark-read",
     "/proactivity",
+    "/tasks",
 )
 
 
