@@ -1,4 +1,4 @@
-/* CRM skill for Тед Асистент (mobile/ash.js): "АИ Качване на имот" – вградено в „Чат с Тед“ (бутон „Умения“, 📎 → „Папка на имота“ или по команда „качи имот“).
+/* CRM skill for DeepShark (mobile/ash.js): "АИ Качване на имот" – вградено в чата (бутон „Умения“, 📎 → „Папка на имота“ или по команда „качи имот“).
    Attach a property folder / photos + опис / a photo -> real AI analysis (/api/scan) -> the "Нов имот" card opens
    with the fields filled in -> on "Запази" the property is stored as a draft. Same code as "Нов имот → Сканиране → Прикачи папка". */
 (function () {

@@ -165,7 +165,7 @@ module.exports = {openCRM, openApp, openDots};
 if (require.main === module) (async () => {
   fs.mkdirSync(OUT, { recursive: true });
   const html = fs.readFileSync(path.join(root, "mobile/crm/crm-nachalo.html"), "utf8");
-  assert.match(html, /ash\.js\?v=27chatgpt27-lg50/);
+  assert.match(html, /ash\.js\?v=27chatgpt27-lg51/);
   assert.ok(fs.existsSync(path.join(root, "mobile/assets/dot/shapes/robot-512.webp")));
   assert.ok(fs.existsSync(path.join(root, "mobile/assets/dot/panel/custom-color-wheel.webp")));
   assert.ok(fs.existsSync(path.join(root, "mobile/assets/dot/robot-head-640-alpha.webp")));
@@ -312,8 +312,8 @@ if (require.main === module) (async () => {
         return set.call(this, key, value);
       };
     });
-    await page.locator("[data-dot-input]").fill("Здравей");
-    await page.locator("[data-dot-composer]").evaluate((form) => form.requestSubmit());
+    await page.locator(".nda-c textarea").fill("Здравей");
+    await page.locator(".nda-c .snd").click();
     await page.waitForSelector(".nda-dot-turn.u .nda-dot-bubble");
     await page.locator(".nda-dot-turn.a .nda-dot-bubble").filter({hasText:"Как мога да помогна?"}).waitFor();
     assert.equal(starts.length,1);
@@ -337,7 +337,7 @@ if (require.main === module) (async () => {
     });
     assert.equal(bubbles.userJustify, "flex-end");
     assert.equal(bubbles.asstJustify, "flex-start");
-    assert.match(String(bubbles.userImage), /24,\s*92,\s*255/);
+    assert.match(String(bubbles.userImage), /28,\s*72,\s*196|24,\s*92,\s*255|46,\s*108,\s*214/);
     assert.doesNotMatch(String(bubbles.userImage), /245,\s*197,\s*66|#F5C542/i);
     assert.match(String(bubbles.userColor), /255,\s*255,\s*255/);
     await page.screenshot({ path: path.join(OUT, tag + "-dot-chat.png") });

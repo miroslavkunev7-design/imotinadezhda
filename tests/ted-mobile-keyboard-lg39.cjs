@@ -83,8 +83,8 @@ async function auditShell(page, label) {
     const win = document.querySelector(".nda-win");
     const box = win.getBoundingClientRect();
     const dock = document.querySelector(".nda-tabdock");
-    const composer = document.querySelector(".nda-dot-composer") || document.querySelector(".nda-c");
-    const field = document.querySelector("[data-dot-input]") || document.querySelector(".nda-c textarea");
+    const composer = document.querySelector(".nda-c") || document.querySelector(".nda-dot-composer");
+    const field = document.querySelector(".nda-c textarea") || document.querySelector("[data-dot-input]");
     const effort = document.querySelector(".nda-c .nda-lv");
     const cs = (el) => el && getComputedStyle(el);
     const fieldCs = cs(field);
@@ -156,15 +156,15 @@ async function auditShell(page, label) {
     await dot.page.locator(".nda-tabdock [data-tab='dot']").click();
     await dot.page.waitForSelector(".nda-mydots-card [data-id='miro-bro']");
     await dot.page.locator(".nda-mydots-card [data-id='miro-bro']").click();
-    await dot.page.waitForSelector("[data-dot-input]");
-    await dot.page.locator("[data-dot-input]").fill("Здравей");
-    await dot.page.locator("[data-dot-composer]").evaluate((form) => form.requestSubmit());
+    await dot.page.waitForSelector(".nda-c textarea");
+    await dot.page.locator(".nda-c textarea").fill("Здравей");
+    await dot.page.locator(".nda-c .snd").click();
     await dot.page.waitForSelector("[data-dot-thinking]");
     const thinking = await dot.page.locator("[data-dot-thinking]").innerText();
     assert.match(thinking, /Miro's Bro мисли/);
     await dot.page.waitForSelector(".nda-dot-turn.a .nda-dot-bubble");
-    await dot.page.locator("[data-dot-input]").fill("Какво правиш");
-    await dot.page.locator("[data-dot-composer]").evaluate((form) => form.requestSubmit());
+    await dot.page.locator(".nda-c textarea").fill("Какво правиш");
+    await dot.page.locator(".nda-c .snd").click();
     await dot.page.waitForFunction(() => document.querySelectorAll(".nda-dot-turn.u").length >= 2 && !document.querySelector("[data-dot-thinking]"));
     const bubbles = await dot.page.evaluate(() => {
       const user = document.querySelector(".nda-dot-turn.u .nda-dot-bubble");
@@ -193,10 +193,10 @@ async function auditShell(page, label) {
     assert.equal(bubbles.separated, true, "messages not separated");
     await dot.page.screenshot({ path: path.join(OUT, "dot-chat-separated-bubbles.png") });
 
-    await dot.page.locator("[data-dot-input]").click();
+    await dot.page.locator(".nda-c textarea").click();
     await dot.page.setViewportSize({ width: 390, height: 460 });
     await dot.page.waitForTimeout(200);
-    await dot.page.locator("[data-dot-input]").click();
+    await dot.page.locator(".nda-c textarea").click();
     const dotKb = await auditShell(dot.page, "dot-460");
     assert.equal(dotKb.keyboard, true, "dot keyboard-open missing");
     assert.equal(dotKb.dockDisplay, "none", "dot dock still visible with keyboard");

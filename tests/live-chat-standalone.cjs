@@ -75,7 +75,7 @@ async function open(browser, size, opts = {}) {
         if (/направи pdf|превед|docx|xlsx|pptx/i.test(q)) {
           return json({ ok: true, status: "done", text: "Готов файл.", files: [{ mime: "application/pdf", name: "prevod.pdf", url: "https://imotinadezhda.bg/prevod.pdf" }], actions: [], staff: true });
         }
-        return json({ ok: true, status: "done", text: "Готово.", actions: [], staff: true, model: "onyx-7.3", model_name: "Onyx 7.3" });
+        return json({ ok: true, status: "done", text: "Готово.", actions: ["reports.summary", "documents.translate"], staff: true, model: "onyx-7.3", model_name: "Onyx 7.3" });
       }
       if (body.action) return json({ ok: true, items: [], messages: [], agents: [] });
       return json({ ok: true, text: "Готово.", actions: [], staff: true, model: "onyx-7.3", model_name: "Onyx 7.3" });
@@ -122,7 +122,7 @@ async function attachAndSend(page, file, text) {
   const sub = fs.readFileSync(path.join(root, "mobile/ted/subagents.js"), "utf8");
   assert.match(html, /DeepShark/);
   assert.doesNotMatch(html, /Тед/);
-  assert.match(html, /ash\.js\?v=27chatgpt27-lg50/);
+  assert.match(html, /ash\.js\?v=27chatgpt27-lg51/);
   assert.match(html, /robot-head-128-alpha\.webp/);
   assert.match(html, /robot-head-256-alpha\.webp/);
   assert.doesNotMatch(html, /assets\/dot\/sapphire\/robot-head/);
@@ -158,6 +158,19 @@ async function attachAndSend(page, file, text) {
     await t.page.locator(".nda-tip").first().click();
     assert.ok((await t.page.locator(".nda-c textarea").inputValue()).length > 0, "suggestion chip did not fill composer");
     await t.page.locator(".nda-c textarea").fill("");
+    await t.page.locator(".nda-c .att").click();
+    const uploadPreview = t.page.getByRole("button", { name: /Качи снимки и файлове/ });
+    await uploadPreview.waitFor({ timeout: 8000 });
+    const previewChooserWait = t.page.waitForEvent("filechooser");
+    await uploadPreview.click();
+    const previewChooser = await previewChooserWait;
+    await previewChooser.setFiles({ name: "test-doc-en.png", mimeType: "image/png", buffer: PNG });
+    const previewImg = t.page.locator(".nda-files .ted-file img");
+    await previewImg.waitFor({ timeout: 8000 });
+    const previewBox = await previewImg.boundingBox();
+    assert.ok(previewBox && previewBox.width <= 72 && previewBox.height <= 72, "pre-send preview is oversized at " + size.join("x") + ": " + JSON.stringify(previewBox));
+    assert.equal(await t.page.locator(".nda-files .ted-file-x").count(), 1, "pre-send remove button missing");
+    await t.page.locator(".nda-files .ted-file-x").click();
     await attachAndSend(t.page, { name: "villa.png", mimeType: "image/png", buffer: PNG }, "Какво има на снимката?");
     await t.page.locator(".nda-m.u .nda-user-thumb").waitFor({ timeout: 8000 });
     assert.equal(await t.page.locator(".nda-gen").count(), 0, "photo analysis should not show generating shimmer");
@@ -166,6 +179,9 @@ async function attachAndSend(page, file, text) {
     await t.page.locator(".ted-image-view img").waitFor({ timeout: 4000 });
     await t.page.locator(".ted-image-view .nda-x").click();
     await t.page.locator(".nda-m.wait").waitFor({ state: "detached", timeout: 10000 });
+    const replyText = await t.page.locator(".nda-m.a").last().innerText();
+    assert.doesNotMatch(replyText, /reports\.summary|documents\.translate|crm\./);
+    assert.match(replyText, /Обобщена справка|Превод на документ|Готово/);
     await attachAndSend(t.page, { name: "oferta.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4 test") }, "Прегледай файла");
     await t.page.locator(".nda-m.u .nda-user-file").waitFor({ timeout: 8000 });
     assert.match(await t.page.locator(".nda-m.u .nda-user-file").last().innerText(), /oferta\.pdf/);
@@ -195,12 +211,35 @@ async function attachAndSend(page, file, text) {
     }
     await t.page.waitForSelector(".nda-mydots h1", { timeout: 8000 });
     await t.page.getByRole("button", { name: "Нова графа" }).waitFor();
+    assert.equal(await t.page.locator(".nda-h").first().isVisible(), true, "DOT hub hid the shared header");
+    assert.equal(await t.page.locator(".nda-c textarea").first().isVisible(), true, "DOT hub hid the shared composer");
+    assert.match(await t.page.locator(".nda-h .nda-t b").innerText(), /DeepShark/);
     await t.page.screenshot({ path: path.join(OUT, "dots-" + size[0] + ".png"), fullPage: true });
     await t.page.locator(".nda-mydots-row").first().click();
-    await t.page.locator("[data-dot-input]").waitFor({ timeout: 8000 });
+    await t.page.locator(".nda-c textarea").waitFor({ timeout: 8000 });
+    assert.equal(await t.page.locator(".nda-h").first().isVisible(), true, "DOT chat hid the shared header");
+    assert.equal(await t.page.locator(".nda-c .att").first().isVisible(), true, "DOT chat hid the shared attach button");
+    assert.equal(await t.page.locator(".nda-c .nda-lv").count() > 0, true, "DOT chat missing Thinking Effort picker");
+    await t.page.waitForFunction(() => {
+      const header = document.querySelector(".nda-h")?.getBoundingClientRect();
+      const composer = document.querySelector(".nda-c")?.getBoundingClientRect();
+      const page = document.querySelector(".nda-page")?.getBoundingClientRect();
+      return !!(header && composer && page && composer.top > header.bottom + 40 && page.bottom <= composer.top + 4);
+    }, null, { timeout: 8000 });
+    const chrome = await t.page.evaluate(() => {
+      const header = document.querySelector(".nda-h").getBoundingClientRect();
+      const composer = document.querySelector(".nda-c").getBoundingClientRect();
+      const page = document.querySelector(".nda-page").getBoundingClientRect();
+      return { headerBottom: header.bottom, composerTop: composer.top, pageTop: page.top, pageBottom: page.bottom, placeholder: document.querySelector(".nda-c textarea").placeholder };
+    });
+    assert.ok(chrome.composerTop > chrome.headerBottom + 40, "DOT composer is not at the bottom: " + JSON.stringify(chrome));
+    assert.ok(chrome.pageTop >= chrome.headerBottom - 2, "DOT page overlaps header: " + JSON.stringify(chrome));
+    assert.ok(chrome.pageBottom <= chrome.composerTop + 2, "DOT page overlaps composer: " + JSON.stringify(chrome));
+    assert.match(chrome.placeholder, /Съобщение до/);
+    await t.page.screenshot({ path: path.join(OUT, "dot-chat-" + size[0] + ".png"), fullPage: true });
     await t.page.locator("[data-dot-files]").setInputFiles({ name: "dot.png", mimeType: "image/png", buffer: PNG });
-    await t.page.locator("[data-dot-input]").fill("Какво има на снимката?");
-    await t.page.locator("[data-dot-send]").click();
+    await t.page.locator(".nda-c textarea").fill("Какво има на снимката?");
+    await t.page.locator(".nda-c .snd").click();
     await t.page.locator(".nda-dot-bubble.u .nda-user-thumb").waitFor({ timeout: 8000 });
     await t.page.locator("[data-dot-settings]").click();
     await t.page.getByRole("button", { name: "Изтрий DOT" }).waitFor();
