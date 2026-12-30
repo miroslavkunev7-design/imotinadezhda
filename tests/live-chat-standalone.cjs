@@ -122,7 +122,10 @@ async function attachAndSend(page, file, text) {
   const sub = fs.readFileSync(path.join(root, "mobile/ted/subagents.js"), "utf8");
   assert.match(html, /DeepShark/);
   assert.doesNotMatch(html, /Тед/);
-  assert.match(html, /ash\.js\?v=27chatgpt27-lg51/);
+  assert.match(html, /ash\.js\?v=27chatgpt27-lg52/);
+  const gptSrc = fs.readFileSync(path.join(root, "mobile/ted-chatgpt.mjs"), "utf8");
+  assert.match(gptSrc, /data-act="dot"[\s\S]{0,420}rect x="4.3" y="5.5" width="15.4" height="14.1" rx="6.3"/);
+  assert.doesNotMatch(gptSrc, /data-act="dot"[\s\S]{0,280}circle cx="12" cy="12" r="8"/);
   assert.match(html, /robot-head-128-alpha\.webp/);
   assert.match(html, /robot-head-256-alpha\.webp/);
   assert.doesNotMatch(html, /assets\/dot\/sapphire\/robot-head/);

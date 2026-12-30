@@ -222,6 +222,31 @@ async function openDrawer(page, size) {
     };
   });
   assert.deepEqual(mobileInfo.labels, ["Начало", "Моите DOT", "Повече"]);
+  const mobileDotIco = await mobile.page.evaluate(() => {
+    const home = document.querySelector('.nda-side [data-act="new"] .nda-side-ico svg');
+    const more = document.querySelector('.nda-side [data-act="hub"] .nda-side-ico svg');
+    const dot = document.querySelector('.nda-side [data-act="dot"] .nda-side-ico svg');
+    const box = (el) => el && el.getBoundingClientRect();
+    const style = (el) => el && getComputedStyle(el);
+    return {
+      html: dot && dot.outerHTML,
+      smile: !!(dot && dot.querySelector('circle[cx="12"][cy="12"][r="8"]')),
+      robot: !!(dot && dot.querySelector('rect[rx="6.3"]') && dot.querySelector('circle[cx="3.55"]')),
+      homeStroke: style(home) && style(home).stroke,
+      moreStroke: style(more) && style(more).stroke,
+      dotStroke: style(dot) && style(dot).stroke,
+      homeBox: box(home),
+      moreBox: box(more),
+      dotBox: box(dot),
+      homeWidth: style(home) && style(home).strokeWidth,
+      dotWidth: style(dot) && style(dot).strokeWidth
+    };
+  });
+  assert.ok(mobileDotIco.robot && !mobileDotIco.smile, "mobile Моите DOT still uses the smiley icon");
+  assert.equal(mobileDotIco.dotStroke, mobileDotIco.homeStroke);
+  assert.equal(mobileDotIco.dotStroke, mobileDotIco.moreStroke);
+  assert.equal(Math.round(mobileDotIco.dotBox.width), Math.round(mobileDotIco.homeBox.width));
+  assert.equal(Math.round(mobileDotIco.dotBox.height), Math.round(mobileDotIco.moreBox.height));
   assert.ok(mobileInfo.chats.includes("Закачено") && mobileInfo.chats.includes("Чатове"));
   assert.match(mobileInfo.seeAll, /Вижте всички/);
   assert.match(mobileInfo.neu, /Нов/);
@@ -348,6 +373,28 @@ async function openDrawer(page, size) {
   });
   assert.ok(deskInfo.width > 200, "desktop sidebar width " + deskInfo.width);
   assert.deepEqual(deskInfo.labels, ["Начало", "Моите DOT", "Повече"]);
+  const deskDotIco = await desk.page.evaluate(() => {
+    const home = document.querySelector('.nda-side [data-act="new"] .nda-side-ico svg');
+    const more = document.querySelector('.nda-side [data-act="hub"] .nda-side-ico svg');
+    const dot = document.querySelector('.nda-side [data-act="dot"] .nda-side-ico svg');
+    const box = (el) => el && el.getBoundingClientRect();
+    const style = (el) => el && getComputedStyle(el);
+    return {
+      smile: !!(dot && dot.querySelector('circle[cx="12"][cy="12"][r="8"]')),
+      robot: !!(dot && dot.querySelector('rect[rx="6.3"]') && dot.querySelector('circle[cx="3.55"]')),
+      homeStroke: style(home) && style(home).stroke,
+      moreStroke: style(more) && style(more).stroke,
+      dotStroke: style(dot) && style(dot).stroke,
+      homeBox: box(home),
+      moreBox: box(more),
+      dotBox: box(dot)
+    };
+  });
+  assert.ok(deskDotIco.robot && !deskDotIco.smile, "desktop Моите DOT still uses the smiley icon");
+  assert.equal(deskDotIco.dotStroke, deskDotIco.homeStroke);
+  assert.equal(deskDotIco.dotStroke, deskDotIco.moreStroke);
+  assert.equal(Math.round(deskDotIco.dotBox.width), Math.round(deskDotIco.homeBox.width));
+  assert.equal(Math.round(deskDotIco.dotBox.height), Math.round(deskDotIco.moreBox.height));
   assert.match(String(deskInfo.bg), /linear-gradient\(rgba\(102, 144, 230/);
   await desk.page.screenshot({ path: path.join(OUT, "sidebar-desktop.png") });
   await desk.page.locator('.nda-side [data-act="collapse"]').click();

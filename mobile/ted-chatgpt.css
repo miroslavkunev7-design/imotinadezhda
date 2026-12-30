@@ -14792,3 +14792,10 @@ html body .nda-win.nda-dot-open .nda-dot-welcome {
     max-width: min(72%, 560px) !important;
   }
 }
+
+/* v=27chatgpt27-lg52 — Моите DOT sidebar robot-head matches neighboring line icons */
+html body .nda-win .nda-side-primary-item[data-act="dot"] .nda-side-ico svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+}
