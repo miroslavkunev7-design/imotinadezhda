@@ -188,7 +188,12 @@
   }
   window.NDInquiries = { useHomeActivities:function(promise){if(!loadedAt&&!loading)initialActivities=promise;}, menuItems: menuItems, open: show, more: more, close: hide, card: card, reload: function () { return load(true).then(render); }, mailBadge: function (n) { mailN = n || 0; badge(); render(); }, chatBadge: function (n) { chatN = n || 0; badge(); render(); } };
   // Първо се рисува текущата страница. Отварянето на панела продължава да зарежда веднага.
-  function warmBadges(){setTimeout(function(){load();},700)}
+  function warmBadges(){
+    setTimeout(function(){
+      // The mobile dock has no badge here. The inbox always refreshes on open.
+      if(window.NDRoutes?.current==="chat" || document.querySelector('[data-nav="Запитвания"]')) load();
+    },700);
+  }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded",warmBadges); else warmBadges();
   window.addEventListener("nd-data-changed", function () { loadedAt = 0; initialActivities=null; });
 })();

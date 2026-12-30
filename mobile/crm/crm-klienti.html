@@ -240,46 +240,6 @@ button:active{filter:brightness(.96);transform:translateY(1px)}
   background:linear-gradient(180deg,#fffcf9 0%,#fbefe5 100%);box-shadow:0 3px 8px rgba(140,70,40,.3),0 0 0 1px rgba(231,196,160,.6),0 0 10px rgba(255,230,200,.8),inset 0 -2px 3px rgba(230,190,160,.35);
   font:700 22px/1 var(--cond);color:#3b0a0e}
 .ma svg.i{font-size:42px;color:#7d1222;stroke-width:1.9}
-.mpanel{position:relative;margin:20px 12px 0;border-radius:28px;overflow:hidden;
-  background:linear-gradient(180deg,rgba(255,247,240,.96) 0%,rgba(252,236,222,.95) 100%);border:1.5px solid rgba(255,255,255,.95);
-  box-shadow:0 0 0 1px rgba(226,176,120,.35),0 0 20px rgba(255,236,214,.95),0 10px 22px rgba(120,50,20,.22),inset 0 1px 0 #fff}
-.mribbon{position:absolute;left:-1px;top:-1px;width:702px;height:64px;pointer-events:none}
-.mtitle{position:relative;height:64px;display:flex;align-items:center;gap:26px;padding-left:40px;color:#fff;font:400 38px/1 var(--serif);text-shadow:0 2px 3px rgba(40,0,8,.55)}
-.mtitle svg.i{font-size:42px;color:#fff0dc;stroke-width:1.7}
-.mall{position:absolute;right:36px;top:16px;display:flex;align-items:center;gap:8px;font:700 27px/1 var(--cond);color:#5a0a12}
-.mall svg.i{font-size:28px;stroke-width:2.6}
-.fgrid{display:grid;grid-template-columns:1fr 1fr;gap:14px 13px;padding:14px 16px 18px}
-.fcell{position:relative;height:var(--fh,104px);border-radius:22px;overflow:hidden;text-align:left;
-  background:linear-gradient(180deg,#fffbf7 0%,#fbeee3 100%);border:1.5px solid rgba(255,255,255,.95);
-  box-shadow:0 0 0 1px rgba(226,176,120,.55),0 0 12px rgba(255,226,190,.9),0 5px 12px rgba(120,50,20,.2)}
-.fcell .fp{position:absolute;right:6px;top:6px;bottom:6px;width:44%;border-radius:0 16px 16px 0;background-size:cover;background-position:center;
-  -webkit-mask-image:linear-gradient(90deg,transparent 0%,rgba(0,0,0,.55) 22%,#000 48%);mask-image:linear-gradient(90deg,transparent 0%,rgba(0,0,0,.55) 22%,#000 48%)}
-.fcell .fi{position:absolute;left:20px;top:50%;transform:translateY(-50%);font-size:56px;color:#7b1020}
-.fcell .fi svg.i{stroke-width:1.9}
-.fcell .fl{position:absolute;left:92px;top:22px;font:700 29px/1 var(--cond);color:#6b0a1c}
-.fcell .fv{position:absolute;left:92px;top:58px;right:14px;font:400 28px/1.05 var(--cond);color:#1f1111;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.fcell .pill{display:inline-flex;align-items:center;gap:12px;height:40px;padding:0 20px;border-radius:20px;background:linear-gradient(180deg,#e4f5cb,#cfe9ad);
-  color:#1e4d12;font:700 27px/1 var(--cond);box-shadow:inset 0 0 0 1px rgba(120,170,80,.45);margin-top:-6px}
-.fcell .pill i{width:20px;height:20px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#7de86a,#1e9c1a 70%)}
-.fcell .pill.warn{background:linear-gradient(180deg,#fff1cc,#f7dc9a);color:#6a4300;box-shadow:inset 0 0 0 1px rgba(200,150,60,.45)}
-.fcell .pill.warn i{background:radial-gradient(circle at 35% 30%,#ffd36a,#d18a12 70%)}
-.alist{margin:10px 18px 22px;border-radius:22px;padding:4px 24px;background:linear-gradient(180deg,rgba(255,252,249,.97),rgba(252,240,231,.95));
-  box-shadow:0 2px 6px rgba(140,70,40,.18),0 0 0 1px rgba(231,196,160,.5)}
-.arow{display:flex;align-items:center;height:55px;gap:30px;font:400 22.5px/1 var(--cond);color:#1f1111}
-.arow+.arow{border-top:1.5px solid rgba(120,60,50,.28)}
-.arow svg.i{font-size:36px;color:#7b1020;stroke-width:1.8;margin-left:8px}
-.arow .at{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.arow .tm{white-space:nowrap}
-.knum{display:inline-block;vertical-align:middle;margin-right:8px;padding:2px 9px;border-radius:12px;font:700 .58em/1.3 var(--cond,Arial);color:#fff3dc;background:linear-gradient(180deg,#b42446,#7a0f22 55%,#4f0716);box-shadow:0 0 0 1.5px #edc47a,0 0 8px rgba(255,190,120,.5);text-shadow:none}
-.knum.big{font-size:.5em;padding:4px 14px;margin-right:14px}
-.fcell.wide{grid-column:1/-1}
-.fcell{cursor:pointer}
-.fcell .fed{position:absolute;right:12px;top:10px;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-size:20px;color:#fff3dc;background:linear-gradient(180deg,#b42446,#7a0f22 55%,#4f0716);box-shadow:0 0 0 1.5px #edc47a,0 0 8px rgba(255,190,120,.55);z-index:2}
-.fcell .emp{color:#9a7a6a;font-size:21px;font-style:italic}
-.fcell.editing{box-shadow:0 0 0 2px #e3b25e,0 0 16px rgba(255,214,150,.9)}
-.fcell.editing .fv{top:52px;overflow:visible}
-.fcell .fin{width:calc(100% - 10px);height:44px;border-radius:12px;border:1.5px solid #e3b25e;background:#fffdfa;padding:0 10px;font:400 25px/1 var(--cond);color:#1f1111;position:relative;z-index:3}
-.m-act,.m-notes{isolation:isolate}.m-act::after,.m-notes::after{content:'';position:absolute;right:0;top:0;bottom:0;width:50%;background:url(assets/nd/ph12.jpg) center/cover;opacity:.55;pointer-events:none;z-index:-1;-webkit-mask-image:linear-gradient(270deg,#000 25%,rgba(0,0,0,.55) 60%,transparent 100%);mask-image:linear-gradient(270deg,#000 25%,rgba(0,0,0,.55) 60%,transparent 100%)}.m-notes::after{background-image:url(assets/nd/ph02.jpg)}.m-data{isolation:isolate}.m-data::after{content:'';position:absolute;right:0;top:0;bottom:0;width:50%;background:url(assets/nd/ph17.jpg) center/cover;opacity:.35;pointer-events:none;z-index:-1;-webkit-mask-image:linear-gradient(270deg,#000 25%,rgba(0,0,0,.55) 60%,transparent 100%);mask-image:linear-gradient(270deg,#000 25%,rgba(0,0,0,.55) 60%,transparent 100%)}
 .nstate{position:absolute;right:36px;top:20px;font:700 24px/1 var(--cond);color:#5a0a12}
 .nbox{margin:12px 18px 22px;padding:16px;border-radius:24px;background:linear-gradient(180deg,rgba(255,252,249,.97),rgba(252,240,231,.95));box-shadow:0 2px 6px rgba(140,70,40,.18),0 0 0 1px rgba(231,196,160,.5),0 0 14px rgba(255,226,190,.7)}
 .ntext{display:block;width:100%;box-sizing:border-box;min-height:320px;resize:vertical;border-radius:20px;border:1.5px solid rgba(226,176,120,.85);background:#fffdfa;padding:18px 20px;font:400 27px/1.35 var(--cond);color:#1f1111;outline:none;box-shadow:inset 0 2px 5px rgba(120,50,20,.1)}
@@ -314,14 +274,6 @@ html.desk .mtop .shade{background:linear-gradient(0deg,rgba(60,8,20,.9) 0%,rgba(
 html.desk .m-name{top:540px}
 html.desk .m-phone{top:626px}
 html.desk .m-actions{position:absolute;left:12px;top:762px;width:1000px;padding:0}
-html.desk .m-data{position:absolute;left:1036px;top:12px;width:1000px;margin:0}
-html.desk .m-act{position:absolute;left:12px;top:880px;width:1000px;margin:0}
-html.desk .m-data .fgrid{grid-template-columns:1fr 1fr 1fr}
-html.desk .m-data .fcell .fp{width:34%}
-.fcell .fl,.fcell .fv{z-index:1;text-shadow:0 0 6px #fff8f0,0 0 2px #fff8f0}
-html.desk .m-notes{position:absolute;left:1036px;top:var(--ntop,960px);width:1000px;margin:0}
-html.desk .m-notes .mribbon{width:702px}
-html.desk .m-notes .ntext{min-height:230px;height:max(230px,calc(var(--mcvH,1420px) - var(--ntop,960px) - 230px))}
 @media (hover:hover){button:hover{filter:brightness(1.06)}.ma:hover,.fcell:hover{transform:translateY(-2px);transition:transform .18s}}
 
 body{background:#efc19c}
@@ -329,46 +281,9 @@ body{background:#efc19c}
 .bank-ov.show{opacity:1}.bank-ov[hidden]{display:none}
 .bank-ov iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:transparent}
 
-/* Данни за клиента – one block: main fields + drop-down groups */
-.m-data{isolation:isolate}
-.m-data::after{content:'';position:absolute;right:0;top:0;bottom:0;width:55%;background:url(assets/nd/ph18.jpg) center/cover;opacity:.6;pointer-events:none;z-index:-1;-webkit-mask-image:linear-gradient(270deg,#000 20%,rgba(0,0,0,.5) 60%,transparent 100%);mask-image:linear-gradient(270deg,#000 20%,rgba(0,0,0,.5) 60%,transparent 100%);border-radius:inherit}
-.dgrid{display:block;padding:16px 18px 20px}
-.dmain,.dgb{display:grid;grid-template-columns:1fr 1fr;gap:14px 16px}
-.ditem{display:flex;flex-direction:column;gap:7px;min-width:0;position:relative}
-.ditem.wide{grid-column:1/-1}
-.ditem .dl{display:flex;align-items:center;gap:9px;font:700 24px/1.1 var(--cond);color:#6b0a1c;padding-left:6px;text-shadow:0 0 6px #fff8f0}
-.ditem .dl svg.i{font-size:28px;color:#7b1020;stroke-width:2}
-.din,.dro{box-sizing:border-box;width:100%;height:66px;border-radius:22px;border:1.5px solid rgba(227,178,94,.85);background:linear-gradient(180deg,rgba(255,253,250,.97),rgba(251,239,229,.95));padding:0 20px;font:400 27px/1 var(--cond);color:#1f1111;box-shadow:0 0 10px rgba(255,214,150,.55),inset 0 1px 0 #fff;outline:0;transition:box-shadow .25s,border-color .25s}
-.din::placeholder{color:#9a7a6a;font-style:italic}
-.din:focus{border-color:#d9a95a;box-shadow:0 0 0 2px #edc47a,0 0 16px rgba(255,200,140,.8)}
-.dro{display:flex;align-items:center;color:#4e3a33}
-.dsw{position:relative;display:block}
-.dsw select{appearance:none;-webkit-appearance:none;padding-right:54px;cursor:pointer}
-.dsw svg.i{position:absolute;right:18px;top:50%;transform:translateY(-50%);font-size:26px;color:#7a0f22;pointer-events:none}
-.ditem.saving .din{opacity:.6}
-/* преглед: стойността е изписана с дебел шрифт; клик → полето за редакция */
-.ditem .dvv{display:none}
-.dgrid .ditem.view .din,.dgrid .ditem.view .dsw{display:none}
-.dgrid .ditem.view .dvv{display:flex;align-items:center;min-height:54px;padding:8px 18px;border-radius:20px;font:700 27px/1.2 var(--cond);color:#2b1414;cursor:pointer;background:linear-gradient(180deg,rgba(255,253,250,.6),rgba(251,239,229,.4));box-shadow:inset 0 -1.5px 0 rgba(226,176,120,.65);text-shadow:0 1px 0 #fff;word-break:break-word;transition:box-shadow .2s,background .2s}
-.dgrid .ditem.view .dvv.emp{color:#9a7a6a;font-weight:400;font-style:italic}
-.dgrid .ditem.view .dvv:hover{background:linear-gradient(180deg,rgba(255,253,250,.97),rgba(251,239,229,.95));box-shadow:0 0 0 1.5px rgba(237,196,122,.9),0 0 12px rgba(255,214,160,.8)}
-.dgrid .ditem.view .dvv .pill{font:inherit}
-.ditem.saved .din{border-color:#5fa82a;box-shadow:0 0 0 2px rgba(95,168,42,.6),0 0 14px rgba(120,190,60,.55)}
-.dgrp{margin-top:16px;border-radius:24px;background:rgba(255,252,248,.72);box-shadow:0 0 0 1.5px rgba(227,178,94,.6),0 0 12px rgba(255,226,190,.75)}
-.dgh{display:flex;align-items:center;gap:12px;width:100%;height:76px;padding:0 22px;border:0;background:none;cursor:pointer;font:700 28px/1 Georgia,serif;color:#690608;text-align:left}
-.dgh svg.i{font-size:30px;color:#7b1020;flex:none}
-.dgh span{flex:1;min-width:0}
-.dgh em{font:700 22px/1 var(--cond);font-style:normal;color:#6b0a1c;padding:7px 14px;border-radius:16px;background:linear-gradient(180deg,#fffdf9,#fbefe5);box-shadow:0 0 0 1px rgba(227,178,94,.8)}
-.dgh svg.i:last-child{transition:transform .25s}
-.dgrp.open .dgh svg.i:last-child{transform:rotate(180deg)}
-.dgb{display:none;padding:2px 18px 20px}
-.dgrp.open .dgb{display:grid}
-html.desk .m-data .dmain,html.desk .m-data .dgb{grid-template-columns:1fr 1fr 1fr}
 /* табове в картата: Редактирай / Срещи / Документи / Собственик / Сделка се отварят на мястото на панелите */
 .m-tabhost{margin:18px 12px 0;position:relative}
 html.desk .m-tabhost{position:absolute;left:1036px;top:12px;width:1000px;margin:0}
-.mcv.tab .m-data,.mcv.tab .m-act,.mcv.tab .m-notes{display:none}
-html.desk .mcv.tab .m-act{display:block}
 .ma.on{background:linear-gradient(180deg,#b02a45 0%,#83102a 42%,#5a0719 100%);color:#fff;box-shadow:0 0 0 2px #edc47a,0 0 18px rgba(255,214,160,.9),inset 0 2px 3px rgba(255,170,180,.45)}
 .ma.on svg.i{color:#fff}
 </style>
@@ -451,7 +366,8 @@ html:not(.desk) #canvas .c-filter-reset{min-height:80px;font-size:32px}
 <link rel="stylesheet" href="/mobile/nd-forms.css?v=20261214dw4">
 <link rel="stylesheet" href="/mobile/crm/nd-home-system.css?v=20261215p4">
 <link rel="stylesheet" href="nd-card-base.css?v=20261215nav2">
-<link rel="stylesheet" href="nd-card-client.css?v=20261215nav2">
+<link rel="stylesheet" href="nd-card-property.css?v=20261230m2">
+<link rel="stylesheet" href="nd-card-client.css?v=20261230m2">
 <link rel="stylesheet" href="nd-card-forms.css?v=20261215c1">
 <link rel="stylesheet" href="nd-card-nav.css?v=20261215nav3">
 <link rel="preload" href="crm-router.js?v=20261230m1" as="script">
@@ -459,7 +375,7 @@ html:not(.desk) #canvas .c-filter-reset{min-height:80px;font-size:32px}
 <script defer src="nd-card-nav.js?v=20261230m1"></script>
 <script defer src="nd-detail-controls.js?v=20261215nav2"></script>
 <script defer src="/mobile/nd-head-logo.js?v=20261216a"></script>
-<link rel="stylesheet" href="nd-listing-card.css?v=20261230card12">
+<link rel="stylesheet" href="nd-listing-card.css?v=20261230m2">
 <style>.cgrid>.ndw{min-width:0;width:100%}html:not(.desk) .cgrid>.ndw{width:880px;max-width:90%;margin-inline:auto}
 /* компютър: превърта се цялата страница, не панелът; картите на клиенти – по 3 на ред (малко по-малки) */
 html.desk body #stage#stage #canvas#canvas :is(.flow,.cpanel,.cgrid,.cgrid:not(.off):not([hidden])){height:auto!important;max-height:none!important;overflow:visible!important}
@@ -467,11 +383,11 @@ html.desk body #stage#stage #canvas#canvas .cgrid:not(.off):not([hidden]){grid-t
 /* без панела под картите: стоят направо на фона */
 body #stage#stage #canvas#canvas .flow{background:none!important;box-shadow:none!important;border-color:transparent!important}
 body #stage#stage #canvas#canvas .flow::before,body #stage#stage #canvas#canvas .flow::after{display:none!important}</style>
-<script src="nd-listing-card.js?v=20261230card12"></script>
+<script src="nd-listing-card.js?v=20261230m2"></script>
 <link rel="stylesheet" href="nd-page-scroll.css?v=20261217s10">
 <link rel="stylesheet" href="nd-suite.css?v=20261220s2">
-<link rel="stylesheet" href="nd-record-card.css?v=20261220c1">
-<script defer src="nd-record-card.js?v=20261230m1"></script>
+<link rel="stylesheet" href="nd-record-card.css?v=20261230m2">
+<script defer src="nd-record-card.js?v=20261230m2"></script>
 </head>
 <body class="nd-frame nd-clients nd-all-clients crm-shell crm-collection">
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -693,61 +609,44 @@ body #stage#stage #canvas#canvas .flow::before,body #stage#stage #canvas#canvas 
       </div>
       <div class="m-tabhost" id="m-tabhost" hidden></div>
 
-      <!-- „Основна информация“ + „Предпочитания“ – общ контейнер (display:contents), за да работят редакцията и групите като досега -->
-      <div class="v3-fwrap" id="m-fwrap">
-      <div class="v3-specs dgrid" id="m-specs" aria-label="Накратко"></div>
-      <section class="mpanel m-data" aria-labelledby="m-data-t">
-        <svg class="mribbon" viewBox="0 0 700 64" preserveAspectRatio="none" aria-hidden="true">
-          <path d="M0 0 H 700 C 630 5 590 30 540 48 C 510 58 480 60 430 60 H 0 Z" fill="url(#ribbonFill)"/>
-          <path d="M0 0 H 700 C 630 5 590 30 540 48 C 510 58 480 60 430 60 H 0 Z" fill="url(#satin)" opacity=".45"/>
-          <path d="M700 1 C 630 5 590 30 540 48 C 510 58 480 60 430 60 H 0" fill="none" stroke="url(#gold)" stroke-width="3"/>
-        </svg>
-        <h3 class="mtitle" id="m-data-t"><svg class="i"><use href="#file-text"/></svg>Основна информация<button type="button" class="nc-edit" data-nc-edit="m-fields" aria-label="Редакция на основна информация">Редакция</button></h3>
-        <div class="fgrid" id="m-fields"></div>
-      <section class="m-notes" aria-labelledby="m-notes-t">
-        <svg class="mribbon" viewBox="0 0 700 64" preserveAspectRatio="none" aria-hidden="true">
-          <path d="M0 0 H 700 C 630 5 590 30 540 48 C 510 58 480 60 430 60 H 0 Z" fill="url(#ribbonFill)"/>
-          <path d="M0 0 H 700 C 630 5 590 30 540 48 C 510 58 480 60 430 60 H 0 Z" fill="url(#satin)" opacity=".45"/>
-          <path d="M700 1 C 630 5 590 30 540 48 C 510 58 480 60 430 60 H 0" fill="none" stroke="url(#gold)" stroke-width="3"/>
-        </svg>
-        <h3 class="mtitle" id="m-notes-t"><svg class="i"><use href="#file-pen"/></svg>Бележки<button type="button" class="nc-edit" id="nc-note-edit" aria-controls="m-notes" aria-expanded="false">Редакция</button></h3>
-        <span class="nstate" id="m-nstate" aria-live="polite"></span>
-        <div class="nc-note-text" id="nc-note-text"></div>
-        <div class="nbox" hidden>
-          <textarea id="m-notes" class="ntext" placeholder="Запишете бележка за клиента: разговор, изисквания, договорки, следваща стъпка…" aria-label="Бележки за клиента"></textarea>
-          <div class="nrow">
-            <button type="button" class="nbtn nmic" id="m-nmic" aria-label="Диктувай бележка"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M19 10a7 7 0 0 1-14 0M12 17v5M8 22h8"/></svg><span>Диктувай</span></button>
-            <button type="button" class="nbtn nstamp" id="m-nstamp" aria-label="Добави дата и час"><svg class="i"><use href="#clock"/></svg><span>Дата и час</span></button>
-            <button type="button" class="nbtn nsave" id="m-nsave"><svg class="i"><use href="#save"/></svg><span>Запази бележките</span></button>
+      <div class="lx-low" id="m-fwrap">
+        <div class="lx-ovw lx-panel">
+          <img class="op" src="assets/lux/ov-photo.webp" alt="" decoding="async">
+          <div class="lx-ov" id="mc-right">
+            <section id="mc-overview" aria-labelledby="mc-dt">
+              <h4 class="lx-h" id="mc-dt"><img class="lx-img" src="assets/lux/ic/overview-home.webp" alt="">Основна информация</h4>
+              <p class="lx-desc" id="nc-note-text" role="button" tabindex="0" aria-expanded="false" title="Натиснете за целия текст"></p>
+              <div class="nbox" id="mc-editor" hidden>
+                <textarea id="m-notes" class="ntext" data-nodictate placeholder="Запишете бележка за клиента: разговор, изисквания, договорки, следваща стъпка…" aria-label="Бележки за клиента"></textarea>
+                <span class="nstate" id="m-nstate" aria-live="polite"></span>
+                <div class="nrow">
+                  <button type="button" class="nbtn" id="mc-cancel">Отказ</button>
+                  <button type="button" class="nbtn nmic" id="m-nmic" aria-label="Диктувай бележка"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M19 10a7 7 0 0 1-14 0M12 17v5M8 22h8"/></svg><span>Диктувай</span></button>
+                  <button type="button" class="nbtn nstamp" id="m-nstamp" aria-label="Добави дата и час"><svg class="i"><use href="#clock"/></svg><span>Дата и час</span></button>
+                  <button type="button" class="nbtn nsave" id="m-nsave"><svg class="i"><use href="#save"/></svg><span>Запази бележките</span></button>
+                </div>
+              </div>
+              <div class="lx-grid sec-data" id="mc-grid"></div>
+            </section>
           </div>
         </div>
-      </section>
-      </section>
-      <section class="mpanel m-prefs" aria-labelledby="m-prefs-t">
-        <svg class="mribbon" viewBox="0 0 700 64" preserveAspectRatio="none" aria-hidden="true">
-          <path d="M0 0 H 700 C 630 5 590 30 540 48 C 510 58 480 60 430 60 H 0 Z" fill="url(#ribbonFill)"/>
-          <path d="M0 0 H 700 C 630 5 590 30 540 48 C 510 58 480 60 430 60 H 0 Z" fill="url(#satin)" opacity=".45"/>
-          <path d="M700 1 C 630 5 590 30 540 48 C 510 58 480 60 430 60 H 0" fill="none" stroke="url(#gold)" stroke-width="3"/>
-        </svg>
-        <h3 class="mtitle" id="m-prefs-t"><svg class="i"><use href="#v3-heart"/></svg>Предпочитания<button type="button" class="nc-edit" data-nc-edit="m-prefs" aria-label="Редакция на предпочитания">Редакция</button></h3>
-        <div id="m-prefs"></div>
-      </section>
+        <aside class="lx-side">
+          <section class="lx-pr lx-panel" id="mc-pr" aria-labelledby="mc-prh">
+            <h4 class="lx-h" id="mc-prh"><img class="lx-img" src="assets/lux/ic/pricing-coins.webp" alt="">Бюджет и условия</h4>
+            <div class="lx-rows" id="mc-rows"></div>
+            <button type="button" class="lx-total lx-wine lx-press" id="mc-total" data-edit="budget"><span>Бюджет</span><b></b></button>
+          </section>
+          <section class="lx-qa lx-panel" aria-labelledby="mc-qah">
+            <h4 class="lx-h" id="mc-qah"><img class="lx-img" src="assets/lux/ic/quick-lightning.webp" alt="">Бързи действия</h4>
+            <div class="lx-qgrid">
+              <button type="button" class="lx-q lx-wine lx-press" data-act="Калкулатор"><i class="lx-ic" style="--ic:url(assets/lux/ic/quick-calculator.webp)"></i>Изчисли вноска</button>
+              <button type="button" class="lx-q lx-wine lx-press" id="nc-note-edit" aria-controls="mc-editor" aria-expanded="false"><svg class="i"><use href="#file-pen"/></svg><span>Бележки</span></button>
+              <button type="button" class="lx-q lx-wine lx-press" data-act="Срещи"><svg class="i"><use href="#calendar"/></svg>Срещи</button>
+              <button type="button" class="lx-q lx-wine lx-press" data-act="Банка"><i class="lx-ic" style="--ic:url(assets/lux/ic/quick-bank.webp)"></i>Банка</button>
+            </div>
+          </section>
+        </aside>
       </div>
-
-      <section class="mpanel m-act" aria-labelledby="m-act-t">
-        <svg class="mribbon" viewBox="0 0 700 64" preserveAspectRatio="none" aria-hidden="true">
-          <path d="M0 0 H 700 C 630 5 590 30 540 48 C 510 58 480 60 430 60 H 0 Z" fill="url(#ribbonFill)"/>
-          <path d="M0 0 H 700 C 630 5 590 30 540 48 C 510 58 480 60 430 60 H 0 Z" fill="url(#satin)" opacity=".45"/>
-          <path d="M700 1 C 630 5 590 30 540 48 C 510 58 480 60 430 60 H 0" fill="none" stroke="url(#gold)" stroke-width="3"/>
-        </svg>
-        <h3 class="mtitle" id="m-act-t"><svg class="i"><use href="#clock"/></svg>Последна активност</h3>
-        <button class="mall" data-act="Всички активности">Виж всички<svg class="i"><use href="#chev-r"/></svg></button>
-        <div class="alist" id="m-acts"></div>
-      </section>
-
-
-
-
     </div>
   </div>
 </section>
@@ -761,7 +660,7 @@ body #stage#stage #canvas#canvas .flow::before,body #stage#stage #canvas#canvas 
 <script src="crm-lux.js?v=20261230m1"></script>
 <script src="crm-global.js?v=20261230m1"></script>
 <script src="crm-push.js"></script>
-<script src="crm-inquiries.js?v=20261230m1"></script>
+<script src="crm-inquiries.js?v=20261230m2"></script>
 <script src="crm-chatheads.js"></script>
 <script src="crm-dictate.js?v=20261215nav3"></script>
 <script src="/mobile/ash.js?v=27chatgpt27-lg53"></script>
@@ -774,7 +673,7 @@ body #stage#stage #canvas#canvas .flow::before,body #stage#stage #canvas#canvas 
 <script src="nd-records.js?v=20261215nav3"></script>
 <script src="ted-core.js?v=20261214dw3"></script>
 <script src="ted-ui.js?v=20261214dw6"></script>
-<script src="crm-klienti-tabs.js?v=20261217dk1"></script>
+<script src="crm-klienti-tabs.js?v=20261230m2"></script>
 <script src="crm-doclists.js?v=20261230m1"></script>
 <script src="nd-photo-mark.js?v=20261215nav3"></script>
 <script src="crm-scan.js?v=20261230safe2"></script>
@@ -788,21 +687,20 @@ body #stage#stage #canvas#canvas .flow::before,body #stage#stage #canvas#canvas 
   var today=new Date();
   function d(offset){var x=new Date(today);x.setDate(x.getDate()-offset);return ('0'+x.getDate()).slice(-2)+'.'+('0'+(x.getMonth()+1)).slice(-2)+'.'+x.getFullYear()}
   /* ---------- real clients (Supabase via crm-data.js) ---------- */
-  var clients=[],ACTS={},clientState='loading';
+  var clients=[],clientState='loading';
   function daysAgo(t){var x=new Date(t);if(isNaN(x))return 999;var a=new Date(today);a.setHours(0,0,0,0);x.setHours(0,0,0,0);return Math.max(0,Math.round((a-x)/864e5))}
-  function when(t){var x=new Date(t);if(isNaN(x))return '';var n=daysAgo(t),hm=('0'+x.getHours()).slice(-2)+':'+('0'+x.getMinutes()).slice(-2);return (n===0?'днес':n===1?'вчера':d(n))+', '+hm}
   function prep(){
     clients.forEach(function(c,i){
+      c._stored=Object.assign({},c._stored||c);
       c.cat=c.cat==='rent'?'rent':'sales';c.name=c.name||'';c.phone=c.phone||'';c.type=c.type||'';c.city=c.city||'';c.hood=c.hood||'';
       c.budget=c.budget==null||c.budget===''?null:Number(c.budget);
       var last=c.contact_at||c._updated||c._created;c.days=daysAgo(last);c.contact=last?d(c.days)+' г.':'—';c.order=i;
-      c.acts=(ACTS[c.id]||[]).slice(0,3).map(function(a){return [a.icon||'clock',a.text||'',when(a.at)]});
     });
   }
-  var money=function(n){return new Intl.NumberFormat('fr-FR').format(n).replace(/ | /g,' ')};
+  var amountFormat=new Intl.NumberFormat('fr-FR');
+  var money=function(n){return amountFormat.format(n).replace(/ | /g,' ')};
   var budget=function(c){return c.budget==null||isNaN(c.budget)?'—':'до '+money(c.budget)+' €'+(c.cat==='rent'?' / мес.':'')};
   var esc=function(s){return String(s).replace(/[&<>"']/g,function(m){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]})};
-  var img=function(n){return (window.IMG&&window.IMG[n])||('assets/'+n)};
   var ic=function(n){return '<svg class="i"><use href="#'+n+'"/></svg>'};
 
   /* ---------- layout scaling ---------- */
@@ -894,28 +792,15 @@ body #stage#stage #canvas#canvas .flow::before,body #stage#stage #canvas#canvas 
       onDelete:function(){MOREK[cat]=null;btn.classList.remove('set');done()}});
     var del=document.querySelector('#nd-f-del span');if(del)del.textContent='Изчисти'}
   /* Вариант 3: всяка карта на клиент – различна HD снимка, която прелива отдясно (стабилна за клиента по К#) */
-  var CPICS=['ph18','ph09','ph17','ph13','ph07','ph12','ph11','ph01','ph15','ph06','ph16','ph08','ph03','ph04','ph20','ph10'];
-  function cardPic(c){var n=parseInt(c.num,10);if(isNaN(n))n=c.order||0;return img('nd/'+CPICS[Math.abs(n)%CPICS.length]+'.jpg')}
-  /* Карта на клиент = новата карта (nd-listing-card.js). Снимката е стабилна за клиента по К#. */
   function clientRec(c){
     var rent=c.cat==='rent',has=function(v){return v!=null&&String(v).trim()!==''&&v!=='—'&&v!=='-'},rooms=parseInt(c.rooms,10);
     var facts=[has(c.type)?{icon:'home',text:c.type}:null,rooms>0?{icon:'stat-rooms-icon',text:rooms+(rooms===1?' стая':' стаи')}:null,
       has(c.phone)?{icon:'phone',text:c.phone}:null,{icon:rent?'key':'tag',text:rent?'Наема':'Купува'}].filter(Boolean);
     return {id:c.id,title:c.name||'Без име',location:[c.city,c.hood].filter(has).join(', '),label:has(c.status)?c.status:(rent?'Наем':'Продажба'),
       price:c.budget!=null&&!isNaN(c.budget)?budget(c):'',num:has(c.num)?c.num:'',facts:facts,
-      photos:[{id:c.id+'-p',url:c.photo||cardPic(c),title:c.name||''}],favorite:null,variant:'sofia'};
+      photos:[{id:c.id+'-p',url:c.photo||'assets/card-clients.webp',title:c.name||''}],favorite:null,variant:'sofia'};
   }
-  function cardHtml(c){return window.NDListingCard.wrap(clientRec(c))}
 
-  function ndRows(list){return list.map(function(r){var v=r[1];if(v===true)v='Да';else if(v===false||v==null)v='';v=String(v).trim();return [r[0],/^(null|undefined|—|-|NaN)$/i.test(v)?'':v]}).filter(function(r){return r[1]})}
-  function ndOpenFile(path){if(!path)return;var w=window.open('','_blank');ND.fileUrl(path).then(function(u){if(w)w.location=u;else location.href=u}).catch(function(){if(w)w.close()})}
-  function clientPanel(id){var c=clients.filter(function(x){return String(x.id)===String(id)})[0];if(!c)return null;
-    return {openLabel:'Отвори досието на клиента',tabs:[
-      {label:'Търси',rows:ndRows([['Търси',c.cat==='rent'?'Наем':'Покупка'],['Вид имот',c.type],['Стаи – поне',parseInt(c.rooms,10)>0?c.rooms:''],['Площ от',parseFloat(c.areaMin)>0?c.areaMin+' м²':''],['Град',c.city],['Квартал',c.hood],['Бюджет',c.budget!=null&&!isNaN(c.budget)?budget(c):''],['Етаж',c.floorPref],['Плащане',c.payment],['Срок',c.timeframe],['Задължително да има',c.must]])},
-      {label:'Описание',text:String(c.notes||'').trim()},
-      {label:'Статус',rows:ndRows([['Статус',c.status],['Приоритет',c.priority],['Следващ контакт',c.nextContact],['Последен контакт',c.contact],['Източник',c.source]])},
-      {label:'Контакти',rows:ndRows([['Телефон',c.phone],['Имейл',c.email],['Клиент','К#'+(c.num||'')]])},
-      {label:'Активност',rows:(c.acts||[]).map(function(a){return [a[2]||'',a[1]||'']}).filter(function(r){return r[1]})}]}}
   var sorts=[['new','Най-нови'],['name','Име (А–Я)'],['asc','Бюджет: възходящо'],['desc','Бюджет: низходящо']];
   function fillSelect(sel,opts,val){sel.innerHTML=opts.map(function(o){var v=Array.isArray(o)?o[0]:o,t=Array.isArray(o)?o[1]:o;return '<option value="'+esc(v)+'"'+(v===val?' selected':'')+'>'+esc(t)+'</option>'}).join('')}
   function showVal(sel){var l=sel.closest('.fld');l.querySelector('.val').textContent=sel.options[sel.selectedIndex]?sel.options[sel.selectedIndex].text:''}
@@ -928,7 +813,7 @@ body #stage#stage #canvas#canvas .flow::before,body #stage#stage #canvas#canvas 
     function showFilters(open){panel.hidden=!open;toggle.setAttribute('aria-expanded',String(open))}
     toggle.addEventListener('click',function(){showFilters(panel.hidden)});
     panel.addEventListener('keydown',function(e){if(e.key==='Escape'){e.preventDefault();e.stopPropagation();showFilters(false);toggle.focus()}});
-    var uniq=function(a){return a.filter(function(v,i){return a.indexOf(v)===i})};
+    var uniq=function(a){return Array.from(new Set(a))};
     var PLC=window.NDPlaces||{cities:[],PLACES:{}};   /* full lists of our territories + anything found in the data */
     fillSelect(city,[ALLC].concat(uniq(PLC.cities.concat(mine.map(function(c){return c.city})).filter(Boolean))),ALLC);
     function hoods(){var cs=city.value,base=cs===ALLC?[].concat.apply([],PLC.cities.map(function(x){return PLC.PLACES[x]})):(PLC.PLACES[cs]||[]);
@@ -944,8 +829,11 @@ body #stage#stage #canvas#canvas .flow::before,body #stage#stage #canvas#canvas 
     }
     resetClientFilters.push(function(){reset(true)});
     panelReset.addEventListener('click',reset);
+    var lastResults;
     function render(){
-      var s=q.value.trim().toLocaleLowerCase('bg'),digits=s.replace(/\D/g,'');
+      var s=q.value.trim().toLocaleLowerCase('bg'),digits=/^[+()\d .-]+$/.test(s)?s.replace(/\D/g,''):'';
+      var km=/^(?:к|k)?#?(\d+)$/.exec(s.replace(/\s+/g,''));
+      var dueToday=new Date().toLocaleDateString('sv-SE');
       var X=MOREK[cat],count=[s,city.value!==ALLC,hood.value!==ALLH,type.value!==ALLT,sort.value!=='new'].filter(Boolean).length;
       if(X)count+=Object.values(X).filter(function(v){return v!=null&&v!==false&&v!==''}).length;
       filterCount.textContent=count;filterCount.hidden=!count;panelReset.hidden=!count;
@@ -957,15 +845,23 @@ body #stage#stage #canvas#canvas .flow::before,body #stage#stage #canvas#canvas 
         if(X){if(X.priority&&c.priority!==X.priority)return false;if(X.payment&&c.payment!==X.payment)return false;if(X.timeframe&&c.timeframe!==X.timeframe)return false;
           if(X.status&&c.status!==X.status)return false;if(X.source&&c.source!==X.source)return false;if(X.rooms!=null&&!(+c.rooms>=X.rooms))return false;
           if(X.bmin!=null&&!(c.budget>=X.bmin))return false;if(X.bmax!=null&&!(c.budget<=X.bmax))return false;
-          if(X.due&&!(c.nextContact&&c.nextContact<=new Date().toLocaleDateString("sv-SE")))return false}
-        var km=/^(?:к|k)?#?(\d+)$/.exec(s.replace(/\s+/g,''));
+          if(X.due&&!(c.nextContact&&c.nextContact<=dueToday))return false}
         if(km&&/[#кk]/.test(s)){if(String(c.num)!==km[1])return false}
         else if(s&&c.name.toLocaleLowerCase('bg').indexOf(s)<0&&!(digits&&c.phone.replace(/\D/g,'').indexOf(digits)>=0)&&!(digits&&String(c.num)===digits&&digits.length<4))return false;
         return true});
       list.sort(function(a,b){return sort.value==='name'?a.name.localeCompare(b.name,'bg'):sort.value==='asc'?a.budget-b.budget:sort.value==='desc'?b.budget-a.budget:a.days-b.days||a.order-b.order});
       var cn=document.getElementById('cnt-'+cat);if(cn)cn.textContent=clientState==='ready'?'('+list.length+')':'';
-      if(list.length){grid.innerHTML=list.map(cardHtml).join('');window.NDListingCard.mount(grid,list.map(clientRec),{open:function(id,el){open(id,el)}})}
-      else if(clientState==='loading')grid.innerHTML='<div class="empty" role="status">Зареждане на клиентите…</div>';
+      if(list.length && lastResults && list.length===lastResults.length &&
+         list.every(function(c,i){return c===lastResults[i]}))return;
+      lastResults=list;
+      if(list.length){
+        var batch=NDListingCard.batches(grid,clientRec,{open:open});
+        grid.innerHTML=batch.html(list);
+        batch.mount();
+        return;
+      }
+      NDListingCard.cleanup(grid);
+      if(clientState==='loading')grid.innerHTML='<div class="empty" role="status">Зареждане на клиентите…</div>';
       else if(clientState==='error')grid.innerHTML='<div class="empty" role="status">Клиентите не се заредиха.<br><button type="button" data-reload>Презареди</button></div>';
       else grid.innerHTML=count?'<div class="empty">Няма клиенти по избраните критерии.<br><button type="button" data-reset>Изчисти филтрите</button></div>'
         :'<div class="empty">Все още няма клиенти в този раздел.</div>';
@@ -974,11 +870,12 @@ body #stage#stage #canvas#canvas .flow::before,body #stage#stage #canvas#canvas 
     document.querySelector('.nd-find-person').appendChild(label);
     q.placeholder='Име, телефон или номер на клиент';
     q.setAttribute('aria-label',q.placeholder);
+    searchResults[cat]=render;
     q.addEventListener('input',function(){
-      render();
       var other=cat==='sales'?'rent':'sales';
       document.getElementById('q-'+other).value=q.value;
-      if(REF[other])REF[other]();
+      clearTimeout(searchTimer);
+      searchTimer=setTimeout(function(){searchResults.sales();searchResults.rent()},100);
     });
     city.addEventListener('change',function(){showVal(city);hoods();render()});   /* changing the city clears the district */
     [hood,type,sort].forEach(function(s){s.addEventListener('change',function(){showVal(s);render()})});
@@ -987,85 +884,32 @@ body #stage#stage #canvas#canvas .flow::before,body #stage#stage #canvas#canvas 
       if(e.target.closest('[data-reload]')){location.reload();return}
     });
     render();
-    REF[cat]=function(){mine=clients.filter(function(c){return c.cat===cat});var cv=city.value;fillSelect(city,[ALLC].concat(uniq(PLC.cities.concat(mine.map(function(c){return c.city})).filter(Boolean))),ALLC);if([].some.call(city.options,function(o){return o.value===cv}))city.value=cv;showVal(city);var hv=hood.value;hoods();if([].some.call(hood.options,function(o){return o.value===hv}))hood.value=hv;showVal(hood);render()};
+    REF[cat]=function(){lastResults=null;mine=clients.filter(function(c){return c.cat===cat});var cv=city.value;fillSelect(city,[ALLC].concat(uniq(PLC.cities.concat(mine.map(function(c){return c.city})).filter(Boolean))),ALLC);if([].some.call(city.options,function(o){return o.value===cv}))city.value=cv;showVal(city);var hv=hood.value;hoods();if([].some.call(hood.options,function(o){return o.value===hv}))hood.value=hv;showVal(hood);render()};
   }
-  var REF={};
+  var REF={},searchResults={},searchTimer;
 
   /* ---------- client card window ---------- */
   var lastFocus=null,full=false;
-  function field(icon,label,value,pic,h,raw){
-    return '<div class="fcell" style="--fh:'+h+'px"><span class="fp" style="background-image:url('+img(pic)+')"></span>'+
-      '<span class="fi">'+ic(icon)+'</span><span class="fl">'+label+'</span><span class="fv">'+(raw?value:esc(value==null||value===''||/^undefined|, undefined$/.test(String(value))?'—':value))+'</span></div>'}
-  /* editable "Данни за клиента": tap a cell to change it, saved straight to the database */
-  var FDEF=[
-    ['phone','phone','Телефон','field-id.webp','tel'],['email','mail','Имейл','field-email.webp','email'],
-    ['egn','id-card','ЕГН','field-id.webp','text'],['cat','tag','Търси','field-home.webp','sel',[['sales','Покупка'],['rent','Наем']]],
-    ['type','house','Вид имот','field-home.webp','sel','TYPES'],['city','pin','Град','field-shumen.webp','text','city'],
-    ['hood','map-pin-house','Квартал','field-location.webp','text','hood'],['budget','coins','Бюджет','field-budget.webp','num'],
-    ['rooms','bed-double','Стаи – поне','nd/ph05.jpg','num'],['areaMin','m2','Площ от м²','nd/ph03.jpg','num'],
-    ['floorPref','building-2','Етаж','nd/ph09.jpg','sel','FLOORP'],['payment','coins','Плащане','field-budget.webp','sel','PAY'],
-    ['timeframe','clock','Срок','field-calendar.webp','sel','TIMEF'],['priority','star','Приоритет','field-status.webp','sel','PRIO'],
-    ['contactPref','mail','Връзка чрез','field-email.webp','sel','CONTACT'],['nextContact','calendar-check','Следващ контакт','field-calendar.webp','date'],
-    ['leadType','tag','Тип','field-source.webp','sel',[['','—'],['Търси','Търси'],['Продава се','Продава се']]],['status','users','Статус','field-status.webp','sel','STATUSES'],['source','tag','Източник','field-source.webp','sel','SOURCES'],
-    ['contact','calendar','Дата на контакт','field-calendar.webp','ro'],['must','star','Задължително да има','field-notes.webp','text',null,true]];
-  function fval(c,d){var k=d[0],v=c[k];
-    if(k==='cat')return v==='rent'?'Наем':'Покупка';
-    if(k==='budget')return budget(c);
-    if(k==='status')return v==='Активен'?'<span class="pill"><i></i>'+esc(v)+'</span>':(v?'<span class="pill warn"><i></i>'+esc(v)+'</span>':'—');
-    if(k==='nextContact'&&v){var p=String(v).split('-');return esc(p[2]+'.'+p[1]+'.'+p[0])}
-    if(k==='egn'&&v)return esc(String(v).replace(/^(\d{0,6})/,function(m){return m.replace(/\d/g,'*')}));
-    if((k==='rooms'||k==='areaMin')&&v)return esc(v+(k==='areaMin'?' м²':''));
-    return v==null||v===''?'<span class="emp">+ добави</span>':esc(v)}
-  /* "Данни за клиента": one block – the main fields always open, the rest in drop-down groups; every change is saved at once */
-  var FSPECS=['budget','status','cat','type','city','hood'];
-  var FMAIN=['phone','email','source','contact'];
-  var FGRP=[['Изисквания към имота','house',['rooms','areaMin','floorPref','must']],['Плащане и срокове','coins',['payment','timeframe','priority','nextContact']],['Връзка и данни','mail',['contactPref','leadType','egn']]];
-  var fOpen={};
-  function fdef(k){return FDEF.filter(function(d){return d[0]===k})[0]}
-  function fctl(c,d){var k=d[0],T=window.NDKTabs,O=(T&&T.OPTS)||{},v=c[k]==null?'':c[k];
-    var opts=Array.isArray(d[5])?d[5]:(O[d[5]]||null);
-    if(d[4]==='ro')return '<span class="dro">'+fval(c,d)+'</span>';
-    if(d[4]==='sel'&&opts){var has=opts.some(function(o){return String(Array.isArray(o)?o[0]:o)===String(v)});
-      return '<span class="dsw"><select class="din" data-k="'+k+'">'+(has?'':'<option value="'+esc(v)+'" selected>'+esc(v||'— избери —')+'</option>')+opts.map(function(o){var ov=Array.isArray(o)?o[0]:o,ot=Array.isArray(o)?o[1]:(o||'—');return '<option value="'+esc(ov)+'"'+(String(ov)===String(v)?' selected':'')+'>'+esc(ot)+'</option>'}).join('')+'</select>'+ic('chev-d')+'</span>'}
-    var ty=d[4]==='num'?'number':d[4]==='date'?'date':d[4]==='tel'?'tel':d[4]==='email'?'email':'text',lst=d[5]==='city'?' list="fl-cities"':d[5]==='hood'?' list="fl-hoods"':'';
-    var shown=k==='egn'&&v?String(v).replace(/^(\d{0,6})/,function(m){return m.replace(/\d/g,'*')}):v;
-    return '<input class="din" data-k="'+k+'" type="'+ty+'"'+(ty==='number'?' inputmode="decimal"':'')+lst+' value="'+esc(shown)+'" placeholder="+ добави"'+(k==='egn'?' data-mask="1"':'')+'>'}
-  function fvv(c,d){var v=c[d[0]];if(d[4]==='sel'){var T=window.NDKTabs,O=(T&&T.OPTS)||{},opts=Array.isArray(d[5])?d[5]:(O[d[5]]||[]);var o=opts.filter(function(x){return String(Array.isArray(x)?x[0]:x)===String(v==null?'':v)})[0];var t=o?(Array.isArray(o)?o[1]:o):(v||'');return t&&t!=='—'?esc(t):''}
-    var t=fval(c,d);return /class="emp"/.test(t)?'':t}
-  function fitem(c,k){var d=fdef(k);if(!d)return '';var ro=d[4]==='ro',vv=ro?'':fvv(c,d);return '<label class="ditem'+(d[6]?' wide':'')+(ro?'':' view')+'" data-fk="'+esc(k)+'"><span class="dl">'+ic(d[1])+esc(d[2])+'</span>'+fctl(c,d)+(ro?'':'<span class="dvv'+(vv?'':' emp')+'">'+(vv||'+ добави')+'</span>')+'</label>'}
-  function fdl(c){var P=window.NDPlaces;if(!P)return '';return '<datalist id="fl-cities">'+P.cities.map(function(n){return '<option value="'+esc(n)+'">'}).join('')+'</datalist><datalist id="fl-hoods">'+(P.PLACES[P.city(c.city)]||[]).map(function(n){return '<option value="'+esc(n)+'">'}).join('')+'</datalist>'}
-  function filled(c,ks){return ks.filter(function(k){return c[k]!=null&&c[k]!==''}).length}
-  function renderFields(c){var box=document.getElementById('m-fields'),pf=document.getElementById('m-prefs');box.className=pf.className='dgrid';
-    document.getElementById('m-specs').innerHTML=FSPECS.map(function(k){return fitem(c,k)}).join('');
-    box.innerHTML='<div class="dmain">'+FMAIN.map(function(k){return fitem(c,k)}).join('')+'</div>'+fdl(c);
-    pf.innerHTML=FGRP.map(function(g,i){var on=!!fOpen[i];return '<div class="dgrp'+(on?' open':'')+'" data-g="'+i+'"><button type="button" class="dgh" aria-expanded="'+on+'">'+ic(g[1])+'<span>'+esc(g[0])+'</span><em>'+filled(c,g[2])+' / '+g[2].length+'</em>'+ic('chev-d')+'</button><div class="dgb">'+g[2].map(function(k){return fitem(c,k)}).join('')+'</div></div>'}).join('')}
+  // Един изглед на данните. Всяко поле отвежда към същата проверявана форма.
+  function renderFields(c){
+    win.clientFacts={
+      cat:c.cat==='rent'?'Наем':'Покупка', type:c.type, city:c.city, hood:c.hood,
+      rooms:c.rooms,area:c.areaMin?c.areaMin+' м²':'',budget:budget(c),status:c.status
+    };
+    function tile(key,icon,label,value){
+      return '<button type="button" class="lx-cell lx-tile" data-edit="'+key+'">'+ic(icon)+
+        '<div><span>'+label+'</span><b>'+esc(value||'—')+'</b></div></button>'
+    }
+    function row(label,value){
+      return '<div class="lx-row"><span>'+label+'</span><b>'+esc(value||'—')+'</b></div>'
+    }
+    document.getElementById('mc-grid').innerHTML=tile('phone','phone','Телефон',c.phone)+
+      tile('source','tag','Източник',c.source)+tile('mail','mail','Имейл',c.email);
+    document.getElementById('mc-rows').innerHTML=row('Плащане',c.payment)+row('Срок',c.timeframe)+row('Дата на контакт',c.contact);
+    win.querySelector('#mc-total b').textContent=budget(c);
+  }
   var DHi=0;   /* височината на картата без отворен таб – по нея се мащабира прозорецът */
   function relayout(){if(!desk)return;requestAnimationFrame(function(){if(!desk)return;mcv.style.height='auto';DH=Math.max(700,mcv.offsetHeight);if(!mcv.classList.contains('tab'))DHi=DH;fitModal()})}
-  /* both blocks (#m-fields + #m-prefs) live in #m-fwrap, so the same handlers edit and save every field */
-  var mf=document.getElementById('m-fwrap');
-  mf.addEventListener('click',function(e){var h=e.target.closest('.dgh');if(!h)return;var g=h.parentNode,i=g.getAttribute('data-g');fOpen[i]=!fOpen[i];g.classList.toggle('open',fOpen[i]);h.setAttribute('aria-expanded',String(fOpen[i]));relayout()});
-  mf.addEventListener('focusin',function(e){var t=e.target;if(t.dataset&&t.dataset.mask){var c=clients.filter(function(x){return x.id===win.dataset.id})[0];if(c)t.value=c.egn||''}});
-  function fsave(t){var c=clients.filter(function(x){return x.id===win.dataset.id})[0];if(!c||!t.dataset||!t.dataset.k)return;
-    var k=t.dataset.k,d=fdef(k),nv=t.value.trim(),old=c[k]==null?'':c[k];
-    if(d[4]==='num')nv=nv===''?null:Number(nv.replace(/\s/g,'').replace(',','.'));
-    if(String(nv==null?'':nv)===String(old)){if(t.dataset.mask)t.value=fctlMask(old);return}
-    if(k==='phone'&&!nv){say('Телефонът е задължителен');t.value=old;return}
-    var patch={};patch[k]=nv;t.closest('.ditem').classList.add('saving');
-    window.NDKTabs.saveField(c,patch).then(function(){var it=t.closest('.ditem');if(it){it.classList.remove('saving');it.classList.add('saved');setTimeout(function(){it.classList.remove('saved')},1200);toView(it)}say('Записано: '+d[2]);
-      if(k==='phone')setPhone(c);
-      if(k==='priority')profInfo(c);
-      if(k==='cat')toView(mf.querySelector('[data-fk=budget]'));
-      if(k==='city'||k==='hood'){var hi=mf.querySelector('[data-k="hood"]'),ci=mf.querySelector('[data-k="city"]');if(ci)ci.value=c.city||'';if(hi)hi.value=c.hood||'';if(hi&&k==='city')toView(hi.closest('.ditem'));var dl=document.getElementById('fl-hoods'),P=window.NDPlaces;if(dl&&P)dl.innerHTML=(P.PLACES[P.city(c.city)]||[]).map(function(n){return '<option value="'+esc(n)+'">'}).join('')}
-      if(t.dataset.mask)t.value=fctlMask(c.egn);
-      var g=t.closest('.dgrp');if(g){var gi=+g.getAttribute('data-g');g.querySelector('.dgh em').textContent=filled(c,FGRP[gi][2])+' / '+FGRP[gi][2].length}
-    }).catch(function(er){t.closest('.ditem').classList.remove('saving');say('Грешка: '+((er&&er.message)||er))})}
-  function fctlMask(v){return v?String(v).replace(/^(\d{0,6})/,function(m){return m.replace(/\d/g,'*')}):''}
-  mf.addEventListener('click',function(e){var v=e.target.closest('.dvv');if(!v)return;e.preventDefault();var it=v.closest('.ditem');it.classList.remove('view');var c0=it.querySelector('.din');if(c0){if(!matchMedia('(pointer:coarse)').matches)setTimeout(function(){c0.focus({preventScroll:true})},20);else c0.focus()}});
-  function toView(it){var c=clients.filter(function(x){return x.id===win.dataset.id})[0];if(!c||!it)return;var d=fdef(it.getAttribute('data-fk'));if(!d)return;var vv=it.querySelector('.dvv');if(!vv)return;var t=fvv(c,d);vv.innerHTML=t||'+ добави';vv.classList.toggle('emp',!t);it.classList.add('view')}
-  mf.addEventListener('focusout',function(e){var t=e.target;if(!t.matches||!t.matches('.din'))return;var it=t.closest('.ditem');setTimeout(function(){if(it&&!it.contains(document.activeElement)&&!it.classList.contains('saving'))toView(it)},120)});
-  mf.addEventListener('change',function(e){if(e.target.matches('.din'))fsave(e.target)});
-  mf.addEventListener('keydown',function(e){if(e.key==='Enter'&&e.target.matches('input.din')){e.preventDefault();e.target.blur()}});
-  mf.addEventListener('focusout',function(e){var t=e.target;if(t.dataset&&t.dataset.mask){var c=clients.filter(function(x){return x.id===win.dataset.id})[0];setTimeout(function(){if(document.activeElement!==t&&c&&String(t.value)===String(c.egn||''))t.value=fctlMask(c.egn)},50)}});
   /* Вариант 3 – профилен ред: инициали, телефон (tel / WhatsApp / Viber), статус и мета */
   function initials(n){var w=String(n||'').trim().split(/\s+/).filter(function(x){return x.length>1});if(!w.length)w=[String(n||'?').trim()||'?'];return (w[0].charAt(0)+(w.length>1?w[w.length-1].charAt(0):'')).toUpperCase()}
   function intl(p){var x=String(p||'').replace(/[^\d+]/g,'');if(!x)return '';if(x.charAt(0)==='+')return x.slice(1);if(x.slice(0,2)==='00')return x.slice(2);if(x.charAt(0)==='0')return '359'+x.slice(1);return x}
@@ -1077,42 +921,72 @@ body #stage#stage #canvas#canvas .flow::before,body #stage#stage #canvas#canvas 
     document.getElementById('m-chips').innerHTML=c.priority?'<span class="v3-chip gold">'+ic('star')+esc(c.priority)+'</span>':'';
     document.getElementById('m-meta').textContent=cr&&!isNaN(cr)?'Регистриран на '+cr.toLocaleDateString('bg-BG'):'';
   }
-  var noteEditor=document.querySelector('#mwin .m-notes .nbox');
-  var noteEdit=document.getElementById('nc-note-edit');
+  var noteEditor=document.getElementById('mc-editor');
+  var preview=document.getElementById('nc-note-text'),noteEdit=document.getElementById('nc-note-edit');
+  var notes=document.getElementById('m-notes');
+  function expandNote(expanded){
+    preview.classList.toggle('all',expanded);
+    preview.setAttribute('aria-expanded',String(expanded));
+    preview.title=expanded?'Свий текста':'Натиснете за целия текст';
+  }
   function noteMode(editing){
-    var field=document.getElementById('m-notes'),output=document.getElementById('nc-note-text');
-    output.textContent=field.value.trim()||'Няма добавени бележки.';
-    output.hidden=editing;
+    preview.textContent=notes.value.trim()||'Добави бележка…';
+    preview.hidden=editing;expandNote(false);
     noteEditor.hidden=!editing;
     noteEdit.setAttribute('aria-expanded',String(editing));
-    noteEdit.textContent=editing?'Преглед':'Редакция';
-    if(editing)field.focus();
-  }
-  noteEdit.addEventListener('click',function(){
-    var t=document.getElementById('m-notes');
-    if(!noteEditor.hidden && (t.value!==t.dataset.orig || win.querySelector('#m-nsave:disabled,#m-nmic.rec'))){
-      say('Запазете промените в бележките.');t.focus();return
+    noteEdit.querySelector('span').textContent=editing?'Към бележката':'Бележки';
+    if(editing){
+      notes.focus({preventScroll:true});
+      notes.scrollIntoView({block:'center'});
     }
-    noteMode(noteEditor.hidden);relayout()
+    relayout();
+  }
+  preview.addEventListener('click',function(){
+    if(!notes.value.trim()){noteMode(true);return}
+    expandNote(!preview.classList.contains('all'));relayout()
   });
-  // Същият редактор на клиента, без допълнителен запис или дублирани полета.
-  mf.addEventListener('click',function(e){
-    var b=e.target.closest('[data-nc-edit]');if(!b)return;
-    var box=document.getElementById(b.dataset.ncEdit);
-    var head=box.querySelector('.dgh');
-    if(head&&!box.querySelector('.dgrp.open'))head.click();
-    var field=box.querySelector('.dgrp.open .view .dvv,.dmain .view .dvv');
-    if(field)field.click();
+  preview.addEventListener('keydown',function(e){
+    if(e.key===' '||e.key==='Enter'){e.preventDefault();preview.click()}
   });
+  noteEdit.addEventListener('click',function(){
+    if(tabActive){if(!canLeaveClient())return;tabOff()}
+    noteMode(true)
+  });
+  document.getElementById('mc-cancel').addEventListener('click',function(){
+    if(win.querySelector('#m-nsave:disabled,#m-nmic.rec,#m-nmic:disabled'))return;
+    notes.value=notes.dataset.orig||'';
+    document.getElementById('m-nstate').textContent='';
+    noteMode(false);preview.focus({preventScroll:true});
+  });
+  notes.addEventListener('notes-saved',function(){noteMode(false);preview.focus({preventScroll:true})});
+  win.addEventListener('click',function(e){
+    var tile=e.target.closest('[data-edit]');
+    if(tile && tile.closest('#m-fwrap'))win.editClientField(tile.dataset.edit)
+  });
+  win.editClientField=function(key){
+    if(tabActive!=='Редактирай')win.querySelector('.m-actions [data-act="Редактирай"]').click();
+    requestAnimationFrame(function(){
+      var field=tabHost.querySelector('#k-'+key);
+      if(!field || tabActive!=='Редактирай')return;
+      var group=field.closest('[data-nr-group]');
+      if(group&&group.classList.contains('nr-away')){
+        var button=tabHost.querySelectorAll('.nr-client button')[Number(group.dataset.nrGroup)];
+        if(button)button.click();
+      }
+      field.focus({preventScroll:true});field.scrollIntoView({block:'center'});
+    })
+  };
   var clientClosing,tabChanged=false;
   function canLeaveClient(){
     if(win.hidden||clientClosing)return true;
-    var notes=document.getElementById('m-notes');
-    if(notes.value!==(notes.dataset.orig||'')||win.querySelector('.ditem.saving,#m-nsave:disabled,#m-nmic.rec,#m-nmic:disabled')||tabChanged){
+    if(notes.value!==(notes.dataset.orig||'')||win.querySelector('#m-nsave:disabled,#m-nmic.rec,#m-nmic:disabled')||tabChanged){
       say('Запазете или отменете промените в картата на клиента.');return false
     }
     return true;
   }
+  win.addEventListener('click',function(e){
+    if(e.target.closest('.pc-tab')&&!canLeaveClient()){e.preventDefault();e.stopPropagation()}
+  },true);
   function open(id,from){
     var c=clients.filter(function(x){return x.id===id})[0];if(!c)return;
     clearTimeout(clientClosing);clientClosing=null;
@@ -1122,7 +996,6 @@ body #stage#stage #canvas#canvas .flow::before,body #stage#stage #canvas#canvas 
     document.getElementById('m-ini').textContent=initials(c.name);
     setPhone(c);profInfo(c);
     renderFields(c);relayout();
-    document.getElementById('m-acts').innerHTML=c.acts.length?c.acts.map(function(a){return '<div class="arow">'+ic(a[0])+'<span class="at">'+esc(a[1])+'</span><span class="tm">'+esc(a[2])+'</span></div>'}).join(''):'<div class="arow">'+ic('clock')+'<span class="at">Още няма записана активност</span></div>';
     var nt=document.getElementById('m-notes');nt.value=c.notes||'';nt.dataset.orig=nt.value;document.getElementById('m-nstate').textContent='';noteMode(false);
     win.dataset.client=c.name;win.dataset.id=c.id;
     back.hidden=false;win.hidden=false;root.classList.add('locked');
@@ -1147,45 +1020,46 @@ body #stage#stage #canvas#canvas .flow::before,body #stage#stage #canvas#canvas 
     fitModal();setTimeout(fitModal,280);
   }
   document.getElementById('m-full').addEventListener('click',function(){setFull(!full)});
-  document.getElementById('m-close').addEventListener('click',close);
-  back.addEventListener('click',close);
+  function requestClose(){if(canLeaveClient())close()}
+  document.getElementById('m-close').addEventListener('click',requestClose);
+  back.addEventListener('click',requestClose);
   document.addEventListener('keydown',function(e){
     if(win.hidden)return;
     if(e.defaultPrevented||document.querySelector('dialog[open]'))return;
-    if(e.key==='Escape'){e.preventDefault();if(tabActive)tabOff();else close();return}
-    if(e.key==='Tab'){var f=[].slice.call(win.querySelectorAll('button,a[href],input,select')).filter(function(x){return x.offsetParent!==null});
+    if(e.key==='Escape'){e.preventDefault();if(!canLeaveClient())return;if(tabActive)tabOff();else close();return}
+    if(e.key==='Tab'){var f=[].slice.call(win.querySelectorAll('button,a[href],input,select,textarea,[tabindex="0"]')).filter(function(x){return x.offsetParent!==null});
       if(!f.length)return;var a=f[0],z=f[f.length-1];
       if(e.shiftKey&&document.activeElement===a){e.preventDefault();z.focus()}else if(!e.shiftKey&&document.activeElement===z){e.preventDefault();a.focus()}}
   });
   win.addEventListener('click',function(e){var b=e.target.closest('[data-act]');if(!b)return;
     var act=b.getAttribute('data-act'),cc=clients.filter(function(x){return x.id===win.dataset.id})[0];
-    if(!cc)return;
-    if(act==='Договор'){var note=document.getElementById('m-notes');if(note&&note.value!==(note.dataset.orig||'')&&!confirm('Има незапазани бележки. Да продължа ли към договор, без да ги запазя?'))return;location.href='crm-dogovori.html#kind='+(cc.cat==='rent'?'rent':'pre')+'&client='+encodeURIComponent(cc.id)+(cc.prop?'&prop='+encodeURIComponent(cc.prop):'');return}
+    if(!cc||!canLeaveClient())return;
+    if(act==='Договор'){location.href='crm-dogovori.html#kind='+(cc.cat==='rent'?'rent':'pre')+'&client='+encodeURIComponent(cc.id)+(cc.prop?'&prop='+encodeURIComponent(cc.prop):'');return}
     if(act==='Банка'){openBank(cc);return}
-    if(act==='Документи'){if(canLeaveClient())window.NDKTabs.docs(cc);return}
-    var T=window.NDKTabs,map={'Редактирай':T.edit,'Срещи':T.meetings,'Калкулатор':T.calc,'Собственик':T.owner,'Сделка':function(c){if(window.NDDealWorkspace&&window.NDAsh&&window.NDDealWorkspace.mount){window.NDDealWorkspace.mount(c,function(){T.deal(c)})}else T.deal(c)},'Всички активности':T.acts};
+    if(act==='Документи'){window.NDKTabs.docs(cc);return}
+    var T=window.NDKTabs,map={'Редактирай':T.edit,'Срещи':T.meetings,'Калкулатор':T.calc,'Собственик':T.owner,'Сделка':function(c){if(window.NDDealWorkspace&&window.NDAsh&&window.NDDealWorkspace.mount){window.NDDealWorkspace.mount(c,function(){T.deal(c)})}else T.deal(c)}};
     if(map[act])tabOn(act,b.classList.contains('ma')?b:win.querySelector('.m-actions .ma[data-act="'+act+'"]'),function(){map[act](cc)});else say(act+' – '+(win.dataset.client||''))});
   /* табове в картата */
   var tabHost=document.getElementById('m-tabhost'),tabActive=null,tabRO=null;
   function markTabChange(e){if(tabActive&&e.target.matches('input:not([type=search]),textarea,select'))tabChanged=true}
   tabHost.addEventListener('input',markTabChange);
   tabHost.addEventListener('change',markTabChange);
-  function tabOff(){tabChanged=false;if(window.NDDealWorkspace)window.NDDealWorkspace.unmount();tabActive=null;mcv.classList.remove('tab');tabHost.hidden=true;[].forEach.call(win.querySelectorAll('.ma.on'),function(b){b.classList.remove('on')});window.NDUI.inlineHost(null);window.NDUI.detachInline();if(tabRO){tabRO.disconnect();tabRO=null}mscroll.scrollTop=0;relayout()}
+  function tabOff(){tabChanged=false;if(window.NDDealWorkspace)window.NDDealWorkspace.unmount();tabActive=null;delete mcv.dataset.clientTab;mcv.classList.remove('tab');tabHost.hidden=true;[].forEach.call(win.querySelectorAll('.ma.on'),function(b){b.classList.remove('on')});window.NDUI.inlineHost(null);window.NDUI.detachInline();if(tabRO){tabRO.disconnect();tabRO=null}relayout()}
   function tabOn(name,btn,opener){
     if(tabActive===name){tabOff();return}
     if(tabActive)tabOff();
-    tabActive=name;mcv.classList.add('tab');tabHost.hidden=false;if(btn)btn.classList.add('on');
+    tabActive=name;mcv.dataset.clientTab=name;mcv.classList.add('tab');tabHost.hidden=false;if(btn)btn.classList.add('on');
     window.NDUI.inlineHost(tabHost,function(){if(tabActive===name)tabOff()});
     opener();
     if(window.ResizeObserver){tabRO=new ResizeObserver(function(){relayout()});tabRO.observe(tabHost)}else relayout();
-    if(btn)btn.scrollIntoView({inline:'nearest',block:'nearest'});
     requestAnimationFrame(function(){
-      if(tabActive!==name)return;
-      var tabs=win.querySelector('.m-actions');
-      mscroll.scrollTop+=tabs.getBoundingClientRect().top-mscroll.getBoundingClientRect().top-6;
+      if(tabActive===name)tabHost.scrollIntoView({block:'start'});
     });
   }
-  document.getElementById('m-info').addEventListener('click',function(){if(tabActive)tabOff();mscroll.scrollTop=0});
+  document.getElementById('m-info').addEventListener('click',function(){
+    if(tabActive){if(!canLeaveClient())return;tabOff()}
+    document.getElementById('m-fwrap').scrollIntoView({block:'start'});
+  });
   /* bank module opens over the client card, on the same page */
   var bankBox=null;
   /* Банка от картата на клиента: взима избрания имот на клиента (от сделката или полето „prop“) – цената/заглавието са реални; офертата се записва при клиента заедно с имота */
@@ -1255,9 +1129,8 @@ body #stage#stage #canvas#canvas .flow::before,body #stage#stage #canvas#canvas 
   })();
   fit();
   function loadAll(){
-    return Promise.all([ND.load('clients'),ND.load('activities')]).then(function(r){
-      clients.length=0;[].push.apply(clients,r[0]);ACTS={};clientState='ready';
-      r[1].sort(function(a,b){return String(b.at).localeCompare(String(a.at))}).forEach(function(a){(ACTS[a.client_id]=ACTS[a.client_id]||[]).push(a)});
+    return ND.load('clients').then(function(r){
+      clients.length=0;[].push.apply(clients,r);clientState='ready';
       prep();REF.sales();REF.rent();window.__ndClientNames=clients.map(function(c){return c.name}).filter(Boolean);
     });
   }
