@@ -1,7 +1,8 @@
 /* Тед · ChatGPT Pro 2026 обвивка + плъгини през /api/assistant (ключът на Onyx остава на сървъра). */
 import { mountAppsHub, showPluginsDirectory, renderPluginsDirectory, openConnectModal as hubConnectModal } from "/mobile/ted-hub.mjs?v=27chatgpt27-lg43";
 import { mountDot3D, mountDotList, colorFilter as driveColorFilter, avatarSrc as driveAvatarSrc } from "/mobile/crm/dot-3d-avatar.mjs?v=27chatgpt27-lg43";
-import { workspaceTabsHtml, bindWorkspaceTabs, showWorkspaceTab, loadDotHistory, refreshHubActivityBadge, showHubActivity, dotApiId } from "/mobile/ted-dot-workspace.mjs?v=27chatgpt27-lg43";
+import { workspaceTabsHtml, bindWorkspaceTabs, showWorkspaceTab, loadDotHistory, refreshHubActivityBadge, showHubActivity, dotApiId, dotApi } from "/mobile/ted-dot-workspace.mjs?v=27chatgpt27-lg53";
+import { bindDotTaskHistory, refreshDotTaskHistory } from "/mobile/ted-dot-timeline.mjs?v=27chatgpt27-lg53";
 const DEFAULT_PLUGINS = [
   { id: "gmail", name: "Gmail", subtitle: "Писма и чернови от вашата поща", fields: [{ id: "email", label: "Имейл", type: "email" }, { id: "password", label: "Парола за приложение", type: "password" }] },
   { id: "drive", name: "Google Drive", subtitle: "Файлове и папки", fields: [{ id: "email", label: "Имейл", type: "email" }, { id: "password", label: "Парола или токен", type: "password" }] },
@@ -1713,6 +1714,7 @@ async function sendDotComposer(win, token, resume) {
       next();
       win.querySelector("[data-dot-input]")?.dispatchEvent(new Event("input"));
     }
+    refreshDotTaskHistory(win);
   }
 }
 async function handoffDot(win, token, from, to, text) {
@@ -1850,6 +1852,18 @@ function paintDotChrome(win, agent) {
     ta.placeholder = "Съобщение до " + (agent.name || "DOT") + "…";
     ta.setAttribute("aria-label", "Съобщение до " + (agent.name || "DOT"));
   }
+  if (!agent) return;
+  const title = win.querySelector(".nda-h .nda-t b");
+  const sub = win.querySelector(".nda-model-sub");
+  const av = win.querySelector(".nda-av img");
+  if (title) title.textContent = agent.name || "DOT";
+  if (sub) sub.textContent = "Onyx 7.3";
+  if (av) {
+    if (!win._homeAvatar) win._homeAvatar = av.getAttribute("src") || av.src;
+    const shape = resolveDotShape(agent.avatar_shape, 0);
+    const color = resolveColor(agent.custom_color || agent.avatar_color || "#0C48FF");
+    av.src = (typeof driveAvatarSrc === "function" ? driveAvatarSrc(shape, color, 128) : "/mobile/assets/dot/robot-head-128-alpha.webp");
+  }
 }
 function paintHomeDotFiles(win) {
   const box = win.querySelector(".nda-files");
@@ -1955,7 +1969,7 @@ function showDotChat(win, token, ctx, agent) {
     '<header class="nda-dot-topbar">' +
     '<button type="button" class="nda-dot-glass-btn" data-dot-back aria-label="Към Моите DOT">‹</button>' +
     '<button type="button" class="nda-dot-hero-btn" data-dot-avatar aria-label="' + escapeHtml(agent.name) + '"></button>' +
-    '<div class="nda-dot-title"><strong>'+escapeHtml(agent.name)+'</strong><span>Onyx 7.3</span></div>' +
+    '<button type="button" class="nda-dot-title nda-dot-namepill" data-dot-namepill aria-label="Хронология на задачите"><strong>'+escapeHtml(agent.name)+'</strong><span>Onyx 7.3</span></button>' +
     '<button type="button" class="nda-dot-glass-btn" data-dot-settings aria-label="Настройки на DOT">⚙</button>' +
     '<button type="button" class="nda-dot-glass-btn" data-dot-call aria-label="Гласов разговор"><img src="/mobile/assets/dot/top-call-icon.png" alt=""></button>' +
     "</header>" +
@@ -1977,6 +1991,7 @@ function showDotChat(win, token, ctx, agent) {
   hydrateDotHistory(win, token, agent);
   page.querySelector("[data-dot-back]").onclick = () => showDotHub(win, token, ctx);
   page.querySelector("[data-dot-settings]").onclick = () => showDotSettings(win, token, ctx, agent);
+  bindDotTaskHistory(win, token, ctx, agent, dotTimelineHooks(win, token, ctx, agent));
   page.querySelector("[data-dot-call]").onclick = () => {
     const openCall = (ctx && ctx.openDotCall) || (win._gptCtx && win._gptCtx.openDotCall);
     if (typeof openCall === "function") openCall();
@@ -2371,6 +2386,60 @@ function openCreateAgent(win, token, onDone) {
   };
 }
 
+function persistDotLocal(agent) {
+  const local = readLocalDots();
+  const hit = local.find((a) => a.id === agent.id);
+  if (hit) Object.assign(hit, agent);
+  else local.unshift(agent);
+  writeLocalDots(local);
+}
+
+async function deleteActiveDot(win, token, ctx, agent) {
+  if (!agent) return;
+  if (!confirm("Да изтрия ли „" + agent.name + "“?")) return;
+  const gone = await agentsRest(token, "POST", "/api/agents", { action: "delete", id: dotApiId(agent) }).catch(() => null);
+  if (!gone || gone.ok === false) { alert((gone && gone.error) || "Изтриването не стана."); return; }
+  writeLocalDots(readLocalDots().filter((a) => a.id !== agent.id));
+  showDotHub(win, token, ctx);
+}
+
+async function sendDotTaskReply(win, token, agent, text, item) {
+  const owner = window.ND?.user?.id;
+  const title = (item && item.title) || "задача";
+  const summary = (item && (item.summary || item.title)) || "";
+  const history = threadOf(agent.id).filter((m) => !m.failed && !m.badge).slice(-12)
+    .map((m) => ({ role: m.role === "u" ? "user" : "assistant", text: m.text }));
+  const question = "Контекст на задача „" + title + "“" + (summary ? ": " + summary : "") + "\n\n" + text;
+  appendThread(agent, { role: "u", text });
+  paintDotPanel(win);
+  try {
+    const result = await window.NDAsh.askOnyx(history.concat({ role: "user", text: question }), {
+      scope: dotScope(agent), dot: dotApiId(agent), question: text,
+      dotName: agent.name, dotDescription: agent.system_prompt
+    });
+    if (window.ND?.user?.id !== owner) return { ok: false, error: "Сесията е сменена." };
+    if (!result?.ok) return { ok: false, error: result?.error || "DOT не върна отговор." };
+    const reply = result.text || result.reply || "";
+    appendThread(agent, { role: "a", text: reply, ui_blocks: result.ui_blocks, images: result.images, files: result.files });
+    paintDotPanel(win);
+    return { ok: true, text: reply };
+  } catch (e) {
+    const message = /[а-я]/i.test(e.message) ? e.message : "Няма потвърден отговор.";
+    appendThread(agent, { role: "a", text: message, failed: true });
+    paintDotPanel(win);
+    return { ok: false, error: message };
+  }
+}
+
+function dotTimelineHooks(win, token, ctx, agent) {
+  return {
+    avatarHtml: (a, size) => dotAvatarHtml(a, size),
+    openSettings: () => showDotSettings(win, token, ctx, agent),
+    deleteDot: () => deleteActiveDot(win, token, ctx, agent),
+    sendReply: (text, item) => sendDotTaskReply(win, token, agent, text, item)
+  };
+}
+
 function showDotSettings(win, token, ctx, agent) {
   if (!agent) return;
   const page = prepareDotPage(win);
@@ -2379,20 +2448,70 @@ function showDotSettings(win, token, ctx, agent) {
   const others = (win._dotAgents || readLocalDots()).filter((a) => a.id !== agent.id);
   const sections = readSections();
   const linked = agent.teammate_ids || agent.linked_ids || [];
+  const shape = resolveDotShape(agent.avatar_shape, 0);
+  const color = resolveColor(agent.custom_color || agent.avatar_color || "#0C48FF");
   page.innerHTML = '<div class="nda-dot-settings">' +
     '<header class="nda-dot-topbar"><button type="button" class="nda-dot-glass-btn" data-dot-back aria-label="Назад">‹</button><div class="nda-dot-title"><strong>Настройки</strong><span>' + escapeHtml(agent.name) + "</span></div></header>" +
+    '<form class="nda-dot-set-card" data-dot-edit>' +
+    '<label class="nda-dot-set-label">Име<input name="name" maxlength="80" value="' + escapeHtml(agent.name) + '"></label>' +
+    '<p class="nda-newdot-label">Форма</p><div class="nda-newdot-shapes">' + DOT_SHAPES.map((s) =>
+      '<button type="button" class="nda-newdot-shape' + (s === shape ? " on" : "") + '" data-shape="' + s + '"><img src="/mobile/assets/dot/shapes/' + s + '-256.webp" alt="' + s + '"></button>'
+    ).join("") + "</div>" +
+    '<p class="nda-newdot-label">Цвят</p><div class="nda-newdot-colors">' + DOT_PALETTE.map((c) =>
+      '<button type="button" class="nda-newdot-swatch' + (c.hex === color ? " on" : "") + '" data-color="' + c.hex + '" style="--swatch:' + c.hex + '"><img class="nda-newdot-orb" src="' + c.orb + '" alt=""></button>'
+    ).join("") + "</div>" +
+    '<input type="hidden" name="avatar_shape" value="' + escapeHtml(shape) + '">' +
+    '<input type="hidden" name="avatar_color" value="' + escapeHtml(color) + '">' +
+    '<label class="nda-dot-set-label">Инструкции<textarea name="instructions" rows="4">' + escapeHtml(agent.system_prompt || "") + "</textarea></label>" +
+    '<button type="submit" class="nda-newdot-create">Запази профила</button><p class="nda-dot-note" data-edit-status></p></form>' +
     '<label class="nda-dot-set-label">Графа<select data-section>' + '<option value="">Без графа</option>' + sections.map((s) => '<option value="' + escapeHtml(s.id) + '"' + (agent.section === s.id ? " selected" : "") + ">" + escapeHtml(s.name) + "</option>").join("") + "</select></label>" +
     '<section class="nda-dot-set-card"><h3>Свързани DOT</h3><p>Изберете само тези, с които този DOT може да говори.</p>' +
     (others.map((a) => '<label class="nda-dot-link"><input type="checkbox" data-peer-link="' + escapeHtml(a.id) + '"' + (linked.includes(a.id) ? " checked" : "") + "> " + escapeHtml(a.name) + "</label>").join("") || "<p>Няма други DOT.</p>") +
     "</section>" +
     '<button type="button" class="nda-dot-delete" data-dot-delete>Изтрий DOT</button></div>';
   page.querySelector("[data-dot-back]").onclick = () => showDotChat(win, token, ctx, agent);
+  const form = page.querySelector("[data-dot-edit]");
+  form.querySelectorAll("[data-shape]").forEach((b) => {
+    b.onclick = () => {
+      form.avatar_shape.value = b.getAttribute("data-shape");
+      form.querySelectorAll("[data-shape]").forEach((x) => x.classList.toggle("on", x === b));
+    };
+  });
+  form.querySelectorAll("[data-color]").forEach((b) => {
+    b.onclick = () => {
+      form.avatar_color.value = b.getAttribute("data-color");
+      form.querySelectorAll("[data-color]").forEach((x) => x.classList.toggle("on", x === b));
+    };
+  });
+  dotApi(token, "GET", "/api/dot/" + encodeURIComponent(dotApiId(agent)) + "/instructions").then((ins) => {
+    const text = ins && (ins.instructions_text ?? ins.instructions ?? ins.text ?? ins.content ?? ins.prompt);
+    if (typeof text === "string" && text && form.instructions && !form.instructions.dataset.touched) form.instructions.value = text;
+  }).catch(() => {});
+  form.instructions.addEventListener("input", () => { form.instructions.dataset.touched = "1"; });
+  form.onsubmit = async (e) => {
+    e.preventDefault();
+    const st = form.querySelector("[data-edit-status]");
+    const updates = {
+      name: form.name.value.trim() || agent.name,
+      avatar_shape: resolveDotShape(form.avatar_shape.value, 0),
+      avatar_color: resolveColor(form.avatar_color.value),
+      custom_color: resolveColor(form.avatar_color.value),
+      system_prompt: form.instructions.value
+    };
+    st.textContent = "Запис…";
+    const saved = await agentsRest(token, "POST", "/api/agents", { action: "update", id: dotApiId(agent), ...updates }).catch(() => null);
+    const ins = await dotApi(token, "PUT", "/api/dot/" + encodeURIComponent(dotApiId(agent)) + "/instructions", {
+      instructions_text: form.instructions.value, language: "bg", tone: ""
+    });
+    if (!saved?.ok) { st.textContent = saved?.error || "Промените не са записани."; return; }
+    Object.assign(agent, updates);
+    persistDotLocal(agent);
+    st.textContent = ins && ins.ok === false ? (ins.error || "Профилът е записан, инструкциите не.") : "Записано.";
+    paintDotChrome(win, agent);
+  };
   page.querySelector("[data-section]").onchange = async (e) => {
     agent.section = e.target.value;
-    const local = readLocalDots();
-    const hit = local.find((a) => a.id === agent.id);
-    if (hit) hit.section = agent.section; else local.push(agent);
-    writeLocalDots(local);
+    persistDotLocal(agent);
     await agentsRest(token, "POST", "/api/agents", { action: "update", id: dotApiId(agent), section: agent.section }).catch(() => null);
   };
   page.querySelectorAll("[data-peer-link]").forEach((box) => {
@@ -2401,20 +2520,11 @@ function showDotSettings(win, token, ctx, agent) {
       agent.link_all = false;
       agent.linked_ids = ids;
       agent.teammate_ids = ids;
-      const local = readLocalDots();
-      const hit = local.find((a) => a.id === agent.id);
-      if (hit) { hit.linked_ids = ids; hit.teammate_ids = ids; hit.link_all = false; }
-      writeLocalDots(local);
+      persistDotLocal(agent);
       await agentsRest(token, "POST", "/api/agents", { action: "update", id: dotApiId(agent), link_all: false, linked_ids: ids, teammate_ids: ids }).catch(() => null);
     };
   });
-  page.querySelector("[data-dot-delete]").onclick = async () => {
-    if (!confirm("Да изтрия ли „" + agent.name + "“?")) return;
-    const gone = await agentsRest(token, "POST", "/api/agents", { action: "delete", id: dotApiId(agent) }).catch(() => null);
-    if (!gone || gone.ok === false) { alert((gone && gone.error) || "Изтриването не стана."); return; }
-    writeLocalDots(readLocalDots().filter((a) => a.id !== agent.id));
-    showDotHub(win, token, ctx);
-  };
+  page.querySelector("[data-dot-delete]").onclick = () => deleteActiveDot(win, token, ctx, agent);
 }
 
 function showAgentProfile(win, token, agent, agents, ctx) {
