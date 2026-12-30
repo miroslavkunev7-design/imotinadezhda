@@ -1,7 +1,7 @@
 {
   "version": 2,
   "framework": null,
-  "buildCommand": "node tools/photo-inventory.cjs",
+  "buildCommand": "node tools/photo-check.cjs",
   "installCommand": "npm ci --include=optional --ignore-scripts --no-audit --no-fund",
   "outputDirectory": ".",
   "ignoreCommand": "exit 1",
