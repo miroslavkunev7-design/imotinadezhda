@@ -40,8 +40,10 @@ Find ALL overlaid or printed telephone numbers including faint, large, white, tr
 For views, precisely trace the visible outside scenery through each window, glass door, open door, gaps and open side of a balcony, terrace, loggia or veranda. Include rooftops, sky and neighbouring buildings even when small, tilted or rotated. Trace all the way to the edges of openings. Use separate polygons in clockwise order. Preserve the interior, wall, floor, parapet and frames. Do not mask a photo of the property facade, its own garden, land, floor plan, painting or a featureless opaque or already fully blurred pane. For a shot looking OUT from the property showing mostly a panorama or street view with no interior or terrace to preserve, return panorama true. Empty views if no view.`;
 
 async function detect(jpeg, exclusive) {
-  const gateway=process.env.AI_GATEWAY_KEY || process.env.VERCEL_AI_GATEWAY_KEY;
+  const gateway=process.env.AI_GATEWAY_API_KEY || process.env.VERCEL_AI_GATEWAY_KEY || process.env.VERCEL_OIDC_TOKEN || process.env.AI_GATEWAY_KEY;
+  const google=process.env.GEMINI_API_KEY || process.env.GOOGLE_GENERATIVE_AI_API_KEY || process.env.IMNAD_LEGACY_GEMINI_API_KEY || process.env.IMNAD_LEGACY_GOOGLE_GENERATIVE_AI_API_KEY;
   const providers=[
+    [google,"https://generativelanguage.googleapis.com/v1beta/openai/chat/completions","gemini-2.5-flash"],
     [gateway,"https://ai-gateway.vercel.sh/v1/chat/completions","google/gemini-2.5-flash"],
     [process.env.OPENAI_API_KEY,"https://api.openai.com/v1/chat/completions","gpt-4.1-mini"]
   ];
@@ -52,17 +54,17 @@ async function detect(jpeg, exclusive) {
       const res=await fetch(url,{method:"POST",headers:{Authorization:"Bearer "+key,"Content-Type":"application/json"},
         signal:AbortSignal.timeout(20000),redirect:"error",
         body:JSON.stringify({model,temperature:0,response_format:{type:"json_object"},
-          ...(model.startsWith("google/")?{}:{store:false}),
+          ...(model.startsWith("gpt")?{store:false}:{}),
           messages:[{role:"user",content:[
             {type:"text",text:instructions+(exclusive?" This listing is exclusive. Only detect phones. Set views=[] and panorama=false.":"")},
             {type:"image_url",image_url:{url:"data:image/jpeg;base64,"+jpeg.toString("base64"),detail:"high"}}
           ]}]})});
-      if(!res.ok){error="model_"+res.status;continue;}
+      if(!res.ok){error+="_"+res.status;continue;}
       const choice=(await res.json()).choices?.[0];
       if(choice?.finish_reason!=="stop")throw Error();
       const raw=JSON.parse(choice.message.content.replace(/^\s*```(?:json)?\s*|\s*```\s*$/g,""));
       return {...validate(raw,exclusive),model};
-    } catch {error="detection";}
+    } catch {error+="_detection";}
   }
   throw Error(error);
 }
