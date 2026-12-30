@@ -19,7 +19,7 @@ const DEFAULT_PLUGINS = [
 const PERMS = [["ask", "Попитай всеки път"], ["allow_low_risk", "Разреши нискорискови"], ["allow_all", "Разреши всички"], ["blocked", "Блокирани"]];
 
 function api(token, body) {
-  return token().then((tk) => fetch("/api/assistant", {
+  return token().then((tk) => { if (!tk) throw new Error("Влезте в CRM."); return tk; }).then((tk) => fetch("/api/assistant", {
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: "Bearer " + (tk || "") },
     body: JSON.stringify(body)
@@ -27,7 +27,7 @@ function api(token, body) {
 }
 
 function apiGet(token, action) {
-  return token().then((tk) => fetch("/api/assistant?action=" + encodeURIComponent(action), {
+  return token().then((tk) => { if (!tk) throw new Error("Влезте в CRM."); return tk; }).then((tk) => fetch("/api/assistant?action=" + encodeURIComponent(action), {
     method: "GET",
     headers: { Authorization: "Bearer " + (tk || "") }
   })).then((r) => r.json().catch(() => ({ ok: false })));
@@ -912,6 +912,13 @@ function paintProjectBar(win) {
 async function refreshProjects(win, token) {
   const list = win && win.querySelector("[data-proj-list]");
   if (!list) return;
+  if (!window.ND?.user?.id) {
+    if (!win._waitingForUser && window.ND?.ready) {
+      win._waitingForUser=true;
+      window.ND.ready().then(()=>{if(window.ND?.user?.id)refreshProjects(win,token);}).catch(()=>{});
+    }
+    return;
+  }
   let items = [];
   try {
     const j = await api(token, { action: "projects_list" });
@@ -1070,16 +1077,9 @@ export function attachPlusMenu(win, token, pickChat) {
   foot.addEventListener("click", openPlus, true);
 }
 
-const FALLBACK_AGENTS = [
-  { id: "onyx-7-3", name: "Onyx 7.3", description: "Нашият модел на нашия сървър", last_message: "На линия", avatar_color: "#8b5cf6", avatar_icon: "dot-03-panther.webp", updated_at: Date.now() - 60000, hidden: false, notifications: true, linked_ids: ["imoti-nadezhda", "code-sites"] },
-  { id: "imoti-nadezhda", name: "Имоти Надежда", description: "CRM асистент на Имоти Надежда", last_message: "CRM е готов.", avatar_color: "#f97316", avatar_icon: "dot-10-lion.webp", updated_at: Date.now() - 180000, hidden: false, notifications: true, linked_ids: ["onyx-7-3", "legal-auto"] },
-  { id: "legal-auto", name: "Правен и Авто Експерт", description: "Правни въпроси и автомобили", last_message: "Правни въпроси.", avatar_color: "#10b981", avatar_icon: "dot-02-owl.webp", updated_at: Date.now() - 240000, hidden: false, notifications: true, linked_ids: ["imoti-nadezhda"] },
-  { id: "translator", name: "Преводач", description: "Превод на документи", last_message: "Превод на документи.", avatar_color: "#ec4899", avatar_icon: "dot-08-chameleon.webp", updated_at: Date.now() - 420000, hidden: false, notifications: true, linked_ids: ["onyx-7-3"] },
-  { id: "code-sites", name: "Код и Сайтове", description: "Сайтове и код", last_message: "Сайтове и код.", avatar_color: "#3b82f6", avatar_icon: "dot-04-wolf.webp", updated_at: Date.now() - 540000, hidden: false, notifications: true, linked_ids: ["onyx-7-3"] }
-];
-const SEED_AGENTS = FALLBACK_AGENTS;
-const BUILTIN_DOT_IDS = new Set(FALLBACK_AGENTS.map((a) => a.id));
-const BUILTIN_DOT_NAMES = new Set(FALLBACK_AGENTS.map((a) => a.name));
+// These identifiers only describe visibility for profiles confirmed by the server.
+const BUILTIN_DOT_IDS = new Set(["onyx-7-3","imoti-nadezhda","legal-auto","translator","code-sites"]);
+const BUILTIN_DOT_NAMES = new Set(["Onyx 7.3","Имоти Надежда","Правен и Авто Експерт","Преводач","Код и Сайтове"]);
 const BLOB_COLORS = { yellow: "#FACC15", orange: "#F97316", pink: "#EC4899", purple: "#8B5CF6", green: "#10B981", blue: "#3B82F6", magenta: "#F43F5E" };
 const BLOB_SHAPES = ["star", "cloud", "pill", "drop", "flower", "gem"];
 const SHAPE_BY_COLOR = { yellow: "star", orange: "cloud", pink: "pill", purple: "drop", magenta: "flower", green: "gem", blue: "gem" };
@@ -1338,7 +1338,7 @@ function normalizeAgent(a, index) {
     avatar_shape: resolveDotShape(a.avatar_shape || a.shape || a.dot_shape, index),
     avatar_icon: mascotFile(a),
     avatar: mascotFile(a),
-    updated_at: a.updated_at || a.at || Date.now(),
+    updated_at: a.updated_at || a.at || null,
     hidden: isHiddenFlag(a.hidden) || isHiddenFlag(a.is_hidden),
     hiddenSet: Object.prototype.hasOwnProperty.call(a, "hidden") || Object.prototype.hasOwnProperty.call(a, "is_hidden"),
     hiddenLocal: a.hiddenLocal === true,
@@ -1350,13 +1350,13 @@ function normalizeAgent(a, index) {
 }
 
 function agentRows(j) {
-  const rows = (j && (j.agents || j.items || (Array.isArray(j.data) ? j.data : null))) || [];
-  if (j && j.ok !== false && Array.isArray(rows) && rows.length) return rows.map((a, i) => normalizeAgent(a, i)).filter((a) => a.id);
+  const rows = j && (j.agents || j.items || j.data);
+  if (j && j.ok !== false && Array.isArray(rows)) return rows.map((a, i) => normalizeAgent(a, i)).filter((a) => a.id);
   return null;
 }
 
 function agentsRest(token, method, path, body) {
-  return token().then((tk) => fetch(path, {
+  return token().then((tk) => { if (!tk) throw new Error("Влезте в CRM."); return tk; }).then((tk) => fetch(path, {
     method,
     headers: Object.assign({ Authorization: "Bearer " + (tk || "") }, body ? { "Content-Type": "application/json" } : {}),
     body: body ? JSON.stringify(body) : undefined
@@ -1395,18 +1395,19 @@ function mergeDots(live, local) {
 }
 
 export async function loadAgents(token) {
-  try {
-    const rest = agentRows(await agentsRest(token, "GET", "/api/agents").catch(() => null));
-    const live = rest || agentRows(await apiGet(token, "agents_list").catch(() => null)) || agentRows(await api(token, { action: "agents_list" }).catch(() => null));
-    const merged = mergeDots(live || [], readLocalDots());
-    if (live && live.length) {
-      writeLocalDots(merged);
-      return merged;
-    }
-    if (merged.length) return merged;
-  } catch (e) {}
-  const fallback = mergeDots(FALLBACK_AGENTS.map((a, i) => normalizeAgent(a, i)), readLocalDots());
-  return fallback.length ? fallback : FALLBACK_AGENTS.map((a, i) => normalizeAgent(a, i));
+  const owner = window.ND?.user?.id;
+  if (!owner) return [];
+  const live = agentRows(await agentsRest(token, "GET", "/api/agents").catch(() => null));
+  if (owner !== window.ND?.user?.id) return [];
+  if (!live) return null;
+  const saved = new Map(readLocalDots().map(a=>[a.id,a]));
+  for (const agent of live) {
+    const local=saved.get(agent.id);
+    agent.hidden=resolvedHidden(agent,local);
+    agent.hiddenLocal=local?.hiddenLocal===true;
+  }
+  writeLocalDots(live);
+  return live;
 }
 
 function pageRoot(win) {
@@ -1811,9 +1812,9 @@ function showDotChat(win, token, ctx, agent) {
     '<header class="nda-dot-topbar">' +
     '<button type="button" class="nda-dot-glass-btn" data-dot-back aria-label="Към Моите DOT">‹</button>' +
     '<button type="button" class="nda-dot-hero-btn" data-dot-avatar aria-label="' + escapeHtml(agent.name) + '"></button>' +
+    '<div class="nda-dot-title"><strong>'+escapeHtml(agent.name)+'</strong><span>Onyx 7.3</span></div>' +
     '<button type="button" class="nda-dot-glass-btn" data-dot-call aria-label="Гласов разговор"><img src="/mobile/assets/dot/top-call-icon.png" alt=""></button>' +
     "</header>" +
-    '<div class="nda-dot-namepill">' + escapeHtml(agent.name) + "</div>" +
     workspaceTabsHtml("chat") +
     '<section class="nda-dot-panel" data-dot-panel aria-live="polite"></section>' +
     '<div class="nda-dot-workspace" data-dot-workspace hidden></div>' +
@@ -2005,23 +2006,29 @@ function showDotHub(win, token, ctx) {
   const hiddenBtn = page.querySelector("[data-hidden]");
   const hiddenList = page.querySelector("[data-hidden-list]");
   const q = page.querySelector("[data-dots-search]");
-  let agents = mergeDots(FALLBACK_AGENTS.map((a, i) => normalizeAgent(a, i)), readLocalDots());
+  let agents = [];
   let showHidden = false;
-  function persistHidden(agent, hidden) {
+  async function persistHidden(agent, hidden) {
+    if (agent.saving) return;
+    agent.saving=true;
+    const saved=await agentsRest(token,"POST","/api/agents",{action:"update",id:dotApiId(agent),hidden}).catch(()=>null);
+    delete agent.saving;
+    if (!saved?.ok) { dotNotice(win, "Промяната не е записана. Опитайте отново."); return; }
     agent.hidden = hidden;
     agent.hiddenLocal = hidden;
     const local = readLocalDots();
     const hit = local.find((a) => a.id === agent.id);
     if (hit) { hit.hidden = hidden; hit.hiddenLocal = hidden; } else local.push(agent);
     writeLocalDots(local);
-    api(token, { action: "agents_update", id: agent.id, hidden }).catch(() => null);
-    agentsRest(token, "POST", "/api/agents", { action: "update", id: agent.id, hidden }).catch(() => null);
+
   }
   function rowHtml(a) {
+    const latest=threadOf(a.id).filter(m=>!m.failed&&!m.badge&&m.text).at(-1);
+    const preview=latest?.text || a.description || "Отвори DOT";
     return '<button type="button" class="nda-mydots-row" data-id="' + escapeHtml(a.id) + '">' +
       dotAvatarHtml(a, 64) +
-      '<span class="nda-mydots-meta"><b>' + escapeHtml(a.name) + "</b><small>" + escapeHtml(a.last_message || a.description || "") + "</small></span>" +
-      "<time>" + escapeHtml(stampDot(a.updated_at)) + "</time></button>";
+      '<span class="nda-mydots-meta"><b>' + escapeHtml(a.name) + "</b><small>" + escapeHtml(preview.slice(0,120)) + "</small></span>" +
+      "<time>" + escapeHtml(latest?.at ? stampDot(latest.at) : "") + "</time></button>";
   }
   function paint() {
     const term = (q.value || "").toLowerCase();
@@ -2039,7 +2046,7 @@ function showDotHub(win, token, ctx) {
   async function toggleHide(id) {
     const agent = agents.find((a) => a.id === id);
     if (!agent) return;
-    persistHidden(agent, !agent.hidden);
+    await persistHidden(agent, !agent.hidden);
     paint();
   }
   q.oninput = paint;
@@ -2058,23 +2065,27 @@ function showDotHub(win, token, ctx) {
     const agent = agents.find((a) => a.id === row.getAttribute("data-id"));
     if (agent) showDotChat(win, token, ctx, agent);
   };
-  page.addEventListener("contextmenu", (e) => {
-    const row = e.target.closest("[data-id]");
-    if (!row) return;
-    e.preventDefault();
-    held = true;
-    toggleHide(row.getAttribute("data-id"));
+  const surface=page.querySelector(".nda-mydots");
+  surface.addEventListener("contextmenu", (e) => {
+    const row=e.target.closest("[data-id]");
+    if(!row)return;
+    e.preventDefault(); clearTimeout(holdTimer);
+    if(!held){held=true;toggleHide(row.dataset.id);}
   });
-  page.addEventListener("pointerdown", (e) => {
-    const row = e.target.closest("[data-id]");
-    if (!row) return;
-    holdTimer = setTimeout(() => { held = true; toggleHide(row.getAttribute("data-id")); }, 650);
+  surface.addEventListener("pointerdown", (e) => {
+    clearTimeout(holdTimer);held=false;
+    const row=e.target.closest("[data-id]");
+    if(!row)return;
+    holdTimer=setTimeout(()=>{if(surface.isConnected){held=true;toggleHide(row.dataset.id);}},650);
   });
-  page.addEventListener("pointerup", () => clearTimeout(holdTimer));
-  page.addEventListener("pointercancel", () => clearTimeout(holdTimer));
-  loadAgents(token).then((rows) => { agents = rows; win._dotAgents = agents; paint(); });
+  for (const event of ["pointerup","pointercancel","pointermove"]) surface.addEventListener(event,()=>clearTimeout(holdTimer));
+  loadAgents(token).then((rows) => {
+    if(!list.isConnected)return;
+    if(!rows){ list.innerHTML='<p class="nda-mydots-empty">Неуспешна връзка с DOT. <button type="button">Опитайте отново</button></p>';list.querySelector("button").onclick=()=>showDotHub(win,token,ctx);return; }
+    agents=rows;win._dotAgents=agents;paint();
+  });
   win._dotAgents = agents;
-  paint();
+  list.innerHTML='<p class="nda-mydots-empty">Зареждане…</p>';
   if (win._hubCtx) mountAppsHub(win, win._hubCtx);
 }
 
@@ -2088,7 +2099,7 @@ function showDotAgentsHub(win, token, ctx) {
     mascotGallery() + "</div>";
   page.querySelector("[data-back]").onclick = () => { hidePage(win); };
   const list = page.querySelector("[data-list]"), hiddenBtn = page.querySelector("[data-hidden]"), hiddenList = page.querySelector("[data-hidden-list]"), q = page.querySelector("input");
-  let agents = FALLBACK_AGENTS.map(normalizeAgent), showHidden = false;
+  let agents = [], showHidden = false;
   function paint() {
     const term = (q.value || "").toLowerCase();
     const vis = agents.filter((a) => !a.hidden && (!term || (a.name + " " + a.last_message).toLowerCase().includes(term)));
@@ -2105,7 +2116,7 @@ function showDotAgentsHub(win, token, ctx) {
   }
   q.oninput = paint;
   hiddenBtn.onclick = () => { showHidden = !showHidden; hiddenBtn.classList.toggle("on", showHidden); paint(); };
-  page.querySelector("[data-new]").onclick = () => openCreateAgent(win, token, () => loadAgents(token).then((rows) => { agents = rows; paint(); }));
+  page.querySelector("[data-new]").onclick = () => openCreateAgent(win, token, () => loadAgents(token).then((rows) => { agents = rows || []; paint(); }));
   page.onclick = (e) => {
     const info = e.target.closest("[data-info]");
     const row = e.target.closest("[data-id]");
@@ -2118,7 +2129,7 @@ function showDotAgentsHub(win, token, ctx) {
     const title = win.querySelector(".nda-t b"); if (title) title.textContent = agent.name;
     const ta = win.querySelector(".nda-c textarea"); if (ta) { ta.placeholder = "Попитай " + agent.name + "..."; ta.focus(); }
   };
-  loadAgents(token).then((rows) => { agents = rows; paint(); });
+  loadAgents(token).then((rows) => { agents = rows || []; paint(); });
   paint();
 }
 
@@ -2128,7 +2139,7 @@ function showAgentsPage(win, token, ctx) {
   page.innerHTML = '<div class="nda-agents-page"><header class="nda-sub-top">' + backBtnHtml() + '</header><h1>Агенти</h1><p>Избери агент и виж ледената 3D фигурка.</p><div class="nda-agent-grid" data-grid></div></div>';
   page.querySelector("[data-back]").onclick = () => { hidePage(win); };
   const grid = page.querySelector("[data-grid]");
-  let agents = FALLBACK_AGENTS.map(normalizeAgent);
+  let agents = [];
   function paint() {
     grid.innerHTML = agents.filter((a) => !a.hidden).map((a, i) =>
       '<button type="button" class="nda-agent-card" data-id="' + escapeHtml(a.id) + '">' + mascotHtml(a, 92, i) +
@@ -2142,7 +2153,7 @@ function showAgentsPage(win, token, ctx) {
     const agent = agents.find((a) => a.id === card.getAttribute("data-id"));
     if (agent) showAgentProfile(win, token, agent, agents, ctx);
   };
-  loadAgents(token).then((rows) => { agents = rows; paint(); });
+  loadAgents(token).then((rows) => { agents = rows || []; paint(); });
   paint();
 }
 
@@ -2237,9 +2248,14 @@ function openEditAgent(win, token, agent, onDone) {
   form.onsubmit = async (e) => {
     e.preventDefault();
     const f = e.target;
-    agent.name = f.name.value; agent.description = f.description.value; agent.avatar_color = resolveColor(f.avatar_color.value); agent.custom_color = agent.avatar_color; agent.avatar_shape = resolveDotShape(f.avatar_shape.value, 0); agent.system_prompt = f.system_prompt.value;
-    await api(token, { action: "agents_update", id: agent.id, name: agent.name, description: agent.description, avatar_color: agent.avatar_color, custom_color: agent.custom_color, avatar_shape: agent.avatar_shape, system_prompt: agent.system_prompt });
-    agentsRest(token, "POST", "/api/agents", { action: "update", id: agent.id, name: agent.name, avatar_color: agent.avatar_color, custom_color: agent.custom_color, avatar_shape: agent.avatar_shape }).catch(() => null);
+    const updates={name:f.name.value,description:f.description.value,avatar_color:resolveColor(f.avatar_color.value),avatar_shape:resolveDotShape(f.avatar_shape.value,0),system_prompt:f.system_prompt.value};
+    updates.custom_color=updates.avatar_color;
+    if(f.dataset.saving)return;
+    f.dataset.saving="1";
+    const saved=await agentsRest(token,"POST","/api/agents",{action:"update",id:dotApiId(agent),...updates}).catch(()=>null);
+    delete f.dataset.saving;
+    if(!saved?.ok){dotNotice(win,"Промените не са записани.");return;}
+    Object.assign(agent,updates);
     const local = readLocalDots();
     const hit = local.find((a) => a.id === agent.id);
     if (hit) { Object.assign(hit, { name: agent.name, description: agent.description, avatar_color: agent.avatar_color, custom_color: agent.custom_color, avatar_shape: agent.avatar_shape }); writeLocalDots(local); }
@@ -2286,15 +2302,19 @@ function wireMentions(win, token) {
   const foot = win.querySelector(".nda-foot");
   if (!foot || foot._mentions) return;
   foot._mentions = true;
-  let pop = null, agents = FALLBACK_AGENTS.map(normalizeAgent);
-  loadAgents(token).then((rows) => { agents = rows; });
+  let pop = null, loading = null;
+  const getAgents = () => win._dotAgents || [];
   const close = () => { if (pop) { pop.remove(); pop = null; } };
   foot.addEventListener("input", (e) => {
     const ta = e.target.closest("textarea"); if (!ta) return;
     const m = /(?:^|\s)@([^\s@]*)$/.exec(ta.value);
     if (!m) { close(); return; }
     const term = m[1].toLowerCase();
-    const hits = agents.filter((a) => !term || a.name.toLowerCase().includes(term) || a.id.toLowerCase().includes(term)).slice(0, 6);
+    if(!win._dotAgents && window.ND?.user?.id && !loading){
+      loading=loadAgents(token).then(rows=>{win._dotAgents=rows||[];ta.dispatchEvent(new Event("input",{bubbles:true}));});
+    }
+    const agents=getAgents();
+    const hits = agents.filter((a) => !a.hidden && (!term || a.name.toLowerCase().includes(term) || a.id.toLowerCase().includes(term))).slice(0, 6);
     if (!hits.length) { close(); return; }
     if (!pop) { pop = document.createElement("div"); pop.className = "nda-mention"; (ta.closest(".nda-c") || foot).appendChild(pop); }
     pop.innerHTML = hits.map((a, i) => '<button type="button" data-id="' + escapeHtml(a.id) + '">' + mascotHtml(a, 28, i) + escapeHtml(a.name) + "</button>").join("");
@@ -2306,20 +2326,23 @@ function wireMentions(win, token) {
       ta.focus(); close();
     };
   });
-  foot.addEventListener("click", async (e) => {
-    const snd = e.target.closest(".snd"); if (!snd) return;
-    const ta = foot.querySelector("textarea"); if (!ta) return;
-    const m = /^@([^\s]+)\s+([\s\S]+)$/.exec(ta.value.trim());
-    if (!m) return;
-    const to = agents.find((a) => a.name.toLowerCase() === m[1].toLowerCase() || a.id.toLowerCase() === m[1].toLowerCase());
-    if (!to) return;
-    e.preventDefault(); e.stopPropagation();
-    const from = win._activeAgent || agents.find((a) => a.id === "ted") || { id: "ted", name: "DeepShark" };
-    const j = await api(token, { action: "agents_message", from_id: from.id, to_id: to.id, text: m[2], from_agent_id: from.id, to_agent_id: to.id, message: m[2] });
-    const reply = (j && (j.reply || j.text)) || (j && j.fallback ? "Предаването не е потвърдено от Onyx." : ((j && j.error) || "Няма отговор."));
-    paintAgentExchange(win, from, to, m[2], reply);
-    ta.value = ""; ta.dispatchEvent(new Event("input"));
-  }, true);
+  foot._sendMention = (ta,text) => {
+    if(!text.startsWith("@"))return false;
+    const target=getAgents().flatMap(agent=>agent.hidden?[]:[agent.name,agent.id].map(name=>({agent,name})))
+      .sort((a,b)=>b.name.length-a.name.length)
+      .find(({name})=>text.slice(1,1+name.length).toLowerCase()===name.toLowerCase()&&/\s/.test(text[1+name.length]||""));
+    if(!target)return false;
+    const question=text.slice(1+target.name.length).trim();
+    if(!question||win._dotPending?.has(target.agent.id))return true;
+    close();
+    showDotChat(win,token,win._gptCtx,target.agent);
+    const input=win.querySelector("[data-dot-input]");
+    if(!input || win._dotPending?.has(target.agent.id))return true;
+    input.value=question;
+    ta.value="";ta.dispatchEvent(new Event("input"));
+    sendDotComposer(win,token);
+    return true;
+  };
   foot.addEventListener("keydown", (e) => {
     if (e.key === "Escape") close();
   });

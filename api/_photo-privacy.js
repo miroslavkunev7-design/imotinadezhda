@@ -39,35 +39,28 @@ const instructions = `Locate privacy regions in this single real estate photo. I
 Find ALL overlaid or printed telephone numbers including faint, large, white, translucent or angled watermarks, banners, signs and multiple occurrences. Include Bulgarian mobile numbers e.g. 08xx xxx xxx and international prefixes. Box each entire number tightly. Ignore prices, dates, square meters, property codes and logos without phone numbers. Use [] if none.
 For views, precisely trace the visible outside scenery through each window, glass door, open door, gaps and open side of a balcony, terrace, loggia or veranda. Include rooftops, sky and neighbouring buildings even when small, tilted or rotated. Trace all the way to the edges of openings. Use separate bounding boxes for each pane and small overlapping boxes to cover slanted openings. Preserve the interior, wall, floor, parapet and frames. Do not mask a photo of the property facade, its own garden, land, floor plan, painting or a featureless opaque or already fully blurred pane. For a shot looking OUT from the property showing mostly a panorama or street view with no interior or terrace to preserve, return panorama true. Empty views if no view.`;
 
-async function detect(jpeg, exclusive) {
-  const gateway=process.env.AI_GATEWAY_API_KEY || process.env.VERCEL_AI_GATEWAY_KEY || process.env.VERCEL_OIDC_TOKEN || process.env.AI_GATEWAY_KEY;
-  const google=process.env.GEMINI_API_KEY || process.env.GOOGLE_GENERATIVE_AI_API_KEY || process.env.IMNAD_LEGACY_GEMINI_API_KEY || process.env.IMNAD_LEGACY_GOOGLE_GENERATIVE_AI_API_KEY;
-  const providers=[
-    [google,"https://generativelanguage.googleapis.com/v1beta/openai/chat/completions","gemini-2.5-flash"],
-    [google,"https://generativelanguage.googleapis.com/v1beta/openai/chat/completions","gemini-3-flash-preview"],
-    [gateway,"https://ai-gateway.vercel.sh/v1/chat/completions","google/gemini-2.5-flash"],
-    [process.env.OPENAI_API_KEY,"https://api.openai.com/v1/chat/completions","gpt-4.1-mini"]
-  ];
-  let error="unconfigured";
-  for(const [key,url,model] of providers) {
-    if(!key)continue;
-    try {
-      const res=await fetch(url,{method:"POST",headers:{Authorization:"Bearer "+key,"Content-Type":"application/json"},
-        signal:AbortSignal.timeout(20000),redirect:"error",
-        body:JSON.stringify({model,temperature:0,...(model.startsWith("gemini-2")?{reasoning_effort:"none"}:{}),response_format:{type:"json_object"},
-          ...(model.startsWith("gpt")?{store:false}:{}),
-          messages:[{role:"user",content:[
-            {type:"text",text:instructions+(exclusive?" This listing is exclusive. Only detect phones. Set views=[] and panorama=false.":"")},
-            {type:"image_url",image_url:{url:"data:image/jpeg;base64,"+jpeg.toString("base64"),detail:"high"}}
-          ]}]})});
-      if(!res.ok){error+="_"+res.status;continue;}
-      const choice=(await res.json()).choices?.[0];
-      if(choice?.finish_reason!=="stop")throw Error();
-      const raw=JSON.parse(choice.message.content.replace(/^\s*```(?:json)?\s*|\s*```\s*$/g,""));
-      return {...validate(raw,exclusive),model};
-    } catch(e) {error+="_"+(["format","phone","polygon"].includes(e.message)?e.message:"detection");}
+const GEM=require("./_gem");
+async function detectMany(items){
+  if(!items.length||items.length>8)throw Error("group_size");
+  const grouped=items.length>1;
+  const parts=[{text:instructions+(grouped?
+    ' There are several independent images. Return an object {"results":[{"index":0,"phones":[],"views":[],"panorama":false}]} with one result per image in input order. Never mix their coordinates.':'')}];
+  for(const [index,item] of items.entries()){
+    parts.push({text:"Image "+index+(item.exclusive?". Exclusive. Check phones only, views must be [] and panorama false.":". Check both views and phones.")});
+    parts.push({inline_data:{mime_type:"image/jpeg",data:item.jpeg.toString("base64")}});
   }
-  throw Error(error);
+  const answer=await GEM.generate({parts,json:true,temperature:0,kind:"fast",maxTokens:grouped?7600:2300,budgetMs:grouped?55000:38000});
+  const rows=grouped?answer.data?.results:[answer.data];
+  if(!Array.isArray(rows)||rows.length!==items.length)throw Error("missing_results");
+  return rows.map((row,i)=>{
+    if(grouped&&row?.index!==i)throw Error("index");
+    try{return {...validate(row,items[i].exclusive),model:answer.model};}catch{return null;}
+  });
+}
+async function detect(jpeg,exclusive){
+  const [result]=await detectMany([{jpeg,exclusive}]);
+  if(!result)throw Error("unverified");
+  return result;
 }
 const coord=x=>Number.isFinite(x)&&x>=0&&x<=1000;
 function validate(raw, exclusive) {
@@ -131,12 +124,15 @@ const reviewed = {
   ]
 };
 async function protect(bytes, exclusive, own) {
-  const {data,info}=await preview(bytes);
-  const plan=await detect(data,exclusive);
+  const plan=await detect((await preview(bytes)).data,exclusive);
+  return applyPlan(bytes,exclusive,own,plan);
+}
+async function applyPlan(bytes,exclusive,own,plan){
+  if(!plan)throw Error("unverified");
   const mask=reviewed[hash(bytes)];
   if(!exclusive && mask){ plan.views=mask; plan.panorama=false; }
   const result=await render(bytes,plan,own);
   return {bytes:result,changed:result!==bytes,views:plan.panorama?1:plan.views.length,
     phones:plan.phones.filter(p=>!own.has(canonical(p.text))).length,panorama:plan.panorama};
 }
-module.exports={hash,canonical,officeNumbers,contacts,validate,detect,preview,render,protect};
+module.exports={hash,canonical,officeNumbers,contacts,validate,detect,detectMany,preview,render,protect,applyPlan};

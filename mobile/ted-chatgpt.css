@@ -14236,3 +14236,102 @@ html body .nda-win.nda-gpt :is(.nda-dot-panel .nda-dot-bubble, .nda-m.a) a.nda-d
   vertical-align:middle;
 }
 html body .nda-win.nda-gpt a.nda-chat-link:focus-visible { outline:3px solid #ffe6aa; outline-offset:2px; }
+
+/* The header, tabs and composer own their rows. Only the conversation scrolls. */
+html body .nda-win.nda-dot-open .nda-page.nda-dot-sapphire-page:has(.nda-dot-chat) {
+  padding:0 !important; min-height:0 !important; overflow:hidden !important;
+}
+html body .nda-win.nda-dot-open .nda-dot-sapphire.nda-dot-chat {
+  display:flex !important; flex-direction:column !important; justify-content:flex-start !important;
+  min-height:0 !important; height:100% !important; max-height:100% !important;
+  box-sizing:border-box; max-width:860px !important; margin:auto; overflow:hidden !important;
+  padding:calc(10px + env(safe-area-inset-top,0px)) 0 calc(82px + env(safe-area-inset-bottom,0px)) !important;
+  background:linear-gradient(180deg,#07194370 0%,#09153936 37%,#07153578 100%);
+}
+html body .nda-win .nda-dot-chat .nda-dot-topbar {
+  flex:0 0 auto; display:flex !important; align-items:center !important; justify-content:start !important;
+  gap:8px; padding:0 14px 6px !important; min-height:0 !important; height:auto !important;
+  box-sizing:border-box;
+}
+html body .nda-win .nda-dot-chat .nda-dot-topbar .nda-dot-glass-btn {
+  flex:0 0 42px !important; width:42px !important; height:42px !important; margin:0 !important;
+  color:#fff !important; -webkit-text-fill-color:white !important; background-color:#10327fa6 !important;
+}
+html body .nda-win .nda-dot-chat .nda-dot-topbar :is(.nda-dot-hero-btn,[data-dot-hero],.nda-dot-hero-btn img,.nda-dot-hero-btn canvas) {
+  width:46px !important; height:46px !important; flex:0 0 46px; margin:0 !important; object-fit:contain; padding:0 !important;
+}
+html body .nda-win .nda-dot-chat .nda-dot-title {flex:1;min-width:0;text-align:left;text-shadow:0 1px 5px #0e152c}
+html body .nda-win .nda-dot-chat .nda-dot-title :is(strong,span) {
+  display:block;color:white !important;-webkit-text-fill-color:white !important;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:750 17px/1.26 system-ui,sans-serif;
+}
+html body .nda-win .nda-dot-chat .nda-dot-title span {font-size:13px;font-weight:550;opacity:.9}
+html body .nda-win .nda-dot-chat .nda-dot-tabs {
+  flex:0 0 auto !important; gap:5px !important; padding:4px 8px 8px !important;
+  flex-wrap:wrap !important; justify-content:center !important; height:auto !important;max-height:none !important;
+}
+html body .nda-win .nda-dot-chat .nda-dot-tabs .nda-dot-tab {
+  font:700 13px/1.2 system-ui,sans-serif !important; white-space:nowrap; padding:0 10px !important;
+  min-height:36px !important; background:#0a2459ec !important;
+  border:1px solid #ffffff85 !important; color:white !important;-webkit-text-fill-color:#fff !important;
+}
+html body .nda-win .nda-dot-chat .nda-dot-tabs .nda-dot-tab.on {
+  background:linear-gradient(180deg,#276cea,#0946c8) !important; border-color:#c5eaff !important;
+}
+html body .nda-win .nda-dot-chat :is(.nda-dot-panel,.nda-dot-workspace) {
+  position:static !important;flex:1 1 0% !important;min-height:0 !important;max-height:none !important;
+  height:auto !important;width:100% !important;max-width:none !important;min-width:0;
+  overflow:auto !important;overscroll-behavior:contain;box-sizing:border-box;margin:0 !important;
+  padding:10px 14px !important;scroll-padding-bottom:16px;box-shadow:none !important;border:none !important;
+  border-radius:0 !important;background:transparent !important;backdrop-filter:none !important;
+}
+html body .nda-win .nda-dot-chat .nda-dot-turn {display:flex;margin:14px 0;overflow-wrap:anywhere;min-width:0}
+html body .nda-win .nda-dot-chat .nda-dot-turn.u {justify-content:flex-end}
+html body .nda-win .nda-dot-chat .nda-dot-turn .nda-dot-bubble,
+html body .nda-win .nda-dot-chat .nda-dot-welcome {
+  color:white !important; -webkit-text-fill-color:white !important; font:500 16px/1.5 system-ui,sans-serif !important;
+  text-shadow:0 1px 4px #07132b;max-width:100%; min-width:0;box-sizing:border-box;
+  background:#061735b8 !important; border-radius:18px; padding:12px 14px;
+}
+html body .nda-win .nda-dot-chat .nda-dot-turn.u .nda-dot-bubble {
+  max-width:85% !important;background:linear-gradient(145deg,#185cffeb,#123cb9ed) !important;
+  border:1px solid #afd3ffb0 !important; border-radius:20px 20px 5px 20px !important;
+}
+html body .nda-win.nda-dot-open .nda-dot-chat form.nda-dot-composer {
+  position:relative !important;inset:auto !important;transform:none !important;
+  margin:6px auto 8px !important; width:calc(100% - 20px) !important;max-width:720px !important;
+  flex:0 0 auto !important;background-color:#11234ca8 !important;min-height:52px !important;
+}
+html body .nda-win .nda-dot-chat form.nda-dot-composer textarea[data-dot-input] {
+  max-height:clamp(34px,calc(var(--vvh,100vh)*.18),108px) !important;
+  font:500 16px/1.4 system-ui,sans-serif !important;color:white !important;-webkit-text-fill-color:white !important;
+}
+html body .nda-win .nda-dot-chat :is([data-dot-panel],[data-dot-workspace],[data-dot-composer])[hidden] {display:none !important}
+html body .nda-win.nda-dot-open .nda-dot-workspace .nda-dot-modal {
+  position:absolute !important;inset:0 0 calc(80px + env(safe-area-inset-bottom,0px)) !important;
+  padding:10px !important;grid-template-rows:minmax(0,1fr);background:#031637a8 !important;
+}
+html body .nda-win.nda-dot-open .nda-dot-modal-card,
+html body .nda-win.nda-dot-open .nda-dot-modal-card :is(h3,label,p,span,small,button,input,textarea,select) {
+  color:#fff !important;-webkit-text-fill-color:#fff !important;opacity:1 !important;
+}
+html body .nda-win.nda-dot-open .nda-dot-modal-card {background:#0d2458fa !important;gap:12px;max-height:100% !important;overflow:auto;overscroll-behavior:contain}
+html body .nda-win.nda-dot-open .nda-dot-modal-card :is(label,input,textarea,select) { font:600 16px/1.4 system-ui,sans-serif !important; }
+html body .nda-win.nda-dot-open .nda-dot-modal-card :is(input:not([type=checkbox]),textarea,select) {
+  margin-top:5px !important;min-height:44px;background:#243f75 !important; color-scheme:dark;box-sizing:border-box;
+}
+@media(max-width:899px){
+  html body .nda-win.nda-dot-open.nda-keyboard-open .nda-dot-sapphire.nda-dot-chat {padding:4px 0 0 !important}
+  html body .nda-win.nda-dot-open.nda-keyboard-open .nda-dot-chat .nda-dot-tabs {
+    overflow-x:visible !important;flex-wrap:wrap !important;justify-content:center !important;
+    padding:3px 8px !important;scroll-padding-inline:8px
+  }
+  html body .nda-win.nda-dot-open.nda-keyboard-open .nda-dot-workspace .nda-dot-modal {inset:0 !important}
+  html body .nda-win.nda-dot-open.nda-keyboard-open .nda-dot-chat .nda-dot-topbar {padding-bottom:0 !important}
+  html body .nda-win.nda-dot-open.nda-keyboard-open .nda-dot-chat form.nda-dot-composer {margin-block:4px !important}
+}
+
+@media (max-width:899px) {
+  html body .nda-win.nda-dot-open.nda-keyboard-open .nda-dot-chat .nda-dot-tabs .nda-dot-tab {min-height:32px !important; padding:0 8px !important}
+  html body .nda-win.nda-dot-open.nda-keyboard-open {box-shadow:0 0 0 120vmax #081d43 !important;border-radius:0 !important}
+}

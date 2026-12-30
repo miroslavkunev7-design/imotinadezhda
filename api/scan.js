@@ -73,7 +73,7 @@ const LOGO_PROMPT = "Намери на снимката на имота всич
 const WINDOW_PROMPT = "Това е снимка на имот. Намери всички области, през които се вижда гледката НАВЪН: стъклата на прозорци, балконски и френски врати, " +
   "витрини и остъклени тераси – само частта от стъклото, през която се вижда външният пейзаж (сгради, улица, небе, море, планина, дървета). " +
   "НЕ отбелязвай рамките и дограмата, пердета, щори, огледала, телевизори, картини, нито матово или затъмнено стъкло, през което не се вижда нищо. " +
-  "Ако снимката е външна (фасада, двор, изглед от открита тераса) или не се вижда нищо навън – върни празен списък. " +
+  "Включи и гледките от отворена тераса, балкон или лоджия, включително наклонени и завъртени кадри. При панорама от имота без интериор покрий целия кадър. Запази самата фасада и собствения двор. " +
   "Върни JSON: {\"areas\":[{\"box\":[ymin,xmin,ymax,xmax],\"poly\":[[y,x],[y,x],[y,x],[y,x]],\"label\":\"кратко описание\"}]} с координати 0–1000; " +
   "poly са четирите ъгъла на стъклото по часовниковата стрелка (може да е наклонен четириъгълник при кадър под ъгъл). Ако няма – {\"areas\":[]}.";
 function windowAreas(o) {
@@ -129,8 +129,25 @@ module.exports = async (req, res) => {
   const auth = String(req.headers["authorization"] || "");
   const token = auth.startsWith("Bearer ") ? auth.slice(7) : "";
   if (!token || !(await isStaff(token).catch(() => false))) return send(res, 401, { ok: false, error: "Влезте в CRM, за да сканирате." });
-  try { const im = await GEM.models("image"); if (im.length) CLEAN_MODELS = im.slice(0, 3); } catch (e) {}
   let b; try { b = await readBody(req); } catch (e) { return send(res, 400, { ok: false, error: "Невалидни данни" }); }
+  if (b.kind === "photo_privacy") {
+    if (b.mime!=="image/jpeg" || typeof b.data!=="string" || !b.data || b.data.length>3950000 || !/^[a-zA-Z0-9+/]+=*$/.test(b.data))
+      return send(res,400,{ok:false,error:"Невалидна снимка."});
+    try {
+      const privacy=require("./_photo-privacy.js");
+      const source=Buffer.from(b.data,"base64");
+      const own=await privacy.contacts();
+      const result=await privacy.protect(source,b.exclusive===true,own);
+      if(result.changed && result.bytes.length>3000000) throw Error("size");
+      return send(res,200,{ok:true,checked:true,changed:result.changed,phones:result.phones,views:result.views,
+        data:result.changed ? result.bytes.toString("base64") : undefined});
+    } catch {
+      return send(res,503,{ok:false,checked:false,error:"Снимката не е проверена за телефони и гледки. Опитайте отново след малко."});
+    }
+  }
+  if (b.kind === "clean") {
+    try { const im = await GEM.models("image"); if (im.length) CLEAN_MODELS = im.slice(0, 3); } catch (e) {}
+  }
   if (b.kind === "classify") {
     /* Кой документ е това? – избира графа от подадения списък (key/title) или предлага ново име */
     const rows = (Array.isArray(b.rows) ? b.rows : []).slice(0, 80).map((r) => ({ key: String(r.key || "").slice(0, 40), title: String(r.title || "").slice(0, 120), group: String(r.group || "").slice(0, 80) }));

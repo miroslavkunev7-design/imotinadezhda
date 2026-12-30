@@ -1523,7 +1523,7 @@ module.exports = async (req, res) => {
     }
   }
   const key = process.env.GEMINI_API_KEY || process.env.GOOGLE_GENERATIVE_AI_API_KEY; /* само за гласовите съобщения извън Onyx */
-  const ctx = { staff: !!user, token, actions: [], jobs: [], origin: "https://" + (req.headers["x-forwarded-host"] || req.headers.host || "imotinadezhda.bg") };
+  const ctx = { staff: !!tenant.staff, token, actions: [], jobs: [], origin: "https://" + (req.headers["x-forwarded-host"] || req.headers.host || "imotinadezhda.bg") };
   const msgs = firstDocs ? rawChat : HIST_CHRONO(Array.isArray(b.messages) ? b.messages : []).slice(-16);
   /* voice message: Onyx 7.3 transcribes locally; n8n still uses Gemini first */
   let transcript = null;
@@ -1597,16 +1597,20 @@ module.exports = async (req, res) => {
   ctx.until = T_END - Math.max(60000, lim.answerMs - 30000); /* инструментите спират навреме, за да остане място за отговора */
   const model = LLM.chatPick(N8N.isN8n(b.model) ? "" : String(b.model || ""));
   try {
-    if (!model) throw new ONYX.OnyxError("not_configured");
     const earlier = convo.slice(0, -1), before = earlier.slice(-1)[0], previous = before && before.role === "assistant" ? before.text : "";
-    /* ясна заявка „преведи документите на клиент …“ → направо, без да се чака моделът */
-    if (!firstDocs && ctx.staff && lastUser && !(lastUser.files || []).length && TURN.onlyTranslate(lastUser.text)) {
-      const direct = await TURN.finishTranslation(lastUser.text, ctx, (c) => runTool(c, ctx)).catch(() => null);
+    if (!check && !firstDocs && ctx.staff && lastUser && !(lastUser.files || []).length) {
+      const docs = require("./_document-request.js");
+      const run = (c) => runTool(c, ctx);
+      const direct = TURN.onlyTranslate(lastUser.text)
+        ? await TURN.finishTranslation(lastUser.text, ctx, run).catch(() => docs.failed)
+        : await docs.lookup(lastUser.text, run);
       if (direct) {
         await remember(lastUser.text, direct);
-        return send(res, 200, { ok: true, text: direct, transcript, jobs: ctx.jobs.length ? ctx.jobs : undefined, choices: ctx.choices || null, actions: ctx.actions, staff: true, mode: mode || null, model: ONYX.ID, model_name: ONYX.NAME });
+        return send(res, 200, { ok:true, text:direct, transcript, jobs:ctx.jobs.length ? ctx.jobs : undefined, choices:ctx.choices || null,
+          actions:ctx.actions, staff:true, mode:mode || null, model:ONYX.ID, model_name:ONYX.NAME });
       }
     }
+    if (!model) throw new ONYX.OnyxError("not_configured");
     const read = firstDocs ? {block:"",notes:[]} : await TURN.files(lastUser && lastUser.files, { save: (f) => N8N.upload(ctx.token, f) });
     const dotProfile = dotTurn ? await dotContext(b, lastUser?.text) : "";
     const question = PROMPT.question({ text: lastUser && lastUser.text, before: earlier.slice(-2).map((m) => m.text).join("\n"), email: user.email, page: b.page, mode: MODES.prompt(mode), prefs: prefs.prompt, style: style + dotProfile, mem, files: read.block });

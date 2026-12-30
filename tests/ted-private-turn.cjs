@@ -105,7 +105,7 @@ function harness(overrides={}) {
     state.blocked.push(id);
     throw Error("Missing stub "+id);
   }
-  for (const id of ["./_tenant-auth.js","./_onyx.js","./_onyx-prompt.js","./_onyx-turn.js","./_llm.js","./_ted-private.js","./assistant.js"]) {
+  for (const id of ["./_tenant-auth.js","./_onyx.js","./_onyx-prompt.js","./_onyx-turn.js","./_document-request.js","./_llm.js","./_ted-private.js","./assistant.js"]) {
     const filename = path.join(__dirname,"..","api",id);
     const module = {exports:{}};
     vm.runInNewContext(fs.readFileSync(filename,"utf8"),{

@@ -17,7 +17,7 @@ const mailbox = (ctx) => MAIL.configFor(ctx.userId || (ctx.user && ctx.user.id))
 
 const BUCKET = "nd-files", SIGN_SECS = 7 * 86400, MAX_PDF_MB = 40, MAX_DOCS = 40;
 const STORE = require("./_storage-access.js");
-const GEMINI = () => process.env.GEMINI_API_KEY || process.env.GOOGLE_GENERATIVE_AI_API_KEY || "";
+const GEMINI = () => GEM.KEY();
 const FONT = { reg: path.join(__dirname, "_vendor", "DejaVuSans.ttf"), bold: path.join(__dirname, "_vendor", "DejaVuSans-Bold.ttf") };
 
 class ToolError extends Error { constructor(m, status = 400) { super(m); this.status = status; } }

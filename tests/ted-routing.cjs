@@ -119,7 +119,7 @@ function createFixture() {
   }
   adapters["./_tenant-auth.js"] = load("_tenant-auth.js");
   adapters["./_ted-learning.js"] = load("_ted-learning.js");
-  for(const name of ["_onyx.js","_onyx-prompt.js","_onyx-turn.js"]) adapters["./"+name] = load(name);
+  for(const name of ["_onyx.js","_onyx-prompt.js","_onyx-turn.js","_document-request.js"]) adapters["./"+name] = load(name);
   const assistant = load("assistant.js"), voice = load("voice.js");
   async function request(handler,req,status) {
     const headers = {};

@@ -64,7 +64,7 @@
   };
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
   function favs() { try { var a = JSON.parse(localStorage.getItem(FAV) || "[]"); return Array.isArray(a) ? a.map(String) : []; } catch (e) { return []; } }
-  function setFav(id, on) { var a = favs().filter(function (x) { return x !== id; }); if (on) a.push(id); try { localStorage.setItem(FAV, JSON.stringify(a)); } catch (e) {} }
+  function setFav(id, on) { var a = favs().filter(function (x) { return x !== id; }); if (on) a.push(id); try { localStorage.setItem(FAV, JSON.stringify(a)); return true; } catch (e) {return false;} }
   function cityOf(p) { return window.NDPlaces && NDPlaces.city ? NDPlaces.city(p.city) : p.city; }
   function money(n) { return new Intl.NumberFormat("bg-BG").format(Math.round(n || 0)).replace(/ /g, " "); }
   function badge(p) {
@@ -94,10 +94,21 @@
     stage.parentNode.insertBefore(sec, stage.nextSibling);
     var desktop = document.body.classList.contains("nd-home-desktop");
     if (desktop) sec.querySelector(".ndhl-h a").href = "/#/city/shumen";
+    function syncMarks(){
+      var ids=favs();
+      sec.querySelectorAll("[data-fav]").forEach(function(b){
+        var on=ids.includes(b.getAttribute("data-fav"));
+        b.classList.toggle("on",on); b.setAttribute("aria-pressed",String(on));
+      });
+    }
+    window.addEventListener("pageshow",syncMarks);
+    window.addEventListener("storage",function(e){if(!e.key||e.key===FAV)syncMarks();});
     sec.addEventListener("click", function (e) {
       var b = e.target.closest && e.target.closest("[data-fav]"); if (!b) return;
       e.preventDefault(); e.stopPropagation();
-      var on = !b.classList.contains("on"); b.classList.toggle("on", on); b.setAttribute("aria-pressed", on ? "true" : "false"); setFav(b.getAttribute("data-fav"), on);
+      var on = !b.classList.contains("on");
+      if(!setFav(b.getAttribute("data-fav"),on)){alert("Неуспешен запис в Любими. Проверете настройките на браузъра.");return;}
+      b.classList.toggle("on",on); b.setAttribute("aria-pressed",String(on));
     });
     (window.__ND_READY || Promise.resolve()).then(function () {
       var list = (window.__ND_LISTINGS || []).filter(function (p) { return cityOf(p) === "Шумен"; });

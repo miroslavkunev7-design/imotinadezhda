@@ -32,6 +32,7 @@
     var o = {};
     ["code", "title", "deal", "type", "price", "area", "rooms", "beds", "baths", "floor", "build", "year", "cond", "status", "region", "city", "hood", "address", "client", "owner_id", "client_id", "ownerIdNo", "ownerIdDate", "ownerIdIssuer", "desc", "ownerPrice", "ownerPhone", "privDesc", "source", "sourceId", "sourceLink", "ownerEvidence", "photoHashes", "driveFolderId", "exclusive", "videos", "ownerEmail", "ownerEgn", "ownerAddr", "ownerIban", "ownerShare", "coOwners", "ownerPaid", "ownerComm", "contractDate", "contractUntil", "ownerContact", "ownerNotes", "portals", "place", "num", "expo", "heat", "parking", "elevator", "terraces", "act", "keys", "commission", "freeFrom", "tour", "features", "docSituation", "docRows", "pics", "cover", "docs", "log", "broker", "stage", "archived", "fb"].forEach(function (k) { if (p[k] !== undefined) o[k] = p[k]; });
     if (p.id) o.id = p.id;
+    if (p._updated) o._updated = p._updated;
     return o;
   }
   function addLog(p, icon, text) {
@@ -88,9 +89,21 @@
     if (t(f.summary)) o.desc = [o.desc, "Сканиран документ: " + t(f.summary)].filter(Boolean).join("\n");
     return o;
   }
+  function isExclusive(v) { return v === true || v === 1 || v === "1" || v === "true"; }
+  async function hideSavedViews(p, previous, newlyChecked) {
+    if (!isExclusive(previous) || isExclusive(p.exclusive) || !p.pics || !p.pics.length) return;
+    if (!window.NDScan || !window.NDScan.protectSaved) throw new Error("Презаредете проверката за снимки.");
+    var pics=Array.isArray(p.pics) ? p.pics : [p.pics];
+    var next=await Promise.all(pics.map(function(path){
+      return newlyChecked && newlyChecked.has(path) ? path : window.NDScan.protectSaved(path);
+    }));
+    p.pics=next;
+  }
   function edit(p, scanned, scanFile, bundle, onSaved) {
+    var wasExclusive=p && isExclusive(p.exclusive);
     var isNew = !p, list = P.list(); loadBrokers();
     p = p ? JSON.parse(JSON.stringify(stored(p))) : Object.assign({ code: nextCode(list), deal: bundle ? "" : "sale", type: bundle ? "" : TYPES[0], status: "Чернова", cond: bundle ? "" : COND[0], pics: [], docs: [], log: [] }, fromScan(scanned));
+    p.exclusive=isExclusive(p.exclusive);
     p.pics = p.pics || []; p.docs = p.docs || []; p.videos = p.videos || [];
     var pendingPics = [], pendingDocs = [], pendingVids = [], removed = [], ctx;
     /* one ordered gallery: saved photos and new ones together; the first is the main photo; drag to reorder */
@@ -127,17 +140,22 @@
       if (note) note.textContent = photoText(o, i);
     }
     function preparePhoto(o) {
+      var exclusive = !!p.exclusive;
+      var generation = o.generation = (o.generation || 0) + 1;
       photoState(o, "pending");
       return Promise.resolve().then(function () {
         if (!window.NDScan || typeof window.NDScan.watermark !== "function") throw new Error("Модулът за лого не е зареден. Презаредете страницата.");
         /* 15.12.2026: без „Ексклузивен“ гледката навън през прозорците се замъглява */
-        o.wmExcl = !!p.exclusive;
-        return window.NDScan.watermark(o.file, { windows: !p.exclusive });
+        o.wmExcl = exclusive;
+        return window.NDScan.watermark(o.file, { windows: !exclusive });
       }).then(function (file) {
         if (!file || file === o.file || !file.size) throw new Error("Логото не е поставено.");
-        if (o.wmExcl !== !!p.exclusive) return (o.wmP = preparePhoto(o));   /* тикчето е сменено, докато снимката се обработваше */
+        if (o.generation !== generation) return o.wmP;
+        if (exclusive !== !!p.exclusive) return (o.wmP = preparePhoto(o));   /* тикчето е сменено, докато снимката се обработваше */
         var win = file.ndWindows;
-        o.wmNote = !win ? "" : !win.checked ? " · прозорците не са проверени (AI не отговори)" : win.n ? " · гледката през прозорците е замъглена" : " · няма гледка навън за замъгляване";
+        if (!win || !win.checked) throw new Error("Липсва проверка на снимката.");
+        o.wmNote = (win.phones ? " · премахнати чужди телефони (" + win.phones + ")" : " · проверени телефони")+
+          (win.n ? " · замъглена гледка" : exclusive ? " · ексклузив" : "");
         var i = gal.indexOf(o);
         if (i !== -1 && !galleryClosed) {
           var old = o.url; o.url = URL.createObjectURL(file); URL.revokeObjectURL(old);
@@ -148,6 +166,7 @@
         photoState(o, "ready");
         return { file: file };
       }).catch(function (err) {
+        if (o.generation !== generation) return o.wmP;
         var message = (err && err.message) || (typeof err === "string" && err) || "Логото не е поставено.";
         photoState(o, "error", message);
         return { error: message };
@@ -283,7 +302,7 @@
           fld({ id: "p-desc", label: "Описание (публично)", icon: "file-text", value: p.desc, type: "ta", wide: true }), { one: true }) +
         G("Снимки (" + gal.length + ")", "camera", null,
 '<label class="p-excl-row" for="p-exclbox"><input type="checkbox" id="p-exclbox"' + (p.exclusive ? " checked" : "") + '><span><b>Ексклузивен имот</b>' +
-            '<small>Без отметка гледката навън през прозорците се замъглява автоматично на новите снимки.</small></span></label>' +
+            '<small>Без отметка замъгляваме гледката през прозорците и от терасата. Чуждите телефони се премахват и при ексклузивни имоти.</small></span></label>' +
           picsHtml() + U.filebox("p-picin", "Добави снимки", "JPG, PNG или WebP · Плъзнете снимка на първо място за корица", { icon: "image", accept: "image/*" }), { one: true }) +
         (p.videos.length || pendingVids.length ? '<div class="wide">' + section("Видеа (" + (p.videos.length + pendingVids.length) + ")", "camera", p.videos.map(function (v, i) {
           return row("camera", v.name, Math.max(1, Math.round((v.size || 0) / 1048576)) + " MB", U.bgDate(v.at), '<button type="button" class="rm" data-rmvid="' + i + '" aria-label="Изтрий">' + ic("trash-2") + "</button>");
@@ -351,7 +370,7 @@
         collect(g);
         var base = "properties/" + (p.code || D.newId()) + "/";
         var total = pendingPics.length, done = 0;
-        var photos = gal.slice();
+        var photos = gal.slice(), policy = !!p.exclusive, checkedPaths = new Set();
         var prepared = Promise.all(photos.map(function (g) {
           return g.kind === "new" ? (g.wmP || (g.wmP = preparePhoto(g))) : null;
         })).then(function (results) {
@@ -369,9 +388,10 @@
           if (g.kind !== "new") return pr;
           return pr.then(function () {
             return g.wmP.then(function (result) {
+              if (!result.file || g.wmExcl !== policy || !!p.exclusive !== policy) throw new Error("Статусът е променен. Запазете отново.");
               var file = result.file;
               var path = base + "photos/" + Date.now() + "-" + String(idx + 1).padStart(3, "0") + "-" + file.name.replace(/[^\w.\-]+/g, "_").slice(-60);
-              return D.upload(path, file).then(function () { g.kind = "saved"; g.path = path; done++; if (total > 5 && done % 5 === 0) P.say("Качени снимки: " + done + " / " + total); });
+              return D.upload(path, file).then(function () { g.kind = "saved"; g.path = path; checkedPaths.add(path); done++; if (total > 5 && done % 5 === 0) P.say("Качени снимки: " + done + " / " + total); });
             });
           });
         }, prepared).then(function () { syncPics(); });
@@ -388,10 +408,13 @@
             return D.upload(path, f.file).then(function () { p.docs.push({ name: f.name, path: path, size: f.file.size, mime: f.file.type, at: new Date().toISOString() }); if (bundle) pendingDocs.splice(pendingDocs.indexOf(f), 1); });
           });
         }, up);
-        return up.then(function () {
+        return up.then(async function () {
+          if (!!p.exclusive !== policy) throw new Error("Променен е статусът на имота. Запазете отново.");
+          await hideSavedViews(p,wasExclusive,checkedPaths);
+          if (!!p.exclusive !== policy) throw new Error("Променен е статусът на имота. Запазете отново.");
           var toRemove = removed.slice();
           if (!bundle || !p.log.length) addLog(p, isNew ? "pencil" : "square-pen", isNew ? "Създаден имот " + p.code + (bundle ? " от папка" + (bundle.folder ? " „" + bundle.folder + "“" : "") : "") : "Редакция на имота" + (pendingPics.length ? " · +" + pendingPics.length + " снимки" : ""));
-          return D.put("properties", p).then(function (saved) {
+          return D.put("properties", p, {existing:!isNew,form:true}).then(function (saved) {
             removed.splice(0, toRemove.length);
             toRemove.forEach(function (x) { D.removeFile(x).catch(function () {}); });
             return saved;
@@ -517,7 +540,7 @@
           ownerPrice: n("o-price"), ownerPaid: n("o-paid"), ownerComm: n("o-comm"), ownerIban: g("o-iban"), contractDate: g("o-cdate"), contractUntil: g("o-cuntil"), exclusive: g("o-excl") === "1", keys: g("o-keys") === "1", ownerNotes: g("o-notes"), privDesc: g("o-priv") });
         ownerLink.collect(g);
         addLog(p, "user", "Обновени данни за собственика");
-        return D.put("properties", p).then(function (s) { P.say("Данните за собственика са запазени"); return P.refresh().then(function () { P.reopen(s.id); }); });
+        return hideSavedViews(p,p0.exclusive).then(function(){return D.put("properties", p, {existing:true,form:true});}).then(function (s) { P.say("Данните за собственика са запазени"); return P.refresh().then(function () { P.reopen(s.id); }); });
       } });
   }
   window.NDProps = { owner: owner, init: function (h) { P = h; }, ready: function () { return !!P; }, edit: edit, setStatus: setStatus, setStage: setStage, archive: archive, more: more, stored: stored };

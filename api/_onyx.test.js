@@ -708,7 +708,7 @@ test("graphic_card themes sanitize hex colors, apply scoped CSS vars, and keep i
   assert.match(src, /state\.theme/); assert.match(src, /gcPersistTheme/);
   const htmls = ["mobile/ilj.html", "mobile/crm/crm-chat.html", "mobile/crm/crm-nachalo.html"].map((f) => fs.readFileSync(path.join(__dirname, "..", f), "utf8"));
   assert.match(htmls[0], /ash\.js\?v=27chatgpt20/);
-  htmls.slice(1).forEach((h) => { assert.match(h, /ash\.js\?v=27chatgpt27-lg45/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt27-lg41/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt27-lg40/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt27-lg39/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt27-lg38/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt27-lg37/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt27-lg36/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt27-lg35/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt27-lg34/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt27-lg33/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt27-lg32/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt27-lg31/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt27-lg29/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt27-lg28/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt27-lg27/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt27-lg26/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt27-lg24/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt27-lg11/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt27-lg10/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt27-lg1["']/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt26-m8a/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt26-m7a/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt26-m6c/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt26-m6(?!c)/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt20/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt14/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt13/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt12/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt11/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt10/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt9/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt8/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt7/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt5/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt4/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt3/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt2(?!\d)/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt1(?!\d)/); assert.doesNotMatch(h, /ash\.js\?v=26gc5/); });
+  htmls.slice(1).forEach((h) => { assert.match(h, /ash\.js\?v=27chatgpt27-lg46/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt27-lg41/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt27-lg40/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt27-lg39/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt27-lg38/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt27-lg37/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt27-lg36/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt27-lg35/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt27-lg34/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt27-lg33/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt27-lg32/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt27-lg31/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt27-lg29/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt27-lg28/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt27-lg27/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt27-lg26/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt27-lg24/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt27-lg11/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt27-lg10/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt27-lg1["']/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt26-m8a/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt26-m7a/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt26-m6c/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt26-m6(?!c)/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt20/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt14/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt13/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt12/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt11/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt10/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt9/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt8/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt7/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt5/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt4/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt3/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt2(?!\d)/); assert.doesNotMatch(h, /ash\.js\?v=27chatgpt1(?!\d)/); assert.doesNotMatch(h, /ash\.js\?v=26gc5/); });
   const crmUi = fs.readFileSync(path.join(__dirname, "..", "mobile/crm/crm-ui.js"), "utf8");
   assert.match(crmUi, /title="DeepShark"/); assert.match(crmUi, /<span>DeepShark<\/span>/); assert.doesNotMatch(crmUi, /title="Тед Асистент"/); assert.doesNotMatch(crmUi, /<span>Тед<\/span>/);
   const css = fs.readFileSync(path.join(__dirname, "..", "mobile/ted-chatgpt.css"), "utf8");
@@ -997,4 +997,35 @@ test("staff chat check uses real job handling, read-only messages and fixed prom
   const {body}=await check("chat",[user("chat")]);
   assert.equal((await ask({action:"onyx_job_status",jobId:body.jobId,turn:body.turn})).status,409);
   assert.equal(toTools().length,0);
+});
+
+test("Both chats run typed document lookups as authenticated reads without asking the model", async()=>{
+  for (const dot_id of [undefined,"code-sites"]) {
+    start();
+    tools["documents.find"]=({client_id})=>json({ok:true,result:{documents:[{name:"Act.pdf",client_id}]}});
+    const r=await chat('documents.find {client_id: "abc123"}',{body:{action:"onyx_job_start",dot_id}});
+    assert.deepEqual(r.body.actions,["documents.find"]);
+    assert.match(r.body.text,/Act.pdf/);
+    assert.equal(jobs.pending.size,0);
+  }
+  start();
+  const invalid=await chat('documents.find {client_id: "abc", tool:"clients.delete"}');
+  assert.match(invalid.body.text,/валиден/);
+  assert.deepEqual(invalid.body.actions,[]);
+});
+test("Short client name, PDF output and ambiguity use the actual CRM result", async()=>{
+  start();
+  const q="Преведи ми документ на Рамадан и ми го върни в пдф";
+  const docs=[{id:"d1",name:"Contract.pdf",client_id:"c1"}];
+  tools["documents.find"]=({client_name})=>json({ok:client_name==="Рамадан",result:{client:{name:"Рамадан Примеров"},documents:docs}});
+  tools["documents.translate"]=({doc_id})=>json({ok:doc_id==="d1",result:{name:"BG.pdf",download_url:"/f/test.pdf"}});
+  const r=await chat(q);
+  assert.match(r.body.text,/BG.pdf/);
+  assert.deepEqual(r.body.actions,["documents.find","documents.translate"]);
+  docs.push({id:"d2",name:"New.pdf",client_id:"c1"});
+  const b=await chat(q);
+  assert.equal(b.body.choices.options.length,3);
+  assert.deepEqual(b.body.actions,["documents.find"]);
+  tools["documents.find"]=()=>json({ok:false,error:"Няколко клиенти"});
+  assert.match((await chat(q)).body.text,/Уточнете/);
 });

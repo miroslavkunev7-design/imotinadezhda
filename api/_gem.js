@@ -4,7 +4,7 @@
 // 404 / лимит (429) / претоварване (503) автоматично се минава към следващия. Мъртвите и изчерпаните се помнят.
 "use strict";
 const BASE = "https://generativelanguage.googleapis.com/v1beta";
-const KEY = () => process.env.GEMINI_API_KEY || process.env.GOOGLE_GENERATIVE_AI_API_KEY || "";
+const KEY = () => process.env.GEMINI_API_KEY || process.env.GOOGLE_GENERATIVE_AI_API_KEY || process.env.IMNAD_LEGACY_GEMINI_API_KEY || process.env.IMNAD_LEGACY_GOOGLE_GENERATIVE_AI_API_KEY || "";
 /* резерва, ако ListModels не отговори (официалните „-latest“ псевдоними винаги сочат актуален модел) */
 const FALLBACK = {
   chat: ["gemini-flash-latest", "gemini-flash-lite-latest", "gemini-3.8-flash", "gemini-3.5-flash", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite"],

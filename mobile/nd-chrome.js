@@ -17,7 +17,7 @@
 
   /* страницата на града → началната страница с картата на града; вътре в картата – всичко друго се отваря на цял екран */
   if (ILJ && MODE === "full") {
-    if (!PH && !EMBED && location.hash === "#/search") { location.replace("/?browse=all"); return; }
+    if (!EMBED && location.hash === "#/search") { location.replace("/?browse=all"); return; }
     var cm = /^#\/city\/([\w-]+)/.exec(location.hash);
     if (!EMBED && (cm || location.hash === "" || location.hash === "#" || location.hash === "#/")) { location.replace("/" + (cm ? "#/city/" + (OK3[cm[1]] ? cm[1] : "shumen") : "")); return; }
     if (!EMBED) addEventListener("hashchange", function () { var m = /^#\/city\/([\w-]+)/.exec(location.hash); if (m) location.href = "/#/city/" + (OK3[m[1]] ? m[1] : "shumen"); });
@@ -53,7 +53,8 @@
     ".ndc-sheet .empty a{display:inline-block;margin-top:12px;padding:10px 18px;border-radius:14px;background:#6b0a1c;color:#fff;font-weight:700;text-decoration:none}"
   );
   var sheet, revision=0;
-  if (!PH) addCss(
+  addCss(".ndc-sheet .sh-list{min-height:0;overscroll-behavior:contain}.ndc-sheet .sh-in{max-height:86dvh;box-sizing:border-box}dialog.ndc-sheet .pc img{max-width:34%}");
+  addCss(
     "dialog.ndc-sheet{width:100%;height:100%;max-width:none;max-height:none;padding:0;border:none;margin:0;font-family:Arial,sans-serif}"+
     "dialog.ndc-sheet::backdrop{background:transparent}body:has(dialog.ndc-sheet[open]){overflow:hidden}"+
     "body>dialog#nd-results.ndc-sheet[open] .sh-in .sh-h{min-height:0;padding:16px 22px;align-items:center;background:linear-gradient(112deg,#530015,#890329)}"+
@@ -68,12 +69,12 @@
   );
   function mkSheet() {
     if (sheet) return sheet;
-    sheet = document.createElement(PH || !window.HTMLDialogElement ? "div" : "dialog"); sheet.className = "ndc-sheet"; if (!PH) sheet.id = "nd-results"; sheet.hidden = true; sheet.setAttribute("role", "dialog"); sheet.setAttribute("aria-labelledby","nd-results-title"); sheet.setAttribute("aria-modal", "true");
+    sheet = document.createElement(!window.HTMLDialogElement ? "div" : "dialog"); sheet.className = "ndc-sheet"; if (!PH) sheet.id = "nd-results"; sheet.hidden = true; sheet.setAttribute("role", "dialog"); sheet.setAttribute("aria-labelledby","nd-results-title"); sheet.setAttribute("aria-modal", "true");
     sheet.innerHTML = '<div class="sh-in"><div class="sh-h"><h2 id="nd-results-title">Резултати<small></small></h2><button class="sh-x" type="button" aria-label="Затвори">×</button></div><div class="sh-list"></div></div>';
     document.body.appendChild(sheet);
     function hide() {
       if (sheet.open) sheet.close();
-      sheet.hidden = true;
+      sheet.hidden = true; revision++;
     }
     sheet.querySelector(".sh-x").onclick = hide;
     sheet.onclick = function (e) { if (e.target === sheet) hide(); };
@@ -104,24 +105,24 @@
     (window.__ND_READY || Promise.resolve()).then(function () {
       if (request !== revision) return;
       var box = sheet.querySelector(".sh-list");
-      if (!PH && (window.__ND_LISTINGS_ERROR || !window.__ND_READY)) {
+      if (window.__ND_LISTINGS_ERROR || !window.__ND_READY) {
         box.innerHTML = '<div class="empty">Не успяхме да заредим обявите.<br><a href="">Презареди страницата</a></div>';
         return;
       }
       var list = (window.__ND_LISTINGS || []).filter(function (p) {
         if (city && nc(p.city) !== nc(city)) return false;
-        if (hood && (!PH || p.hood) && (p.hood !== hood || (!PH && p.town))) return false;
-        if (type !== "Всички" && (!PH || p.type) && p.type !== type) return false;
+        if (hood && (p.hood !== hood || p.town)) return false;
+        if (type !== "Всички" && p.type !== type) return false;
         if (types.length && !types.some(function(t){return t === p.type || (t === "Многостаен" && p.rooms >= 4)})) return false;
         if (deal && p.deal !== deal) return false;
         if ((o.abovePrice && p.price <= 300000) || (o.aboveArea && p.area <= 200)) return false;
-        if (pr && ((!PH && !p.price) || p.price < pr[0] || p.price > pr[1])) return false;
-        if (ar && (!PH || p.area) && ((!PH && !p.area) || p.area < ar[0] || p.area > ar[1])) return false;
-        if (rooms && (!PH || p.rooms) && p.rooms < rooms) return false;
+        if (pr && (!(p.price > 0) || p.price < pr[0] || p.price > pr[1])) return false;
+        if (ar && (!(p.area > 0) || p.area < ar[0] || p.area > ar[1])) return false;
+        if (rooms && !(p.rooms >= rooms)) return false;
         return true;
       });
       var slug = CSLUG[city] || "shumen", slugOf = function (p) { return CSLUG[nc(p.city)] || slug; };
-      if (!PH) {
+      {
         sheet.querySelector("h2").firstChild.nodeValue += " (" + list.length + ")";
         if (!list.length) {
           box.innerHTML = '<div class="empty">Няма обяви по тези критерии.<br><a href="#">Промени търсенето</a></div>';
@@ -131,7 +132,7 @@
       }
       box.innerHTML = list.length ? list.map(function (p) {
         return '<a class="pc" href="/mobile/ilj.html#/property/' + encodeURIComponent(p.id) + "/" + slugOf(p) + '"><img src="' + esc(p.img || "/mobile/home-assets/city-" + slugOf(p) + ".webp") + '" alt="" loading="lazy"><span class="tx"><b>' + esc(p.title) + "</b><span>" +
-          esc(!PH && p.loc || [p.city, p.hood].filter(Boolean).join(", ")) + (p.area ? " · " + p.area + " м²" : "") + (p.rooms ? " · " + p.rooms + " стаи" : "") + "</span><em>" + (!PH && !p.price ? "По договаряне" : fmt(p.price) + " €" + (p.deal === "rent" ? " / месец" : "")) + "</em></span></a>";
+          esc(p.loc || [p.city, p.hood].filter(Boolean).join(", ")) + (p.area ? " · " + p.area + " м²" : "") + (p.rooms ? " · " + p.rooms + " стаи" : "") + "</span><em>" + (!p.price ? "По договаряне" : fmt(p.price) + " €" + (p.deal === "rent" ? " / месец" : "")) + "</em></span></a>";
       }).join("") : '<div class="empty">Няма публикувани имоти по тези критерии.<br>Опитайте с по-широко търсене или вижте целия град.<br><a href="/#/city/' + slug + '">Виж ' + esc(CNAME[slug] || "града") + "</a></div>";
     });
   }
@@ -175,7 +176,7 @@
   }
   /* картата на града (ilj.html?embed=1) пази собствения си вид: лого горе вляво, меню в картата и тънката търсачка (v4).
      Тук само връзките водят целия прозорец, а не картата. */
-  if (FAV && !PH) document.addEventListener("DOMContentLoaded", function(){
+  if (FAV) document.addEventListener("DOMContentLoaded", function(){
     var browse = document.querySelector(".fav-browse");
     if (browse) {
       browse.href = "/?browse=all";
@@ -185,7 +186,7 @@
       };
     }
   });
-  if (EMBED && !PH) {
+  if (EMBED) {
     // The city form has presets plus optional exact price bounds.
     window.NDResults.city = function(city, filters, deal){
       var f = filters || {};

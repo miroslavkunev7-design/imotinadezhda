@@ -370,11 +370,22 @@ function onlyTranslate(text) {
 async function finishTranslation(userText, ctx, run) {
   if (!TRANSLATE_ASK.test(String(userText || "")) || (ctx.jobs || []).length) return null;
   const call = (tool, input) => run({ name: "crm", args: { tool, input_json: JSON.stringify(input) } });
-  const found = await call("documents.find", { query: "", limit: 200 }).catch(() => null);
+  // Resolve the client first so a short name cannot select somebody else's file or miss older documents.
+  const namedClient = String(userText).match(/(?:документ(?:а|ите|и)?|файл(?:а|овете|ове)?)\s+(?:на|за)\s+(?:клиент(?:а|ът)?\s+)?([\p{L}-]+(?:\s+[\p{L}-]+){0,3}?)(?=\s+(?:и|в|като|на|за|от)\s+|[.!?,]|$)/iu);
+  const target = namedClient && !/^(?:банка|кредит|български|английски|немски|превод|клиента)$/i.test(namedClient[1]) ? namedClient[1] : "";
+  const found = await call("documents.find", target ? {client_name:target,limit:200} : {query:"",limit:200}).catch(() => null);
+  if(target && (!found?.ok || !Array.isArray(found.result?.documents))) {
+    if(/Няколко клиенти|Уточнете кой/i.test(found?.error)) return "Намерих няколко клиенти. Уточнете трите имена, за да избера правилния документ.";
+    if(/Няма клиент с име/i.test(found?.error)) return "Не открих този клиент в CRM. Уточнете името.";
+    return require("./_document-request.js").failed;
+  }
   const all = found && found.ok && found.result && Array.isArray(found.result.documents) ? found.result.documents : [];
   const tx = " " + norm(userText) + " ", base = (d) => norm(String(d.name || "").replace(/\.[a-z0-9]{2,5}$/i, ""));
   const named = all.filter((d) => d.client && base(d).length > 5 && tx.includes(" " + base(d) + " "));
-  let client = clientFrom(userText, all);
+  if(target && !all.length)return "Няма намерени документи за този клиент в CRM.";
+  let client = target && found.result.client?.name || clientFrom(userText, all);
+  if(target && client) for(const d of all) d.client=client;
+  if(client && new Set(all.filter(d=>d.client===client&&d.client_id).map(d=>d.client_id)).size>1) return "Има повече от един клиент с това име. Изберете клиент от CRM преди превода.";
   if (!client) {   /* без клиент, но с точното име на файла → клиентът е този, при когото е файлът */
     const who = [...new Set(named.map((d) => d.client))];
     if (who.length !== 1) return null;

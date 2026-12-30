@@ -408,33 +408,39 @@
       if (running < 3) Q.shift()();
     });
   }
-  /* 15.12.2026: гледката навън през прозорците се замъглява (за имоти, които не са ексклузивни).
-     Областите идват от /api/scan (kind: windows); самото замъгляване е тук, върху снимката в пълен размер. */
-  function blurAreas(c, areas) {
-    var W = c.width, H = c.height, done = 0;
-    var s1 = document.createElement("canvas"), k = Math.max(W, H) / 56; s1.width = Math.max(2, Math.round(W / k)); s1.height = Math.max(2, Math.round(H / k));
-    var g1 = s1.getContext("2d"); g1.imageSmoothingEnabled = true; g1.imageSmoothingQuality = "high"; g1.drawImage(c, 0, 0, s1.width, s1.height);
-    var s2 = document.createElement("canvas"); s2.width = s1.width * 4; s2.height = s1.height * 4;
-    var g2 = s2.getContext("2d"); g2.imageSmoothingEnabled = true; g2.imageSmoothingQuality = "high"; g2.drawImage(s1, 0, 0, s2.width, s2.height);
-    var b = document.createElement("canvas"); b.width = W; b.height = H;
-    var bg = b.getContext("2d"); bg.imageSmoothingEnabled = true; bg.imageSmoothingQuality = "high"; bg.drawImage(s2, 0, 0, W, H);
-    var m = document.createElement("canvas"); m.width = W; m.height = H;
-    var mg = m.getContext("2d"), f = Math.max(W, H) * 0.006; mg.fillStyle = "#000"; mg.shadowColor = "#000"; mg.shadowBlur = f;
-    areas.forEach(function (a) {
-      var pts = a.poly && a.poly.length >= 3 ? a.poly : (a.box && a.box.length === 4 ? [[a.box[0], a.box[1]], [a.box[0], a.box[3]], [a.box[2], a.box[3]], [a.box[2], a.box[1]]] : null);
-      if (!pts) return;
-      mg.beginPath(); pts.forEach(function (p, i) { var x = p[1] / 1000 * W, y = p[0] / 1000 * H; if (i) mg.lineTo(x, y); else mg.moveTo(x, y); }); mg.closePath(); mg.fill(); done++;
-    });
-    if (!done) return 0;
-    bg.globalCompositeOperation = "destination-in"; bg.drawImage(m, 0, 0);
-    c.getContext("2d").drawImage(b, 0, 0);
-    return done;
+  async function checkPrivacy(c, exclusive) {
+    var data=small(c,2000);
+    if(data.length>3950000)data=small(c,1500);
+    var result=await scanApi({kind:"photo_privacy",mime:"image/jpeg",data:data,exclusive:exclusive});
+    if(!result || result.ok!==true || result.checked!==true || typeof result.changed!=="boolean" ||
+       !Number.isInteger(result.views) || !Number.isInteger(result.phones) || result.changed!==!!(result.views||result.phones))
+      throw new Error(result && result.error || "Няма потвърдена проверка за телефони и гледки.");
+    if(result.changed){
+      if(!result.data)throw new Error("Липсва обработената снимка.");
+      var im=await loadImg("data:image/jpeg;base64,"+result.data);
+      c.getContext("2d").drawImage(im,0,0,c.width,c.height);
+    }
+    return {checked:true,n:result.views,phones:result.phones,changed:result.changed};
   }
-  function blurWindows(c) {
-    return scanApi({ kind: "windows", mime: "image/jpeg", data: small(c, 1024) }).then(function (r) {
-      if (!r || !r.ok || r.checked === false) return { checked: false, n: 0 };
-      return { checked: true, n: blurAreas(c, r.areas || []) };
-    }).catch(function () { return { checked: false, n: 0 }; });
+  // Existing images already carry the agency mark. Only stage a new path when pixels changed.
+  async function protectSaved(path) {
+    return queue(async function(){
+      var urls=await D.fileUrls([path]);
+      if(!urls[path])throw new Error("Снимката не е достъпна. Опитайте отново.");
+      var response=await fetch(urls[path]);
+      if(!response.ok)throw new Error("Снимката не се зареди.");
+      var im=await loadImg(await readAsDataURL(await response.blob()));
+      var c=document.createElement("canvas"), k=Math.min(1,2000/Math.max(im.width,im.height));
+      c.width=Math.round(im.width*k); c.height=Math.round(im.height*k);
+      c.getContext("2d").drawImage(im,0,0,c.width,c.height);
+      var review=await checkPrivacy(c,false);
+      if(!review.changed)return path;
+      var blob=await new Promise(function(ok){c.toBlob(ok,"image/jpeg",0.92);});
+      if(!blob || !blob.size)throw new Error("Няма готова снимка.");
+      var out=path.slice(0,path.lastIndexOf("/")+1)+"review-"+D.newId()+".jpg";
+      await D.upload(out,blob);
+      return out;
+    });
   }
   function watermark(file, opt) {
     opt = opt || {};
@@ -444,7 +450,7 @@
           var k = Math.min(1, 2000 / Math.max(im.width, im.height)), c = document.createElement("canvas");
           c.width = Math.round(im.width * k); c.height = Math.round(im.height * k); c.getContext("2d").drawImage(im, 0, 0, c.width, c.height);
           return cleanLogos(c).then(function (c) {
-            return (opt.windows ? blurWindows(c) : Promise.resolve(null)).then(function (win) {
+            return checkPrivacy(c,opt.windows === false).then(function (win) {
             var W = c.width, H = c.height, g = c.getContext("2d");
             var pos = window.NDPhotoMark(W,H,r[1].naturalWidth,r[1].naturalHeight,function(x,y,w,h) {
               return {data:g.getImageData(x,y,w,h).data, width:w, start:0};
@@ -470,5 +476,5 @@
       });
     });
   }
-  window.NDScan = { menu: menu, close: close, watermark: watermark, publicText: publicText, folder: function (files, h) { if (h) { handlers = h; ctxKind = "property"; } folderScan(files); } };
+  window.NDScan = { protectSaved: protectSaved, menu: menu, close: close, watermark: watermark, publicText: publicText, folder: function (files, h) { if (h) { handlers = h; ctxKind = "property"; } folderScan(files); } };
 })();
