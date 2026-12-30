@@ -3,7 +3,8 @@
   function openChat() {
     if (!window.NDAsh) return;
     window.NDAsh.boot();
-    window.NDAsh.show();
+    if (typeof window.NDAsh.open === "function") window.NDAsh.open();
+    else window.NDAsh.show();
     var win = document.querySelector(".nda-win");
     if (win) win.hidden = false;
     var fab = document.querySelector(".nda-fab");

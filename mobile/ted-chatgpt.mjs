@@ -800,6 +800,7 @@ function paintHome(win) {
   const showHome = (empty || onlyIntro) && !pageOpen;
   home.hidden = !showHome;
   if (list) list.hidden = pageOpen || !!showHome;
+  if (document.body.classList.contains("nda-standalone") && !win.querySelector(".nda-c textarea") && window.NDAsh && typeof window.NDAsh.show === "function") window.NDAsh.show();
   syncSubpage(win);
 }
 
@@ -1486,10 +1487,12 @@ function paintDotPanel(win) {
   const html = rows.map((m) => {
     const mine = m.role === "u";
     const badge = m.badge ? '<span class="nda-dot-handoff">' + escapeHtml(m.badge) + "</span>" : "";
-    return '<div class="nda-dot-turn ' + (mine ? "u" : "a") + '"><div class="nda-dot-bubble nda-dot-msg' + (mine ? " u" : "") + '">' + badge + (mine || m.failed ? escapeHtml(m.text) : window.NDAsh.paintMsg(m)) + "</div></div>";
+    const media = mine && window.NDAsh && window.NDAsh.sentMediaHtml ? window.NDAsh.sentMediaHtml(m.files) : "";
+    return '<div class="nda-dot-turn ' + (mine ? "u" : "a") + '"><div class="nda-dot-bubble nda-dot-msg' + (mine ? " u" : "") + '">' + badge + (mine || m.failed ? escapeHtml(m.text) + media : window.NDAsh.paintMsg(m)) + "</div></div>";
   }).join("");
+  const gen = thinking && win._dotGenKind && window.NDAsh && window.NDAsh.genWaitHtml ? window.NDAsh.genWaitHtml(win._dotGenKind) : "";
   const think = thinking
-    ? '<div class="nda-dot-turn a nda-dot-thinking" data-dot-thinking><div class="nda-dot-think-pill"><span class="nda-dot-think-dots" aria-hidden="true"><i></i><i></i><i></i></span><span>' + escapeHtml((agent && agent.name) || "Dot") + " мисли...</span></div></div>"
+    ? (gen ? '<div class="nda-dot-turn a nda-dot-thinking" data-dot-thinking>' + gen + "</div>" : '<div class="nda-dot-turn a nda-dot-thinking" data-dot-thinking><div class="nda-dot-think-pill"><span class="nda-dot-think-dots" aria-hidden="true"><i></i><i></i><i></i></span><span>' + escapeHtml((agent && agent.name) || "Dot") + " мисли...</span></div></div>")
     : "";
   panel.innerHTML = more + html + think;
   if (unsavedThreads.has(threadKey())) {
@@ -1626,7 +1629,15 @@ async function sendDotComposer(win, token, resume) {
       .map(m=>({role:m.role==="u"?"user":"assistant",text:m.text}));
     // Build the request before adding the visible bubble. Never send the latest question twice.
     if (!resume) {
-      appendThread(agent, {role:"u", text:[text, ...files.map(f=>"📎 "+f.name)].filter(Boolean).join("\n")});
+      const stored = await Promise.all(files.map((f) => new Promise((resolve) => {
+        if (!/^image\//.test(f.type || "")) return resolve({ name: f.name, mime: f.type, size: f.size });
+        const img = new Image(), url = URL.createObjectURL(f);
+        img.onload = () => { const k = Math.min(1, 480 / Math.max(img.width, img.height)), c = document.createElement("canvas"); c.width = Math.max(1, Math.round(img.width * k)); c.height = Math.max(1, Math.round(img.height * k)); c.getContext("2d").drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url); resolve({ name: f.name, mime: f.type, size: f.size, preview: c.toDataURL("image/jpeg", 0.65) }); };
+        img.onerror = () => { URL.revokeObjectURL(url); resolve({ name: f.name, mime: f.type, size: f.size }); };
+        img.src = url;
+      })));
+      appendThread(agent, {role:"u", text: text || "", files: stored});
+      win._dotGenKind = window.NDAsh && window.NDAsh.genKindOf ? window.NDAsh.genKindOf(text, files) : "";
       input.value = "";
       input.form.querySelector("[data-dot-files]").value = "";
       sent = true;
@@ -1660,6 +1671,7 @@ async function sendDotComposer(win, token, resume) {
     if (!sent) dotNotice(win,message);
   } finally {
     pending.delete(agent.id);
+    win._dotGenKind = "";
     if (current()) {
       if (sent) paintDotPanel(win);
       const bubble = win.querySelector("[data-dot-panel] .nda-dot-turn.a:last-of-type .nda-dot-bubble");
@@ -2479,7 +2491,7 @@ function wireMessageChrome(win) {
         msg.appendChild(stampEl);
       }
       if (msg.querySelector(".nda-file-wrap, .nda-pic-card, .ted-gc")) msg.classList.add("nda-has-card");
-      if (msg.classList.contains("nda-has-card")) {
+      if (msg.classList.contains("wait") || msg.classList.contains("nda-has-card")) {
         const old = msg.querySelector(".nda-reacts");
         if (old) old.remove();
         return;
