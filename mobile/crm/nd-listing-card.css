@@ -337,3 +337,9 @@
   .ndp-card.ndp-expanded .ndp-more-tabs button{width:auto;text-align:center}
   .ndp-card.ndp-expanded .ndp-more-rows{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
+
+.nd-list-more {
+  display:block;grid-column:1/-1;justify-self:center;cursor:pointer;min-height:calc(44 * var(--cq,1px));
+  padding:.55em 1.4em;font:700 calc(18 * var(--cq,1px))/1.2 "CRM Condensed",sans-serif;
+  color:#fff;background:linear-gradient(153deg,#b5243e,#58081c);border:1px solid #ffdc94;border-radius:12px
+}

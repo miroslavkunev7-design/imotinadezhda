@@ -20,7 +20,7 @@ function sampleData() {
   const data = {
     events:[{id:"ev",date:"2026-12-30",from:"10:00",to:"11:00",title:"Среща",type:"view",note:"Представяне на имота",client:"Даниела Димова"}],
     mail:[{id:"mail",folder:"in",from:"Анна <anna@example.test>",to:["demo@example.test"],at:"2026-12-30T09:00:00Z",subject:"Запитване за апартамент",body:"Моля за оглед в петък.",text:"Моля за оглед в петък.",read:true,files:[]}],
-    clients:[{id:"cl", name:"Даниела Димова", cat:"sales", city:"Шумен", type:"Купувач", budget:120000}],
+    clients:[{id:"cl", notes:"Примерен текст за оглед и следваща среща. ".repeat(28), name:"Даниела Димова", cat:"sales", city:"Шумен", type:"Купувач", budget:120000}],
     properties:[{id:"pr", num:"25", title:"Тристаен апартамент", deal:"sale", type:"Апартамент", city:"Шумен",
       quarter:"Център", area:81, price:118000, photo:img, pics:[img], cover:0, code:"М25", status:"Активен"}],
     companies:[{id:"co", name:"Проект 27", type:"Строител", city:"Шумен", status:"Активна"}],

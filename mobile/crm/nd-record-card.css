@@ -267,24 +267,8 @@ html body :is(#mwin,#bwin).pc-active :is(#mcv,#bmcv)[data-pc-card] {
 }
 html body.nd-clients #mwin.pc-active #mcv[data-pc-card] {
   & > :is(.v3-prof,.m-actions) {display:none!important}
-  & #m-fwrap {display:contents!important}
-  &.tab #m-tabhost:not([hidden]) {grid-area:auto!important;grid-column:1/-1!important}
-  & #m-specs {display:none!important}
-  & #m-specs:has(.ditem:not(.view)) {
-    display:grid!important;grid-area:auto!important;grid-column:1/-1!important;
-    margin:0!important;padding:8px!important;grid-template-columns:minmax(0,1fr)!important;
-    & .ditem.view {display:none!important}
-    & .ditem:not(.view) {padding-right:10px!important}
-  }
-  &.tab :is(.m-data,.m-act,.m-prefs) {display:none!important}
-  & :is(.m-data,.m-act,.m-prefs) {grid-area:auto!important;min-width:0!important}
-  &.tab #m-specs {display:none!important}
-  & .m-data {grid-row:span 2!important}
-  & #m-prefs .dgrp.open .dgb {grid-template-columns:minmax(0,1fr)!important}
-  & .m-prefs :is(.dgh,.dgh span),& .m-act .arow {
-    min-width:0!important;white-space:normal!important;overflow-wrap:anywhere!important
-  }
-  & .m-act .arow {grid-template-columns:24px minmax(0,1fr)!important;grid-template-areas:"ic tm" "ic at"!important}
+  & #m-fwrap, &.tab #m-tabhost:not([hidden]) {grid-area:auto!important;grid-column:1/-1!important}
+  &.tab #m-fwrap {display:none!important}
 }
 html body.nd-team #bwin.pc-active #bmcv[data-pc-card] {
   --bz:1;--fz:1;

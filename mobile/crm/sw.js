@@ -1,6 +1,6 @@
-/* Първо мрежата, после ресурси от същото издание при липса на връзка.
+/* Страниците се проверяват в мрежата. Файловете с точна версия се четат от текущото издание.
    Тук се съхранява статичният интерфейс, без данни от досиетата. */
-const CACHE = "nd-crm-v145";
+const CACHE = "nd-crm-v146";
 const PAGES = ["crm-brokeri.html","crm-chat.html","crm-dogovori.html","crm-imoti.html","crm-kalendar.html","crm-klienti.html","crm-kompanii.html","crm-nachalo.html","crm-naemi.html","crm-nc.html","crm-poshta.html","crm-sdelki.html","index.html","bank.html","ted-plan.html"];
 const ART = ["../nd-menu.js","assets/vendor/supabase.js","assets/lux/noto-sans-cyrillic-standard-normal.woff2","assets/lux/noto-sans-latin-standard-normal.woff2","assets/lux/hdr-photo.webp","assets/logo-v2.png","assets/app-icon3-round-192.png","assets/fonts/pt-serif-cyrillic-400-normal.woff2","assets/fonts/pt-serif-cyrillic-700-normal.woff2","assets/fonts/roboto-condensed-cyrillic-400-normal.woff2","assets/fonts/roboto-condensed-cyrillic-700-normal.woff2","assets/nd-card/mast-avatar.webp","assets/nd-card/mast-bell.svg","assets/nd-card/mast-satin-phone.webp","assets/nd-card/mast-satin-wide.webp","assets/nd-card/mast-search.svg","assets/nd-card/mast-settings.svg"];
 const entry = path => new URL(path, self.location.href).href;
@@ -9,7 +9,13 @@ const code = url => url.origin === self.location.origin && /^\/mobile\/.*\.(m?js
 
 async function installShell() {
   const cache = await caches.open(CACHE);
-  await cache.addAll(PAGES.map(p => new Request(entry(p), {cache: "reload"})));
+  // Ограничаваме паралелните заявки, за да остане пропускателна способност за отворената страница.
+  async function precache(urls) {
+    for (let i=0; i<urls.length; i+=4) {
+      await cache.addAll(urls.slice(i,i+4).map(url => new Request(url, {cache:"no-cache",priority:"low"})));
+    }
+  }
+  await precache(Array.from(pages));
   // Следваме точните адреси от страниците, заедно с версиите им.
   const files = new Set();
   for (const page of pages) {
@@ -22,11 +28,10 @@ async function installShell() {
     }
   }
   // Непълно обновяване не заменя работещия интерфейс.
-  const urls = Array.from(files);
-  for (let i=0; i<urls.length; i+=8) {
-    await cache.addAll(urls.slice(i,i+8).map(url => new Request(url, {cache:"no-cache"})));
+  await precache(Array.from(files));
+  for (let i=0; i<ART.length; i+=4) {
+    await Promise.all(ART.slice(i,i+4).map(p=>cache.add(new Request(entry(p), {priority:"low"})).catch(()=>{})));
   }
-  await Promise.all(ART.map(p => cache.add(entry(p)).catch(() => {})));
   return self.skipWaiting();
 }
 self.addEventListener("install", e => e.waitUntil(installShell()));
@@ -45,9 +50,17 @@ self.addEventListener("fetch", e => {
   const asset = /^\/mobile\/crm\/assets\/.*\.(?:webp|svg|jpe?g|png|woff2?)$/i.test(u.pathname);
   if (!page && !code(u) && !asset) return;
   const key = page ? canonical : req;
-  const result = fetch(req,asset ? {} : {cache:"no-cache"});
+  // Само статичен код с точен адрес и версия. Без чувствителни данни, HTML и заявки за обновяване.
+  const versioned = code(u) && u.searchParams.has("v") && req.cache === "default" &&
+    !req.referrer.includes("/crm-chat.html") && !/\/mobile\/(ted\/|ash\.)/.test(u.pathname);
+  const local = versioned ? caches.open(CACHE).then(c=>c.match(req)).catch(()=>null) : null;
+  let hit = false;
+  const result = Promise.resolve(local).then(cached=>{
+    if (cached) {hit = true; return cached;}
+    return fetch(req,asset ? {} : {cache:"no-cache"});
+  });
   e.waitUntil(result.then(res => {
-    if (!res.ok || res.type !== "basic" || res.redirected || res.status !== 200 ||
+    if (hit || !res.ok || res.type !== "basic" || res.redirected || res.status !== 200 ||
         /no-store|private/i.test(res.headers.get("cache-control") || "")) return;
     const copy = res.clone();
     return caches.open(CACHE).then(c => c.put(key,copy));

@@ -72,7 +72,7 @@
 
   function frameHtml(p, current, cls, direction) {
     return '<div data-photo="' + esc(p.id) + '" class="ndp-frame ' + (current ? "is-front" : "is-back") + (cls || "") + '" style="--focus:' + (p.focus == null ? 50 : p.focus) + "%;--entry:" + (direction * 24) + 'px" aria-hidden="' + !current + '">' +
-      '<img class="ndp-image" draggable="false" alt="' + esc(p.title || "") + '" decoding="sync"' + (p.url ? ' src="' + esc(p.url) + '"' : "") + "></div>";
+      '<img class="ndp-image" draggable="false" alt="' + esc(p.title || "") + '" decoding="async" loading="lazy"' + (p.url ? ' src="' + esc(p.url) + '"' : "") + "></div>";
   }
 
   /* Записът: {id, title, location, label, price, num, facts:[{icon,text}], photos:[{id,path|url,title,focus}], favorite, variant} */
@@ -90,7 +90,7 @@
         return "<span>" + (ICONS[f.icon] ? '<img src="' + ICONS[f.icon] + '" alt=""/>' : glyph(f.icon || "south")) + esc(f.text) + "</span>";
       }).join("") + "</div>" : "") + "</div>" +
       (gallery ? '<div class="ndp-track" role="group" aria-label="Галерия"><button type="button" class="ndp-zone prev" aria-label="Предишна снимка">' + glyph("left") + '</button><button type="button" class="ndp-zone next" aria-label="Следваща снимка">' + glyph("right") + "</button></div>" : "") +
-      (photos.length ? '<button type="button" class="ndp-card-open" aria-label="Покажи цялата снимка в картата" title="Покажи цялата снимка в картата" aria-pressed="false">' + glyph("right") + "</button>" : "") +
+      '<button type="button" class="ndp-card-open" aria-label="Отвори картата">' + glyph("right") + "</button>" +
       "</div>" + (label ? ribbon(label) : "") +
       (r.num != null && r.num !== "" ? '<span class="ndp-status-pill ndp-num">#' + esc(r.num) + "</span>" : "") +
       (gallery ? '<button type="button" class="ndp-auto" title="Пауза" aria-label="Пауза на слайдшоуто. Снимка 1 от ' + photos.length + '"><span>' + glyph("pause") + "<b>1</b><i>/</i>" + photos.length + "</span></button>" : "") +
@@ -258,15 +258,20 @@
       });
     }
     var open = el.querySelector(".ndp-card-open");
-    if (open) { open.setAttribute("aria-label", "Разгъни картата"); open.title = "Разгъни картата"; }
-    if (open) open.addEventListener("click", function (e) {
-      e.stopPropagation();
-      if (true) { toggle(); var tt = more ? "Свий картата" : "Разгъни картата"; open.setAttribute("aria-label", tt); open.title = tt; open.setAttribute("aria-pressed", String(!!more)); return; }
-      fit = !fit;
-      var t = fit ? "Върни прелятата снимка" : "Покажи цялата снимка в картата";
-      open.setAttribute("aria-label", t); open.title = t; open.setAttribute("aria-pressed", String(fit));
-      paint(); schedule();
-    });
+    if (open) {
+      open.hidden = !photos.length && !cfg.panel && !cfg.open;
+      open.title = cfg.open && !cfg.panel ? "Отвори картата" : "Разгъни картата";
+      open.setAttribute("aria-label", open.title);
+      if (cfg.open && !cfg.panel) open.removeAttribute("aria-pressed");
+      open.addEventListener("click", function (e) {
+        e.stopPropagation();
+        if (cfg.open && !cfg.panel) { act(e); return; }
+        toggle();
+        open.title = more ? "Свий картата" : "Разгъни картата";
+        open.setAttribute("aria-label", open.title);
+        open.setAttribute("aria-pressed", String(!!more));
+      });
+    }
     if (auto) auto.addEventListener("click", function (e) { e.stopPropagation(); playing = !playing; paint(); schedule(); });
     var fav = el.querySelector(".ndp-favorite");
     if (fav) fav.addEventListener("click", function (e) {
@@ -326,14 +331,28 @@
   }
 
   /* CRM платното е с мащаб (zoom). Обвивката .ndp го отменя, за да е картата в истински пиксели – както във файла. */
-  function unzoom(wrap) {
-    var z = 1, p = wrap.parentElement;
-    while (p && p !== document.documentElement) { var v = parseFloat(getComputedStyle(p).zoom); if (v && v !== 1) z *= v; p = p.parentElement; }
-    var want = z && Math.abs(z - 1) > .001 ? String(1 / z) : "";
-    if (wrap.style.zoom !== want) wrap.style.zoom = want;
+  // Read each shared ancestor once, before writing any zoom values.
+  function unzoomAll(cards) {
+    var cache = new Map();
+    function scale(el) {
+      if (!el || el === document.documentElement) return 1;
+      if (!cache.has(el)) cache.set(el, (parseFloat(getComputedStyle(el).zoom) || 1) * scale(el.parentElement));
+      return cache.get(el);
+    }
+    var changes = [];
+    cards.forEach(function (el) {
+      var wrap = el.parentElement;
+      if (!wrap || !wrap.classList.contains("ndp")) return;
+      var z = scale(wrap.parentElement);
+      changes.push([wrap, Math.abs(z - 1) > .001 ? String(1 / z) : ""]);
+    });
+    changes.forEach(function (item) { if (item[0].style.zoom !== item[1]) item[0].style.zoom = item[1]; });
   }
   var zt = 0;
-  window.addEventListener("resize", function () { clearTimeout(zt); zt = setTimeout(function () { live.forEach(function (c) { if (c.el.isConnected && c.el.parentElement && c.el.parentElement.classList.contains("ndp")) unzoom(c.el.parentElement); }); }, 120); });
+  window.addEventListener("resize", function () {
+    clearTimeout(zt);
+    zt = setTimeout(function () { unzoomAll(live.map(function (c) { return c.el; }).filter(function (e) { return e.isConnected; })); }, 120);
+  });
   /* Фонът от файла на картата (вечерната снимка) под картите – на всяка страница с карти. */
   var bgDone = 0;
   function pageBg() {
@@ -371,11 +390,28 @@
     el.addEventListener("pointerleave", function () { if (hover === el) { hover = null; pickSoon(); } });
     el.addEventListener("pointerdown", function () { pick(el); });
   }
-  function mount(container, records, cfg) {
+  function cleanup(container) {
+    if (container._ndBatch) { container._ndBatch.disconnect(); container._ndBatch = null; }
+    if (container._ndObserver) { container._ndObserver.disconnect(); container._ndObserver = null; }
+    live = live.filter(function (c) {
+      if (c.el.isConnected && !container.contains(c.el)) return true;
+      c.observer?.unobserve(c.el);
+      c.card.stop();
+      if (hover === c.el) hover = null;
+      delete c.el._ndCard;
+      return false;
+    });
+  }
+  function mount(container, records, cfg, nodes) {
     pageBg();
     defs(); cfg = cfg || {};
-    live = live.filter(function (c) { if (c.el.isConnected) return true; c.card.stop(); return false; });
-    var byId = {}; (records || []).forEach(function (r) { byId[String(r.id)] = r; });
+    if (!nodes) live = live.filter(function (c) {
+      if (c.el.isConnected) return true;
+      c.observer?.unobserve(c.el);
+      c.card.stop();
+      return false;
+    });
+    var byId = Object.create(null); (records || []).forEach(function (r) { byId[String(r.id)] = r; });
     if (!container._ndErr) {
       container._ndErr = 1;
       /* снимка, която не се зарежда: не показваме счупена икона и име, остава сатенът на картата */
@@ -384,15 +420,17 @@
         if (t && t.classList && (t.classList.contains("ndp-image") || t.classList.contains("ndp-fit-image"))) { t.removeAttribute("src"); var c = t.closest(".ndp-card"); if (c && !c.querySelector(".ndp-image[src]")) c.classList.add("ndp-nophoto"); }
       }, true);
     }
-    var io = typeof IntersectionObserver !== "undefined" ? new IntersectionObserver(function (es) {
+    var io = container._ndObserver || (typeof IntersectionObserver !== "undefined" ? new IntersectionObserver(function (es) {
       es.forEach(function (en) { var c = en.target._ndCard; if (c) { c.entry.seen = en.isIntersecting; c.visible(en.isIntersecting); } });
-      pick();
-    }, { rootMargin: "200px 0px" }) : null;
-    [].forEach.call(container.querySelectorAll("article.ndp-card"), function (el) {
+      pickSoon();
+    }, { rootMargin: "200px 0px" }) : null);
+    container._ndObserver = io;
+    var elements = nodes || Array.from(container.querySelectorAll("article.ndp-card"));
+    if (!nodes && cfg.unzoom !== false) unzoomAll(elements);
+    elements.forEach(function (el) {
       if (el._ndCard) return;
       var rec = byId[el.getAttribute("data-id")]; if (!rec) return;
-      if (el.parentElement && el.parentElement.classList.contains("ndp") && cfg.unzoom !== false) unzoom(el.parentElement);
-      var card = new Card(el, rec, cfg); el._ndCard = card; card.entry = { el: el, card: card, seen: !io }; live.push(card.entry); watch(el);
+      var card = new Card(el, rec, cfg); el._ndCard = card; card.entry = { el: el, card: card, seen: !io, observer: io }; live.push(card.entry); watch(el);
       if (io) io.observe(el); else card.visible(true);
     });
     pickSoon();
@@ -400,5 +438,51 @@
   document.addEventListener("visibilitychange", function () { live.forEach(function (c) { c.card.visible(c.seen && c.el.isConnected); }); });
 
   function wrap(r, cls) { return '<div class="ndw' + (cls ? " " + cls : "") + '"><div class="ndp">' + html(r) + "</div></div>"; }
-  window.NDListingCard = { html: html, wrap: wrap, mount: mount, icons: ICONS };
+  // One independent cursor per group. Search and sorting always operate on the full list.
+  function batches(container, record, cfg) {
+    cleanup(container);
+    var groups = [], first = [];
+    var io = container._ndBatch = typeof IntersectionObserver === "undefined" ? null :
+      new IntersectionObserver(function (entries) {
+        entries.forEach(function (e) { if (e.isIntersecting) next(e.target, false); });
+      }, {rootMargin:"600px 0px"});
+    function part(group, rows) {
+      var items = group.list.slice(group.start, group.start + 6).map(record);
+      group.start += items.length;
+      rows.push.apply(rows, items);
+      return items.map(function (r) { return wrap(r); }).join("");
+    }
+    function next(button, keyboard) {
+      if (!container.contains(button) || !button.isConnected) return;
+      if (io) io.unobserve(button);
+      var group = groups[Number(button.dataset.ndMore)], rows = [];
+      var template = document.createElement("template");
+      template.innerHTML = part(group, rows);
+      var cards = Array.from(template.content.querySelectorAll("article.ndp-card"));
+      // Siblings in the same grid already have the correct scale for this viewport.
+      var zoom = button.previousElementSibling?.querySelector(".ndp")?.style.zoom || "";
+      cards.forEach(function (el) { el.parentElement.style.zoom = zoom; });
+      button.before(template.content);
+      mount(container, rows, cfg, cards);
+      if (keyboard && cards[0]) cards[0].focus();
+      if (group.start >= group.list.length) button.remove();
+      else if (io) io.observe(button);
+    }
+    return {
+      html: function (list) {
+        var group = {list:list,start:0}, content = part(group, first);
+        if (group.start === list.length) return content;
+        var index = groups.push(group) - 1;
+        return content + '<button type="button" class="nd-list-more" data-nd-more="' + index + '">Покажи още</button>';
+      },
+      mount: function () {
+        mount(container, first, cfg);
+        container.querySelectorAll("[data-nd-more]").forEach(function (button) {
+          button.addEventListener("click", function () { next(button, true); });
+          if (io) io.observe(button);
+        });
+      }
+    };
+  }
+  window.NDListingCard = { html: html, wrap: wrap, mount: mount, batches: batches, cleanup: cleanup, icons: ICONS };
 })();

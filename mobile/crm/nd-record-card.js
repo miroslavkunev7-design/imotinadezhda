@@ -192,7 +192,6 @@
   // A selected section uses the same content area as the overview. Never
   // clone a record, disconnect an editor or inspect a document / mail frame.
   const panes = {
-    klienti:'.m-data,.m-prefs,.m-act',
     brokeri:'.bsec,.bm-prof',
     kompanii:'.od-c,.od-d,.v3-esec',
     naemi:'.nc-readout>.nc-zone,.nd-rdocs,.nd-rpay',
@@ -413,27 +412,11 @@ register('klienti', '#mwin', function(host) {
   const mount=q(host,'#mcv');
   if(!mount || !host.dataset.id) return null;
   const get=selector=>q(mount,selector);
-  const field=key=>get('#m-fwrap [data-fk="'+key+'"] .dvv');
-  const read=key=>{const cell=field(key); return cell && !cell.classList.contains('emp') ? txt(cell) : ''};
+  const read=key=>host.clientFacts?.[key]||'';
   const info=get('#m-info'), inTab=mount.classList.contains('tab');
-  const goTo=selector=>()=>{
-    if(inTab) info.click();
-    get(selector)?.scrollIntoView({block:'start'});
-  };
-  // Editing stays with the CRM field controller, including validation and saving.
-  const edit=key=>()=>{
-    if(inTab) info.click();
-    const cell=field(key), group=cell?.closest('.dgrp');
-    if(group && !group.classList.contains('open')) q(group,'.dgh')?.click();
-    cell?.click();
-    cell?.closest('.ditem')?.scrollIntoView({block:'center'});
-  };
+  const edit=key=>()=>host.editClientField(key);
   const button=act=>get('.m-actions [data-act="'+act+'"]');
-  const open=act=>()=>{
-    button(act)?.click();
-    // The existing controller normally scrolls to the old tab bar.
-    requestAnimationFrame(()=>{if(mount.classList.contains('tab'))get('#m-tabhost')?.scrollIntoView({block:'start'})});
-  };
+  const open=act=>()=>button(act)?.click();
   const link=(key,label,icon)=>{
     const anchor=get('#m-'+key);
     return anchor && !anchor.hidden ? [label,anchor,icon] : null;
@@ -443,23 +426,24 @@ register('klienti', '#mwin', function(host) {
     const b=button(name);
     return b&&!b.hidden?[[name==='Документи'?'Клиентско досие':name,open(name),icon,b.classList.contains('on')]]:[];
   });
+  const current=mount.dataset.clientTab;
+  if(inTab && current && !tabs.some(tab=>tab[3])){
+    tabs.unshift([current,info,current==='Редактирай'?'edit':'money',true]);
+  }
   const fact=(key,label,icon)=>[label,read(key)||'—',icon,edit(key)];
   return {
     mount, title:txt(get('#m-name')), type:'Клиент', code:txt(get('#m-knum')), status:read('status'),
     subtitle:[txt(get('#m-meta')),txt(get('#m-chips'))].filter(Boolean).join(' · ') || [read('city'),read('hood')].filter(Boolean).join(' · '),
     value:read('budget')||'—',caption:'Бюджет', images:['assets/card-clients.webp'],
     facts:[fact('cat','Търси','search'),fact('type','Вид имот','home'),fact('rooms','Стаи от','layers'),
-      fact('areaMin','Площ от','building'),fact('city','Град','pin'),fact('hood','Квартал','pin')],
+      fact('area','Площ от','building'),fact('city','Град','pin'),fact('hood','Квартал','pin')],
     actions:[
       link('phone','Обади се','phone') || ['Срещи',open('Срещи'),'calendar'],
       ['Редактирай',open('Редактирай'),'edit'],
-      link('wa','WhatsApp','chat') || ['Бележки',goTo('.m-notes'),'note'],
+      link('wa','WhatsApp','chat') || ['Бележки',get('#nc-note-edit'),'note'],
       link('vb','Viber','chat') || ['Сделка',open('Сделка'),'handshake']
     ],
-    tabs:[['Основна информация',goTo('.m-data'),'home',!inTab],...tabs,
-      ['Бюджет',edit('budget'),'money'],['Статус',edit('status'),'tag'],
-      ['Предпочитания',goTo('.m-prefs'),'heart',false,get('.m-prefs')],
-      ['Активност',goTo('.m-act'),'log',false,get('.m-act')]],
+    tabs:[['Основна информация',info,'home',!inTab],...tabs],
     full:q(host,'#m-full'),close:q(host,'#m-close')
   };
 });

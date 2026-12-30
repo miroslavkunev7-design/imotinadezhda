@@ -5,7 +5,7 @@ const assert=require('node:assert/strict');
 const {chromium}=require('playwright');
 const {localOnly}=require('./crm-detail-layout.cjs');
 const sections={
-  klienti:'Предпочитания',brokeri:'Роли',sdelki:'Финанси',kalendar:'Свързани записи',
+  klienti:'Срещи',brokeri:'Роли',sdelki:'Финанси',kalendar:'Свързани записи',
   kompanii:'Описание',naemi:'Наем и договор',poshta:'Адреси',nc:'Апартаменти',
   dogovori:'Информация',inquiry:'Документи'
 };
@@ -54,7 +54,7 @@ async function run(browser,name,[width,height]) {
     const test=await page.evaluate(s=>{
       const root=document.querySelector(s.container);
       const tabs=root.querySelector('.pc-tabs');
-      const heading=[...root.querySelectorAll('.mtitle,.nr-summary>header strong,.nc-readhead h3,.nc-readhead h4,.v3-st,.od-mail,.ndg-h,.dh-caption h2')].find(el=>el.offsetWidth>0);
+      const heading=[...root.querySelectorAll('#mc-dt,.mtitle,.nr-summary>header strong,.nc-readhead h3,.nc-readhead h4,.v3-st,.od-mail,.ndg-h,.dh-caption h2')].find(el=>el.offsetWidth>0);
       if(!heading)throw Error('Missing heading');
       const label=heading.getBoundingClientRect();
       if(label.height>118||!label.height)throw Error('Heading size '+label.height);
@@ -66,16 +66,46 @@ async function run(browser,name,[width,height]) {
     },sel);
     const tab=page.locator(sel.tabs+' .pc-tab');
     const which=sections[name];
+    if(name==="klienti"){
+      const preview=page.locator('#nc-note-text');
+      const height=async()=>Math.round((await preview.boundingBox()).height);
+      assert.equal(await height(),93);
+      assert.equal(await page.locator('#m-acts,#m-prefs,.m-act,.m-prefs').count(),0);
+      assert.doesNotMatch(await page.locator(sel.tabs).innerText(),/Предпочитания|Активност/);
+      assert.equal(await page.locator('#mc-grid .lx-cell').count(),3);
+      await preview.press('Enter');
+      assert.ok(await height()>200);
+      await preview.press('Space');
+      assert.equal(await height(),93);
+      const text=await preview.textContent();
+      await page.locator('#nc-note-edit').click();
+      await page.fill('#m-notes','Тест на незаписани промени');
+      await tab.filter({hasText:which}).first().click();
+      assert.ok(await page.locator('#m-notes').isVisible());
+      await page.click('#mc-cancel');
+      assert.equal(await preview.textContent(),text);
+      await page.evaluate(()=>{window.ND.put=async(key,record)=>{if(key==='clients')window.saved=record.notes;return record}});
+      await page.locator('#nc-note-edit').click();
+      await page.fill('#m-notes','Нова бележка');
+      await page.click('#m-nsave');
+      await preview.waitFor();
+      assert.equal(await preview.textContent(),'Нова бележка');
+      assert.equal(await page.evaluate(()=>window.saved),'Нова бележка');
+    }
     await tab.filter({hasText:which}).first().click({timeout:9000});
     await page.locator(sel.tabs+" [aria-current=true]").filter({hasText:which}).waitFor();
     const reader=page.locator(sel.container);
-    if(name!=="nc"){
+    if(name==="klienti"){
+      await reader.locator('#m-tabhost').waitFor();
+      assert.ok(!await reader.locator('#m-fwrap').isVisible());
+    }else if(name!=="nc"){
       await reader.locator('[data-pc-selected]').waitFor({state:'visible',timeout:3000});
       assert.equal(await reader.locator('[data-pc-inactive]:visible').count(),0);
     }
     const current=await reader.locator(".pc-tab[aria-current=true]").textContent();
     assert.equal(current.trim(),which);
     await tab.first().click({timeout:9500});
+    if(name==="klienti")await reader.locator('#m-fwrap').waitFor();
     await reader.locator('[data-pc-inactive]').first().waitFor({state:'detached'});
     assert.equal(await reader.locator('[data-pc-inactive]').count(),0);
     await page.locator(sel.close).click({timeout:8500});

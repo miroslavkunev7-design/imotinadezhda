@@ -1,4 +1,4 @@
-/* Client card tabs: Редактирай / Нов клиент, Срещи, Документи, Калкулатор, Сделка, Всички активности.
+/* Client card tabs: Редактирай / Нов клиент, Срещи, Документи, Калкулатор, Сделка.
    All records are real (Supabase via crm-data.js) and use the shared form window (crm-ui.js). */
 (function () {
   "use strict";
@@ -25,18 +25,23 @@
     return partial.length === 1 ? partial[0] : "";
   }
   var DOCT = ["Лична карта", "Договор", "Нотариален акт", "Скица", "Удостоверение", "Банкови документи", "Друго"];
-  var ACTT = [["phone", "Телефонен разговор"], ["mail", "Имейл"], ["users", "Среща"], ["file-text", "Документ"], ["pencil", "Бележка"]];
 
   function iso(d) { d = d || new Date(); return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2); }
+  function audit(c, icon, text) {
+    return D.put("activities", { client_id: c.id, client: c.name, icon: icon, text: text, at: new Date().toISOString() });
+  }
   function log(c, icon, text) {
-    return D.put("activities", { client_id: c.id, client: c.name, icon: icon, text: text, at: new Date().toISOString() }).then(function () {
+    return audit(c, icon, text).then(function () {
       c.contact_at = new Date().toISOString();
-      return D.put("clients", strip(c));
+      return D.put("clients", strip(c), {existing:true}).then(function (saved) {
+        c._stored = saved;
+        c._updated = saved._updated;
+      });
     }).catch(function () {});
   }
-  /* keep only stored client fields */
+  /* Preserve fields from the original row, including custom data outside the editor. */
   function strip(c) {
-    var o = { id: c.id };
+    var o = Object.assign({}, c._stored || c);
     ["cat", "name", "phone", "email", "egn", "type", "city", "hood", "budget", "status", "source", "notes", "contact_at", "broker", "rooms", "areaMin", "floorPref", "payment", "timeframe", "priority", "contactPref", "nextContact", "must", "leadType", "leadSource", "leadLink", "isOwner", "ownerPrice", "ownerPaid", "ownerComm", "ownerIban", "ownerAddr", "ownerShare", "contractDate", "contractUntil", "offers", "prop", "guarantors", "exclusive", "ownerNotes", "ownerProps", "credit", "creditIncome", "docRows", "num"].forEach(function (k) { if (c[k] !== undefined) o[k] = c[k]; });
     return o;
   }
@@ -87,35 +92,43 @@
     var isNew = !c;
     c = c || Object.assign({ cat: cat || "sales", status: "Активен", source: scanned ? "Друго" : SOURCES[0], type: TYPES[0] }, fromScan(scanned));
     var G = U.group;
+    // Keep imported values, even if they are absent from the current dropdown.
+    function editField(field) {
+      if (!isNew && field.type === "select" && !field.options.some(function (item) {
+        return String(Array.isArray(item) ? item[0] : item) === String(field.value || "");
+      })) field.options = [[field.value || "", field.value || "—"]].concat(field.options);
+      return fld(field);
+    }
     var html =
-      G("Основна информация", "user", "nd/ph17.jpg",
-        fld({ id: "k-name", label: "Име и фамилия", icon: "user-round", value: c.name, required: true }) +
-        fld({ id: "k-phone", label: "Телефон", icon: "phone", value: c.phone, type: "tel", required: true }) +
-        fld({ id: "k-mail", label: "Имейл", icon: "mail", value: c.email, type: "email" }) +
-        fld({ id: "k-egn", label: "ЕГН", icon: "id-card", value: c.egn }), { lw: 120 }) +
-      G("Какво търси", "house", "nd/ph12.jpg",
-        fld({ id: "k-cat", label: "Търси", icon: "tag", type: "select", value: c.cat, options: [["sales", "Покупка"], ["rent", "Наем"]] }) +
-        fld({ id: "k-type", label: "Вид имот", icon: "house", type: "select", value: c.type, options: TYPES }) +
-        fld({ id: "k-city", label: "Град", icon: "pin", value: c.city, ph: "напр. Варна", list: "k-cities" }) +
-        fld({ id: "k-hood", label: "Квартал", icon: "pin", value: c.hood, ph: "напр. Левски", list: "k-hoods" }) +
+      G("Основна информация", "user", "card-clients.webp",
+        editField({ id: "k-name", label: "Име и фамилия", icon: "user-round", value: c.name, required: true }) +
+        editField({ id: "k-phone", label: "Телефон", icon: "phone", value: c.phone, type: "tel", required: true }) +
+        editField({ id: "k-mail", label: "Имейл", icon: "mail", value: c.email, type: "email" }) +
+        editField({ id: "k-egn", label: "ЕГН", icon: "id-card", value: c.egn }), { lw: 120 }) +
+      G("Какво търси", "house", "card-clients.webp",
+        editField({ id: "k-cat", label: "Търси", icon: "tag", type: "select", value: c.cat, options: [["sales", "Покупка"], ["rent", "Наем"]] }) +
+        editField({ id: "k-type", label: "Вид имот", icon: "house", type: "select", value: c.type, options: TYPES }) +
+        editField({ id: "k-city", label: "Град", icon: "pin", value: c.city, ph: "напр. Варна", list: "k-cities" }) +
+        editField({ id: "k-hood", label: "Квартал", icon: "pin", value: c.hood, ph: "напр. Левски", list: "k-hoods" }) +
         '<datalist id="k-cities">' + (PL ? PL.cities : []).map(function (n) { return '<option value="' + esc(n) + '">'; }).join("") + '</datalist><datalist id="k-hoods">' + hoodOpts(c.city) + "</datalist>" +
-        fld({ id: "k-budget", label: "Бюджет €", icon: "coins", value: c.budget, type: "number", ph: "напр. 200000", wide: true }), { lw: 120 }) +
-      G("Предпочитания и срокове", "sparkles", "nd/ph05.jpg",
-        fld({ id: "k-rooms", label: "Стаи – поне", icon: "bed-double", value: c.rooms, type: "number" }) +
-        fld({ id: "k-area", label: "Площ от м²", icon: "m2", value: c.areaMin, type: "number" }) +
-        fld({ id: "k-floor", label: "Етаж", icon: "building-2", type: "select", value: c.floorPref || "", options: FLOORP.map(function (x) { return [x, x || "—"]; }) }) +
-        fld({ id: "k-pay", label: "Плащане", icon: "coins", type: "select", value: c.payment || "", options: PAY.map(function (x) { return [x, x || "—"]; }) }) +
-        fld({ id: "k-time", label: "Срок", icon: "clock", type: "select", value: c.timeframe || "", options: TIMEF.map(function (x) { return [x, x || "—"]; }) }) +
-        fld({ id: "k-prio", label: "Приоритет", icon: "star", type: "select", value: c.priority || "", options: PRIO.map(function (x) { return [x, x || "—"]; }) }) +
-        fld({ id: "k-cpref", label: "Връзка чрез", icon: "message-square", type: "select", value: c.contactPref || "", options: CONTACT.map(function (x) { return [x, x || "—"]; }) }) +
-        fld({ id: "k-next", label: "Следващ контакт", icon: "calendar-check", value: c.nextContact, type: "date" }) +
-        fld({ id: "k-must", label: "Задължително", icon: "badge-check", value: c.must, wide: true, ph: "напр. тераса, асансьор, паркинг, ново строителство" }), { lw: 120 }) +
-      G("Статус и бележки", "shield", "nd/ph02.jpg",
-        fld({ id: "k-status", label: "Статус", icon: "users", type: "select", value: c.status, options: STATUSES }) +
-        fld({ id: "k-source", label: "Източник", icon: "tag", type: "select", value: c.source, options: SOURCES }) +
-        fld({ id: "k-notes", label: "Бележки", icon: "file-text", value: c.notes, type: "ta", wide: true, ph: "Изисквания, предпочитания…" }), { lw: 120 });
+        editField({ id: "k-budget", label: "Бюджет €", icon: "coins", value: c.budget, type: "number", ph: "напр. 200000", wide: true }), { lw: 120 }) +
+      G("Условия и срокове", "sparkles", "card-clients.webp",
+        editField({ id: "k-rooms", label: "Стаи – поне", icon: "bed-double", value: c.rooms, type: "number" }) +
+        editField({ id: "k-area", label: "Площ от м²", icon: "m2", value: c.areaMin, type: "number" }) +
+        editField({ id: "k-floor", label: "Етаж", icon: "building-2", type: "select", value: c.floorPref || "", options: FLOORP.map(function (x) { return [x, x || "—"]; }) }) +
+        editField({ id: "k-pay", label: "Плащане", icon: "coins", type: "select", value: c.payment || "", options: PAY.map(function (x) { return [x, x || "—"]; }) }) +
+        editField({ id: "k-time", label: "Срок", icon: "clock", type: "select", value: c.timeframe || "", options: TIMEF.map(function (x) { return [x, x || "—"]; }) }) +
+        editField({ id: "k-prio", label: "Приоритет", icon: "star", type: "select", value: c.priority || "", options: PRIO.map(function (x) { return [x, x || "—"]; }) }) +
+        editField({ id: "k-cpref", label: "Връзка чрез", icon: "message-square", type: "select", value: c.contactPref || "", options: CONTACT.map(function (x) { return [x, x || "—"]; }) }) +
+        editField({ id: "k-next", label: "Следващ контакт", icon: "calendar-check", value: c.nextContact, type: "date" }) +
+        editField({ id: "k-must", label: "Задължително", icon: "badge-check", value: c.must, wide: true, ph: "напр. тераса, асансьор, паркинг, ново строителство" }), { lw: 120 }) +
+      G("Статус и бележки", "shield", "card-clients.webp",
+        editField({ id: "k-status", label: "Статус", icon: "users", type: "select", value: c.status, options: STATUSES }) +
+        editField({ id: "k-leadType", label: "Тип на запитването", icon: "tag", type: "select", value: c.leadType || "", options: [["", "—"], ["Търси", "Търси"], ["Продава се", "Продава се"]] }) +
+        editField({ id: "k-source", label: "Източник", icon: "tag", type: "select", value: c.source, options: SOURCES }) +
+        editField({ id: "k-notes", label: "Бележки", icon: "file-text", value: c.notes, type: "ta", wide: true, ph: "Изисквания, предпочитания…" }), { lw: 120 });
     U.open({
-      view: false, title: isNew ? (scanned ? "Нов клиент – сканиран" : "Нов клиент") : "Редакция – " + c.name, icon: isNew ? "user-plus" : "square-pen", photo: "nd/ph13.jpg", html: html,
+      view: false, title: isNew ? (scanned ? "Нов клиент – сканиран" : "Нов клиент") : "Редакция – " + c.name, icon: isNew ? "user-plus" : "square-pen", photo: "card-clients.webp", html: html,
       required: ["k-name", "k-phone"],
       ready: function (x) { if(window.NDRecords) window.NDRecords.mount(x,"client"); var cs = x.q("k-city"), hl = x.q("k-hoods"); if (cs && hl) cs.addEventListener("input", function () { hl.innerHTML = hoodOpts(cs.value); }); },
       validate: function (g) {
@@ -127,14 +140,14 @@
         var o = strip(c);
         o.name = g("k-name"); o.phone = g("k-phone"); o.email = g("k-mail"); o.cat = g("k-cat"); o.type = g("k-type");
         o.city = g("k-city"); o.hood = g("k-hood"); o.budget = g("k-budget") ? Number(g("k-budget").replace(",", ".")) : null;
-        o.egn = g("k-egn"); o.status = g("k-status"); o.source = g("k-source"); o.notes = g("k-notes");
+        o.egn = g("k-egn"); o.status = g("k-status"); o.source = g("k-source"); o.leadType = g("k-leadType"); o.notes = g("k-notes");
         if (PL && o.city) { o.city = PL.city(o.city); o.hood = PL.hood(o.city, o.hood); }
         var nm = function (id) { var v = g(id).replace(/\s/g, "").replace(",", "."); return v === "" ? null : Number(v); };
         o.rooms = nm("k-rooms"); o.areaMin = nm("k-area"); o.floorPref = g("k-floor"); o.payment = g("k-pay"); o.timeframe = g("k-time");
         o.priority = g("k-prio"); o.contactPref = g("k-cpref"); o.nextContact = g("k-next"); o.must = g("k-must");
         if (isNew) o.contact_at = new Date().toISOString();
-        return D.put("clients", o).then(function (saved) {
-          return log(saved, isNew ? "user-plus" : "square-pen", isNew ? (scanned ? "Създаден клиент от сканиране" : "Създаден клиент") : "Обновени данни на клиента").then(function () { return isNew ? attachScan(saved, scanFile) : null; }).then(function (warning) {
+        return D.put("clients", o, {existing: !isNew}).then(function (saved) {
+          return audit(saved, isNew ? "user-plus" : "square-pen", isNew ? (scanned ? "Създаден клиент от сканиране" : "Създаден клиент") : "Обновени данни на клиента").catch(function () {}).then(function () { return isNew ? attachScan(saved, scanFile) : null; }).then(function (warning) {
             var result=isNew?"Клиентът е добавен.":"Промените са запазени.";
             if(isNew && scanFile) result+="\n"+(warning||"Документът е прикачен.");
             return after(saved).then(function(){K.say(result,warning?12000:6000)},function(){
@@ -162,14 +175,18 @@
       ta.value = (ta.value.replace(/\s+$/, "") + (ta.value.trim() ? "\n\n" : "") + "— " + t + ": "); ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); dirty();
     };
     save.onclick = function () {
-      var c = cur(); if (!c) return;
-      var o = strip(c); o.notes = ta.value.trim(); save.disabled = true; st.textContent = "Записване…";
-      D.put("clients", o).then(function () {
-        c.notes = o.notes; ta.dataset.orig = ta.value;
-        return D.put("activities", { client_id: c.id, client: c.name, icon: "file-pen", text: "Обновени бележки", at: new Date().toISOString() }).catch(function () {});
-      }).then(function () { st.textContent = "✔ Запазено"; K.say("Бележките са запазени"); setTimeout(function () { if (st.textContent === "✔ Запазено") st.textContent = ""; }, 2500); return K.refresh().then(function () { K.reopen(c.id); }); })
+      var c = cur(); if (!c || mic.disabled || mic.classList.contains("rec")) return;
+      var o = Object.assign({},c._stored || strip(c)); o.notes = ta.value.trim(); save.disabled = ta.readOnly = mic.disabled = stamp.disabled = true; st.textContent = "Записване…";
+      D.put("clients", o, {existing:true}).then(function (saved) {
+        if (saved._updated) c._updated = o._updated = saved._updated;
+        c._stored = o; c.notes = ta.value = ta.dataset.orig = o.notes;
+        return audit(c, "file-pen", "Обновени бележки").catch(function () {});
+      }).then(function () {
+        st.textContent = ""; K.say("Бележките са запазени");
+        ta.dispatchEvent(new Event("notes-saved"));
+      })
         .catch(function (e) { st.textContent = "Грешка"; K.say("Грешка при запис: " + ((e && e.message) || e)); })
-        .then(function () { save.disabled = false; });
+        .then(function () { save.disabled = ta.readOnly = mic.disabled = stamp.disabled = false; });
     };
     /* dictation: tap, speak, tap again – the text is added to the notes */
     var rec = null, chunks = [], stream = null, t0 = 0;
@@ -471,54 +488,10 @@
     });
   }
 
-  /* ---------- Всички активности ---------- */
-  function acts(c) {
-    var list = [], ctx;
-    function form() {
-      return '<div class="wide" id="k-alist">' + section("Всички активности", "clock", list.map(function (a) {
-        return row(a.icon || "clock", a.text, "", U.bgDateTime(a.at), '<button type="button" class="rm" data-rm="' + esc(a.id) + '" aria-label="Изтрий">' + ic("trash-2") + "</button>");
-      }), "Още няма записана активност.") + "</div>" +
-        U.group("Нова активност", "pencil", "nd/ph04.jpg",
-        fld({ id: "a-type", label: "Вид", icon: "tag", type: "select", value: "phone", options: ACTT, wide: true }) +
-        fld({ id: "a-text", label: "Описание", icon: "pencil", value: "", required: true, wide: true, ph: "напр. Обсъдени параметри на имот" }), { lw: 120, one: true });
-    }
-    function bind() {
-      var box = ctx.q("k-alist"); if (!box) return;
-      box.onclick = function (ev) {
-        var rm = ev.target.closest("[data-rm]"); if (!rm) return;
-        if (!rm.dataset.ok) { rm.dataset.ok = 1; rm.style.boxShadow = "0 0 0 3px #c81a3a"; K.say("Натиснете отново за изтриване"); setTimeout(function () { delete rm.dataset.ok; rm.style.boxShadow = ""; }, 2500); return; }
-        var id = rm.getAttribute("data-rm");
-        D.del("activities", id).then(function () { list = list.filter(function (x) { return x.id !== id; }); ctx.rerender(form()); K.refresh(); });
-      };
-    }
-    U.open({
-      title: "Активност – " + c.name, icon: "clock", photo: "nd/ph15.jpg", html: '<div class="wide ndempty">Зареждане…</div>', saveText: "Добави", keepOpen: true,
-      required: ["a-text"],
-      ready: function (x) { ctx = x; D.load("activities", { client_id: c.id }).then(function (l) { list = l.sort(function (a, b) { return String(b.at).localeCompare(String(a.at)); }); x.rerender(form()); }); },
-      ready2: bind,
-      onSave: function (g) {
-        var t = ACTT.filter(function (x) { return x[0] === g("a-type"); })[0];
-        var text = t[1] + " – " + g("a-text");
-        return D.put("activities", { client_id: c.id, client: c.name, icon: t[0], text: text, at: new Date().toISOString() }).then(function (s) {
-          list.unshift(s); c.contact_at = s.at; D.put("clients", strip(c)).catch(function () {});
-          K.say("Активността е добавена"); ctx.rerender(form()); K.refresh();
-          return false;
-        });
-      },
-      onClose: function () { K.refresh().then(function () { K.reopen(c.id); }); }
-    });
-  }
-
   window.NDKTabs = {
     owner: owner,
     init: function (hooks) { K = hooks; },
-    saveField: function (c, patch) {
-      var o = strip(c); Object.keys(patch).forEach(function (k) { o[k] = patch[k]; });
-      if (PL && patch.city !== undefined) { o.city = PL.city(o.city); if (o.hood) o.hood = PL.hood(o.city, o.hood); }
-      if (PL && patch.hood !== undefined && o.city) o.hood = PL.hood(o.city, o.hood);
-      return D.put("clients", o).then(function () { Object.keys(o).forEach(function (k) { c[k] = o[k]; }); return o; });
-    },
     OPTS: { TYPES: TYPES, STATUSES: STATUSES, SOURCES: SOURCES, PAY: PAY, TIMEF: TIMEF, PRIO: PRIO, CONTACT: CONTACT, FLOORP: FLOORP },
-    edit: edit, meetings: meetings, docs: docs, calc: calc, deal: deal, acts: acts, log: log, strip: strip
+    edit: edit, meetings: meetings, docs: docs, calc: calc, deal: deal, log: log, strip: strip
   };
 })();
