@@ -122,6 +122,15 @@ const isOutside = (row, conversation) => Boolean(conversation?.taint?.untrusted)
 /** A temporary conversation leaves no trace in the others. */
 const isOpen = (conversation, ctx) => conversation && (!conversation.temporary || conversation.id === ctx.run.conversation_id);
 
+/** Hides the exact words of forgotten notes from what the model reads of earlier talks. The messages themselves stay, and the owner sees them whole. */
+async function hider(ctx) {
+  const notes = await ctx.services.activity.forgottenNotes();
+  const inUse = (await ctx.store.list('memories', { limit: 1000 })).items.map((row) => row.text.toLowerCase());
+  const gone = notes.filter((note) => !inUse.some((text) => text.includes(note.toLowerCase()))).sort((a, b) => b.length - a.length)
+    .map((note) => new RegExp(note.split(/\s+/).map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('\\s+'), 'giu'));
+  return (text) => gone.reduce((out, re) => out.replace(re, '[скрито: бележката вече я няма]'), text ?? '');
+}
+
 function around(text, query, size = 400) {
   const flat = text.replace(/\s+/g, ' ').trim();
   const lower = flat.toLowerCase();
@@ -156,8 +165,9 @@ const conversationSearch = ownTool({
       if (isOpen(conversation, ctx)) found.push({ row, conversation });
     }
     if (!found.length) return { ok: true, text: 'Нищо не е намерено в разговорите.', data: { items: [] } };
+    const hide = await hider(ctx);
     return {
-      ok: true, text: found.map(({ row, conversation }) => `- ${when(row.created_at, ctx)}, разговор ${conversation.id}${conversation.title ? ` „${cut(conversation.title, 80)}“` : ''}, съобщение ${row.id}\n  ${speaker(row)}: ${around(row.text, input.query)}`).join('\n'),
+      ok: true, text: found.map(({ row, conversation }) => `- ${when(row.created_at, ctx)}, разговор ${conversation.id}${conversation.title ? ` „${cut(hide(conversation.title), 80)}“` : ''}, съобщение ${row.id}\n  ${speaker(row)}: ${around(hide(row.text), input.query)}`).join('\n'),
       data: { items: found.map(({ row }) => ({ conversation_id: row.conversation_id, message_id: row.id })) }, taint: { untrusted: found.some(({ row, conversation }) => isOutside(row, conversation)) },
     };
   },
@@ -198,7 +208,8 @@ const conversationRead = ownTool({
       before = await read({ lte: middle.seq }, 'desc', Math.ceil(limit / 2));
       after = await read({ gt: middle.seq }, 'asc', limit - before.rows.length);
     } else before = await read(null, 'desc', limit);
-    const rows = [...before.rows.reverse(), ...after.rows];
+    const hide = await hider(ctx);
+    const rows = [...before.rows.reverse(), ...after.rows].map((row) => ({ ...row, text: hide(row.text) }));
     if (!rows.length) return { ok: true, text: 'В този разговор няма съобщения.' };
     const lines = rows.map((row) => `[${row.id}] ${when(row.created_at, ctx)} ${speaker(row)}: ${row.text.length > 4000 ? `${row.text.slice(0, 4000).toWellFormed()}… [съкратено]` : row.text}`);
     if (before.more) lines.unshift(`(има и по-ранни: around_message_id ${rows[0].id})`);

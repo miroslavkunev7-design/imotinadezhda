@@ -238,7 +238,7 @@ export async function mount(el, params, ctx) {
       return undefined;
     } });
     const broken = ['expired', 'needs_auth', 'error'].includes(c.status);
-    const facts = [[W.account, sim ? null : c.account], [W.address, c.url], [W.lastUsed, c.last_used_at ? relative(c.last_used_at, { tz }) : W.never], [W.problem, broken ? c.last_error : null]].filter(([, v]) => v);
+    const facts = [[W.account, sim ? null : c.account], [W.address, c.url], [W.lastUsed, c.last_used_at ? relative(c.last_used_at, { tz }) : W.never], [W.problem, c.last_error ? own(C.common.errors, c.last_error) || c.last_error : null]].filter(([, v]) => v);
     return card({
       title: name, subtitle: [own(W.providers, c.provider) || c.provider].find((t) => t !== name), icon: own(ICONS, c.provider) || 'plug',
       badge: h('span', { style: { display: 'flex', flexDirection: 'column', gap: '4px', alignItems: 'flex-end', flex: 'none' } }, sim ? badge({ text: T.control.simulated, kind: 'warn' }) : null, badge({ text: own(W.status, c.enabled === false ? 'disabled' : c.status) || c.status, kind: c.enabled === false ? 'plain' : own(STATUS, c.status) })),

@@ -120,7 +120,7 @@ export function registerPublicRoutes(router) {
     // the same answer for a wrong, a used and an old code
     if (!found) throw new KapkaError('unauthorized', 'wrong, used or expired pairing code', { userMessage: 'Кодът е грешен, използван или изтекъл. Вземи нов от „Компютър“.' });
     const { token, computer, config } = await (await servicesFor(found.user_id)).computers.pair(code, { name, os, capabilities });
-    return ok({ token, computer_id: computer.id, config }, 201);
+    return ok({ token, computer_id: computer.id, config, capabilities: computer.capabilities }, 201);
   }, {
     auth: 'none', limit: { name: 'pairing', max: 5, per_ms: MINUTE }, max_bytes: 8192,
     body: closed(['pairing_code', 'name', 'os', 'capabilities'], { pairing_code: line(40), name: line(100), os: OS, capabilities: CAPS }),

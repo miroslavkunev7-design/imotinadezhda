@@ -98,8 +98,9 @@ export function scheduleSheet({ ctx, schedule = null, onSaved }) {
   const sources = [];
   let apps = [];
   let channels = [];
+  let hasMail = true;
   const sourceOptions = () => [
-    { value: 'email', label: F.email }, { value: 'channel', label: F.channel, disabled: !channels.length }, { value: 'watch', label: F.watch },
+    { value: 'email', label: F.email, disabled: !hasMail }, { value: 'channel', label: F.channel, disabled: !channels.length }, { value: 'watch', label: F.watch },
     ...apps.flatMap((c) => (own(EVENTS_BY_PROVIDER, c.provider) || []).map((event) => ({ value: `app:${c.id}:${event}`, label: `${own(F.appEvents, event) || event} (${c.label || c.provider})` }))),
   ];
   const keyOf = (s) => (s.source === 'app' ? `app:${s.connection_id}:${s.event}` : s.source);
@@ -154,6 +155,9 @@ export function scheduleSheet({ ctx, schedule = null, onSaved }) {
   void Promise.allSettled([api.connections.list(), api.channels.list()]).then(([c, ch]) => {
     apps = (c.value?.items || []).filter((x) => x.status === 'connected' && x.enabled !== false);
     channels = (ch.value?.items || []).filter((x) => x.status === 'active' && ['slack', 'teams'].includes(x.kind));
+    // without a mailbox of Kapka such a schedule would never start; an old one is shown as it is
+    hasMail = !ch.value || (ch.value.items || []).some((x) => x.kind === 'email' && ['active', 'error'].includes(x.status));
+    if (!hasMail && old?.kind !== 'event') for (const s of sources) if (s.key === 'email') Object.assign(s, { key: 'watch', value: {} });
     drawSources();
   });
   function drawWhen() {
@@ -277,6 +281,7 @@ export async function mount(el, params, ctx) {
     const facts = [[W.next, next], [W.last, s.last_run_at ? dateTime(s.last_run_at, { tz }) : W.never], [F.deliver, own(W.deliver, s.deliver?.to)]].filter(([, v]) => v);
     return h('article', { class: 'card' },
       h('div', { class: 'kt' }, h('span', { class: 'ic' }, icon(s.trigger.kind === 'event' ? 'bolt' : 'cal')), h('span', null, h('b', null, s.title), h('small', null, words.get(s.id))), s.last_run_status ? badge({ text: own(W.lastStatus, s.last_run_status) || '', kind: own(LAST_KIND, s.last_run_status) }) : null),
+      s.status === 'paused' && s.paused_reason ? h('p', { class: 'txt' }, s.paused_reason) : null,
       h('dl', { class: 'kv' }, facts.map(([k, v]) => [h('dt', null, k), h('dd', null, v)])),
       h('div', { class: 'btns' },
         s.status === 'active' ? button({ label: W.runNow, icon: 'play', onClick: act(() => api.schedules.runNow(s.id), W.started) }) : null,

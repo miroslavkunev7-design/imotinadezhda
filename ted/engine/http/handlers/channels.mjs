@@ -124,7 +124,7 @@ export function register(router) {
       }
     }
     if (!identity) throw new KapkaError('conflict', 'the identity keeps changing');
-    await told(services, channel, `${role === 'allowed' ? 'Може да пише на Тед' : 'Спрян човек'} (${CHANNEL_NAMES[kind]}): ${identity.display_name ?? externalId}`);
+    await told(services, channel, `${role === 'allowed' ? 'Познат получател' : 'Спрян човек'} (${CHANNEL_NAMES[kind]}): ${identity.display_name ?? externalId}`);
     return ok({ identity: shape.identity(identity) }, 201);
   }, { body: closed(['external_id', 'role'], { external_id: line(200), display_name: text(100), role: oneOf('allowed', 'blocked') }) });
 

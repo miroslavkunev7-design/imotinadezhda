@@ -39,6 +39,9 @@ function changesBox(before, after) {
   return all.length ? h('div', { class: 'diff' }, all.map((c) => h('div', { style: { margin: '0 0 10px' } }, lines('del', c.removed, W.before), lines('ins', c.added, W.after)))) : h('p', { class: 'txt' }, W.sameText);
 }
 
+/** Two texts side by side as changed lines, only for reading. */
+export const textChanges = (before, after) => changesBox(words(before), words(after));
+
 /** The readable part by preview.kind. @returns {{body:any[], covered:string[]}} covered = targets already on the card */
 function previewOf(p, a, tz, screenshot) {
   const files = many(p?.files);

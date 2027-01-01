@@ -164,7 +164,9 @@ function pairingSheet({ ctx, agentName, tz, here }) {
     const letters = String(raw).replace(/-/g, '');
     const code = `${letters.slice(0, 5)}-${letters.slice(5)}`;
     const server = globalThis.KAPKA_CONFIG?.apiBase || location.origin;
-    const command = `node local-agent/kapka-local.mjs --server ${server} --pair ${code}`;
+    // it is pasted into a console: only letters, digits, spaces, dots and dashes
+    const plainName = String(computer?.name ?? '').replace(/[^\p{L}\p{N} ._-]/gu, '').trim();
+    const command = `node local-agent/kapka-local.mjs --server ${server} --pair ${code}${plainName ? ` --name "${plainName}"` : ''}`;
     const until = new Date(Date.now() + 10 * 60_000).toISOString();
     const state = h('p', { class: 'txt', role: 'status' }, spinner({ label: W.pairWaiting }));
     body.replaceChildren(h('p', { class: 'sec' }, W.pairCode), h('p', { style: { fontSize: '30px', fontWeight: '700', letterSpacing: '.06em', margin: '0 0 10px' } }, code),

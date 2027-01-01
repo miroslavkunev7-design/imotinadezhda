@@ -1,7 +1,7 @@
 // Kapka looks around on its own, only by reading, and proposes. Nothing it proposes happens before the owner accepts.
 import { KapkaError } from './errors.mjs';
 import { EVENTS } from './events.mjs';
-import { validate } from './json.mjs';
+import { canonical, validate } from './json.mjs';
 import { describeBg, parseBulgarian, parseRRule, TRIGGER_SCHEMA } from './recurrence.mjs';
 import { hashCanonical } from './secrets.mjs';
 import { addMs, formatBg, fromLocal, localParts, nowIso } from './time.mjs';
@@ -20,6 +20,60 @@ const MINUTE = 60000;
 const DAY = 86400000;
 const MAX_PER_DAY = 5;
 const DEFAULT_INTERVAL = 180;
+
+// ---------- What was refused ----------
+
+const SMALL = new Set('да ли се си е са и на за в във с със от до по ти ми го я а че'.split(' '));
+const ALIKE = 0.7;
+const clean = (value) => String(value ?? '').normalize('NFKC').replace(/[\p{Cf}\p{Mn}]/gu, '');
+/** Words, addresses and numbers; without signs and small words. */
+const wordsIn = (value) => (clean(value).toLowerCase().match(/[\p{L}\p{N}](?:[\p{L}\p{N}@._:/+-]*[\p{L}\p{N}])?/gu) ?? []).filter((w) => !SMALL.has(w));
+const ENDING = /^(?:а|я|и|ът|ят|та|то|те|ите)?$/u;
+/** One word with or without an article or a plural ending. */
+function sameWord(v, w) {
+  if (v === w) return true;
+  let n = 0;
+  while (n < v.length && v[n] === w[n]) n += 1;
+  return n >= 4 && ENDING.test(v.slice(n)) && ENDING.test(w.slice(n));
+}
+/** What makes two alike texts speak of different things: numbers, addresses, a "no". */
+const marksIn = (words) => words.filter((w) => /[\p{N}@/]|\.\p{L}/u.test(w) || ['не', 'без', 'недей', 'никога'].includes(w)).sort().join(' ');
+const namesIn = (value) => new Set((clean(value).match(/(?<=\S\s+)\p{Lu}[\p{L}-]+/gu) ?? []).map((w) => w.toLowerCase()));
+const TIMES = /^(?:януари|февруари|март|април|май$|юни|юли|август|септември|октомври|ноември|декември|понеделник|вторник|сряда|четвъртък|петък|събот|недел|днес|утре|вчера|вдругиден|сутрин|обед|следобед|вечер|ежеднев|дневе?н|седмич|месеч|тримесеч|годиш|първ|втор|трет|четвърт)/;
+const timesIn = (words) => new Set(words.map((w) => TIMES.exec(w)?.[0]).filter(Boolean));
+const clash = (p, q) => p.difference(q).size > 0 && q.difference(p).size > 0;
+/** Alike words, but another number, address, person or time: different work. */
+const apart = (a, b) => marksIn(wordsIn(a)) !== marksIn(wordsIn(b)) || clash(namesIn(a), namesIn(b)) || clash(timesIn(wordsIn(a)), timesIn(wordsIn(b)));
+
+/** 'different', 'same' or 'unclear' for two texts. They are only compared as data: nothing here is shown to a model or followed. @param {string} a @param {string} b */
+export function compareTexts(a, b) {
+  const [x, y] = [wordsIn(a), wordsIn(b)];
+  if (!x.length || !y.length) return 'different';
+  if (x.join(' ') === y.join(' ')) return 'same';
+  if (apart(a, b)) return 'different';
+  if (x.length === y.length && x.every((w, i) => sameWord(w, y[i]))) return 'same';
+  const [s, t] = [[...new Set(x)], [...new Set(y)]];
+  if (Math.min(s.length, t.length) < 3) return 'different';
+  const common = Math.min(s.filter((v) => t.some((w) => sameWord(v, w))).length, t.filter((v) => s.some((w) => sameWord(v, w))).length);
+  return common / (s.length + t.length - common) >= ALIKE ? 'unclear' : 'different';
+}
+
+const mainText = ({ kind, payload: p }) => (kind === 'task' ? p.brief?.goal : kind === 'schedule' ? p.instructions : p.text) ?? '';
+
+/** A new proposal against one that the owner refused. @param {{title:string, proposed?:Suggestion['proposed']}} next @param {{title:string, proposed?:Suggestion['proposed']}} refused @returns {'different'|'same'|'unclear'} */
+export function compareProposals(next, refused) {
+  const title = compareTexts(next.title, refused.title);
+  if (title === 'same') return 'same';
+  const [a, b] = [next.proposed, refused.proposed];
+  if (!a || !b) return title;
+  if (a.kind !== b.kind) return 'different';
+  if (canonical(a.payload) === canonical(b.payload)) return 'same';
+  // a rule is exact: other conditions are another rule; another time or another recipient is other work
+  if (a.kind === 'rule' || a.payload.to !== b.payload.to || canonical(a.payload.trigger ?? null) !== canonical(b.payload.trigger ?? null)) return 'different';
+  if (apart(next.title, refused.title)) return 'different';
+  const main = compareTexts(mainText(a), mainText(b));
+  return main === 'different' && a.kind === 'memory' ? 'different' : main === 'different' ? title : 'unclear';
+}
 
 // ---------- What may be proposed ----------
 
@@ -205,6 +259,11 @@ export function createProactive({ store, services, emit }) {
     const wished = given.proposed?.kind === 'rule' && run.trigger?.type === 'owner_message';
     const dedupe_key = await hashCanonical(wished ? [run.id, given.proposed.payload] : given.title.trim().toLowerCase().replace(/\s+/g, ' '));
     if (await store.findOne('suggestions', { where: { dedupe_key } })) return null;
+    // the same in other words as something refused, or too near to tell: it is not shown and nothing is done
+    if (!wished) {
+      const { items: refused } = await store.list('suggestions', { where: { status: 'dismissed' }, order: [['created_at', 'desc']], limit: 1000 });
+      for (const old of refused) if (compareProposals(given, old) !== 'different') return null;
+    }
     const tz = await timezone();
     const midnight = fromLocal(`${localParts(nowIso(), tz).date}T00:00`, tz);
     if (!wished && await store.count('suggestions', { where: { created_at: { gte: midnight } } }) >= MAX_PER_DAY) return null;

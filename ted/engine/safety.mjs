@@ -85,8 +85,9 @@ export function createSafety({ store, services }) {
     },
 
     async report(entryId) {
-      const entry = await store.get('activity', entryId);
-      if (!entry) throw new KapkaError('not_found', 'no such entry', { userMessage: 'Този запис вече го няма.' });
+      const stored = await store.get('activity', entryId);
+      if (!stored) throw new KapkaError('not_found', 'no such entry', { userMessage: 'Този запис вече го няма.' });
+      const entry = await services.activity.shown(stored);
       const agent = await store.findOne('agents');
       // first everything stops, then the rest: what is still running must not go on while the owner reads
       if (agent?.state === 'active') await services.agentControl.pause('safety');

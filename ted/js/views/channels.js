@@ -513,7 +513,7 @@ export async function mount(el, params, ctx) {
       const { result: r } = await api.channels.simInbound(kind, { from: from.input.value.trim(), text: text.input.value.trim(), ...(kind === 'email' && subject.input.value.trim() ? { subject: subject.input.value.trim() } : {}) });
       if (current !== here) return undefined;
       text.input.value = '';
-      result.textContent = [own(X.results, r?.action) || '', own(X.reasons, r?.reason) || ''].filter(Boolean).join(' ');
+      result.textContent = [r?.reason === 'stored' ? '' : own(X.results, r?.action) || '', own(X.reasons, r?.reason) || ''].filter(Boolean).join(' ');
       result.hidden = !result.textContent;
       await refresh();
       await loadHeld();

@@ -918,7 +918,8 @@ export function chatPane({ ctx, conversationId: cid, compact = false, onConversa
     strip.replaceChildren(h('details', { class: 'grp', open, style: { ...COLUMN, marginBottom: '0' } }, h('summary', { class: 'row s' }, icon('spark'), h('span', null, h('b', null, W.suggestions.title(items.length))), icon('chev')),
       h('div', { class: 'ab scr', style: { maxHeight: '42vh' } }, h('p', { class: 'txt' }, W.suggestions.hint), items.map((s) => h('article', { class: 'card' },
         h('div', { class: 'kt' }, h('span', null, h('b', null, s.title)), s.proposed?.kind ? badge({ text: own(W.suggestions.kinds, s.proposed.kind) || '' }) : null),
-        h('div', { class: 'cc' }, s.body, s.why ? h('p', { class: 'txt' }, `${W.suggestions.why}: ${s.why}`) : null),
+        h('div', { class: 'cc' }, s.body, s.why ? h('p', { class: 'txt' }, `${W.suggestions.why}: ${s.why}`) : null,
+          s.sources?.length ? h('p', { class: 'txt' }, `${W.suggestions.sources}: `, s.sources.map((x, n) => [n ? ', ' : '', safeUrl(x.ref) ? h('a', { href: safeUrl(x.ref), target: '_blank', rel: 'noopener noreferrer' }, x.label) : x.label])) : null),
         h('div', { class: 'btns' }, button({ label: W.suggestions.accept, kind: 'primary', onClick: () => accept(s) }),
           button({ label: W.suggestions.snooze, onClick: () => answer(s, () => api.suggestions.snooze(s.id, new Date(Date.now() + 86_400_000).toISOString()), W.suggestions.snoozed) }),
           button({ label: W.suggestions.dismiss, kind: 'quiet', onClick: () => answer(s, () => api.suggestions.dismiss(s.id), W.suggestions.dismissed) })))))));

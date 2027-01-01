@@ -6,7 +6,7 @@ import { badge, button, chip, dialog, emptyState, field, h, list, select, sheet,
 import { icon } from '../ui/icons.js';
 import { renderMarkdown } from '../ui/markdown.js';
 import { dateTime, relative } from '../ui/time.js';
-import { approvalCard } from '../ui/approval-card.js';
+import { approvalCard, textChanges } from '../ui/approval-card.js';
 import { asks, mentionMenu } from '../ui/mention.js';
 import { filesView, talkHref } from '../ui/files.js';
 import { chatPane } from './chat.js';
@@ -404,9 +404,10 @@ export async function mount(el, params, ctx) {
       const win = sheet({ title: W.history, text: W.historyText, wide: true, content: h('div', { class: 'cols' }, shown, rows) });
       here.windows.push(win);
       let turn = 0;
+      let sorted = [];
       try {
         const { items } = await api.pages.versions(id);
-        const sorted = [...items].sort((a, b) => b.version - a.version);
+        sorted = [...items].sort((a, b) => b.version - a.version);
         rows.replaceChildren(h('div', { class: 'grp' }, sorted.map((v) => h('button', { class: 'row s', type: 'button', onClick: (e) => open(v, e.currentTarget) }, h('span', null, h('b', null, W.version(v.version)), h('small', null, W.updated((v.by === 'agent' ? agentName : own(W.who, v.by)) || '', dateTime(v.created_at, { tz })))), v.version === page.version ? badge({ text: W.current, kind: 'done' }) : null))));
       } catch (e) {
         win.close();
@@ -419,6 +420,28 @@ export async function mount(el, params, ctx) {
         shown.replaceChildren(spinner());
         const { version } = await api.pages.version(id, v.version);
         if (mine !== turn) return;
+        const text = h('div', { class: 'quote0', style: { whiteSpace: 'normal' }, onClick: files.onClick }, version.content_md?.trim() ? renderMarkdown(version.content_md, { fileUrl: files.url }) : W.blank);
+        const place = h('div', null, text);
+        let asked = 0;
+        const others = sorted.filter((x) => x.version !== v.version);
+        /** Reads the other version and shows the changed lines, always from the older to the newer. It saves nothing. */
+        const compare = async (value) => {
+          const now = (asked += 1);
+          if (!value) return place.replaceChildren(text);
+          place.replaceChildren(spinner());
+          let other;
+          try {
+            ({ version: other } = await api.pages.version(id, Number(value)));
+          } catch (e) {
+            if (now === asked) { pick.input.value = ''; place.replaceChildren(text); }
+            throw e;
+          }
+          if (mine !== turn || now !== asked) return undefined;
+          const [from, to] = other.version < version.version ? [other, version] : [version, other];
+          return place.replaceChildren(h('p', { class: 'txt' }, W.compared(from.version, to.version)), from.title === to.title ? '' : textChanges(from.title, to.title), textChanges(from.content_md ?? '', to.content_md ?? ''));
+        };
+        const pick = others.length ? select({ label: W.compare, value: '', options: [{ value: '', label: W.noCompare }, ...others.map((x) => ({ value: String(x.version), label: W.version(x.version) }))],
+          onChange: (value) => compare(value).catch((e) => ctx.toast(e?.user_message || C.common.errors.internal, 'error')) }) : null;
         shown.replaceChildren(h('div', { class: 'kt', style: { flexWrap: 'wrap', marginBottom: '8px' } }, h('span', null, h('b', null, version.title || W.untitled), h('small', null, W.version(v.version))),
           v.version === page.version ? '' : button({ label: W.restoreVersion, icon: 're', kind: 'primary', onClick: async () => {
             if (editor.dirty && !(await editor.flush())) { win.close(); return; } // unsaved text becomes a version of its own first
@@ -426,7 +449,7 @@ export async function mount(el, params, ctx) {
             win.close();
             await editor.remote(saved.version);
             ctx.toast(W.restoredVersion(v.version));
-          } })), h('div', { class: 'quote0', style: { whiteSpace: 'normal' }, onClick: files.onClick }, version.content_md?.trim() ? renderMarkdown(version.content_md, { fileUrl: files.url }) : W.blank));
+          } })), pick ?? '', place);
       }
     }
 

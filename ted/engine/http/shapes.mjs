@@ -44,7 +44,8 @@ export const shape = Object.freeze({
   message: (row) => row && { ...without('user_id')(row), content: blocks(row.content) },
   run: (row) => row && { ...runShape(row), waiting_on: waitOf(row) },
   task: without('user_id'),
-  schedule: without('user_id', 'state'),
+  /** Of `state` only the words why it was paused leave the server. */
+  schedule: (row) => row && { ...without('user_id', 'state')(row), ...(row.status === 'paused' && row.state?.paused_reason?.text && { paused_reason: row.state.paused_reason.text }) },
   followup: without('user_id'),
   memory: without('user_id', 'tokens'),
   rule: without('user_id'),

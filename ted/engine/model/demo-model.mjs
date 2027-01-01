@@ -49,6 +49,8 @@ function read(req) {
     results: fromUser.filter((b) => b?.type === 'tool_result'),
     all,
     tz: timezone(context),
+    /** The first line of the owner's standing instructions, so that a new rule can be put before it. */
+    standing: /^Постоянни указания на собственика:\n(.+)$/m.exec(context)?.[1] ?? null,
     kind: /(?:run|run[ _]kind|kind|изпълнение|вид)["']?\s*[:=]\s*["']?(chat|task|schedule|followup|proactive|channel|meeting|page)(?![a-z])/i.exec(context)?.[1].toLowerCase() ?? null,
     offered: new Set((req.tools ?? []).map((t) => t?.name)),
   };
@@ -127,10 +129,12 @@ const SCENARIOS = [
     const kind = word('предпочитам|обичам|харесвам|не обичам').test(note) ? 'preference' : 'fact';
     return call('memory_save', { kind, text: cut(note, 2000) }, `Записвам си: „${cut(note, 120)}“.`);
   } },
-  { when: word('занапред'), creates: true, act: ({ text }) => {
+  { when: word('занапред'), creates: true, act: ({ text, standing }) => {
     const rule = after(text, word('занапред'));
     if (!rule) return { say: 'Кажи ми и какво да правя занапред.' };
-    return call('instructions_update', { content: cut(upper(rule), 8000) }, 'Променям постоянните си указания.');
+    // `content` replaces everything, so what the owner has written before is kept with an edit
+    const input = standing ? { edits: [{ old_text: standing, new_text: `${cut(upper(rule), 4000)}\n${standing}` }] } : { content: cut(upper(rule), 8000) };
+    return call('instructions_update', input, 'Променям постоянните си указания.');
   } },
   { when: /^\s*(?:(?:нова|направи|създай|добави|започни)\s+)?задача(?!\p{L})/iu, creates: true, act: newTask },
   { when: REPEAT, creates: true, act: ({ text }) => {

@@ -359,7 +359,7 @@ export function createChannelRouter({ store, adapters, services, cipher, emit, p
       const paired = await pair({ code, from_id: row.from_id, display_name: row.auth.from_name, tenant: row.auth.tenant }, channel);
       if (paired) {
         await store.updateIf('channel_messages', row.id, { status: 'processed', processed_at: nowIso(), text: '(код за свързване)' }, { status: 'received' });
-        if (!['telegram', 'viber', 'sms'].includes(channel.kind)) await answer(row, channel, 'Готово, свързани сме. Пиши ми тук, когато имаш нужда от нещо.');
+        if (!['telegram', 'viber', 'sms', 'email'].includes(channel.kind)) await answer(row, channel, 'Готово, свързани сме. Пиши ми тук, когато имаш нужда от нещо.');
         return { action: 'command', reason: 'paired' };
       }
       if (role !== 'owner') return ignore(row, 'not_owner', 'wrong_code');
@@ -1306,7 +1306,7 @@ export function createChannelRouter({ store, adapters, services, cipher, emit, p
     const identity = await makeOwner(channel, { display_name: input.display_name, tenant: input.tenant, ...answer.identity, external_id: externalId }, true);
     const active = await store.update('channels', channel.id, { status: 'active' });
     await log({ type: 'control', actor: 'owner', app: kind, summary: `Свързан канал: ${CHANNEL_NAMES[kind]}` });
-    if (['telegram', 'viber', 'sms'].includes(kind)) await greet(active); // a phone would ring, and Teams has no conversation yet
+    if (['telegram', 'viber', 'sms', 'email'].includes(kind)) await greet(active); // a phone would ring, and Teams has no conversation yet
     return { channel: await changed(active), identity };
   }
 

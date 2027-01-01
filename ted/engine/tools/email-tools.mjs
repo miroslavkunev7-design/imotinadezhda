@@ -45,7 +45,7 @@ export function told(row, simulated, whom) {
 // ---------- email ----------
 
 const BODY = str('The whole text of the mail in Markdown, ready to be read by the recipient. No placeholders.', 50000);
-const FILES = list('Ids of files to attach (file_list, file_create). Together at most 25 MB.', id('A file id.'), 10);
+const FILES = list('Ids of files to attach (file_list, file_create). Together at most about 4 MB.', id('A file id.'), 10);
 
 const mailTool = (spec) => ownTool({
   action_class: 'send', adapter: 'email', default_decision: 'ask', reviewable: true, always_scope: 'recipient', recipients: true, timeout_ms: 45000, ...spec,
@@ -64,7 +64,9 @@ async function letter(ctx, { to, cc, copy, subject, body, file_ids: fileIds, thr
   // the line that will stand above the letter is a part of what the owner approves
   const notice = toOwner ? null : (await ctx.services.channels.mailRules()).notice;
   const files = await attached(ctx, fileIds);
-  return resolved(`Имейл до ${cut(targets.join(', '), 300)}: „${cut(subject, 150)}“${files.names.length ? `, прикачени: ${cut(files.names.join(', '), 200)}` : ''}`, {
+  // said on the card: an approval cannot send a letter while the channel is off. Not a part of `bind`, so connecting it later does not spoil the approval
+  const { items: [mailbox] } = await ctx.store.list('channels', { where: { kind: 'email', status: { in: ['active', 'error'] } }, limit: 1 });
+  return resolved(`${mailbox ? '' : 'Каналът „Имейл“ не е свързан и писмото няма да тръгне, докато не го свържеш. '}Имейл до ${cut(targets.join(', '), 300)}: „${cut(subject, 150)}“${files.names.length ? `, прикачени: ${cut(files.names.join(', '), 200)}` : ''}`, {
     action_class: 'send', app: 'email', targets, default_decision: toOwner ? 'allow' : 'ask',
     preview: { kind: 'email', to, cc, subject, body_excerpt: notice ? `${notice}\n\n${body}` : body, ...(files.names.length && { files: files.names }) },
     bind: { to, cc, subject, thread: thread ?? null, files: files.hashes, notice },
@@ -197,7 +199,8 @@ const emailSetup = ownTool({
   },
   async handler(input, ctx) {
     const { channel, instructions_bg: steps } = await ctx.services.channels.setup('email', { handle: input.handle });
-    return { ok: true, text: `Адресът на Тед е ${channel.address}. ${steps}`, summary: `Настрои адреса ${channel.address}` };
+    const waits = channel.status === 'pending' ? ' Каналът още чака потвърждение от собственика: кажи му да отвори „Канали“, „Имейл“ и да натисне „Започни отначало“, за да види кода.' : '';
+    return { ok: true, text: `Адресът на Тед е ${channel.address}. ${steps}${waits}`, summary: `Настрои адреса ${channel.address}` };
   },
 });
 

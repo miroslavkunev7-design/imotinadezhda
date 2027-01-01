@@ -275,7 +275,7 @@ const suggest = ownTool({
   },
   async handler(input, ctx) {
     const row = await explained(ctx.services.proactive.suggest(ctx.run, input));
-    if (!row) return { ok: false, text: 'Не е показано: същото вече е предлагано или днес вече има пет предложения. Не опитвай пак днес.' };
+    if (!row) return { ok: false, text: 'Не е показано: същото вече е предлагано, прилича на нещо, което собственикът е отказал, или днес вече има пет предложения. Не го предлагай с други думи.' };
     return { ok: true, text: `Предложението е показано на собственика (${row.id}). Нищо няма да стане, докато не го приеме.`, data: { suggestion_id: row.id }, summary: `Предложи: ${cut(input.title, 160)}` };
   },
 });

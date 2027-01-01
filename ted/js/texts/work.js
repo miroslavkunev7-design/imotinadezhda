@@ -410,6 +410,9 @@ export const T = {
       current: 'сегашна',
       restoredVersion: (n) => `Върната е версия ${n}.`,
       choose: 'Избери версия, за да я видиш.',
+      compare: 'Сравни с',
+      noCompare: 'без сравнение',
+      compared: (from, to) => `Какво се променя от версия ${from} до версия ${to}. Само за четене.`,
 
       comments: 'Коментари',
       noComments: 'Няма коментари.',

@@ -368,7 +368,7 @@ async function mountDetail(el, params, ctx, here) {
       result?.summary ? part(W.result, renderMarkdown(result.summary, {})) : null,
       made.length ? part(W.made, made) : null,
       t.progress?.summary || Number.isFinite(t.progress?.percent) ? part(W.progress, h('p', { class: 'cc' }, t.progress.summary), Number.isFinite(t.progress.percent) ? progress({ value: t.progress.percent, label: W.progress }) : null) : null,
-      part(W.timeline, steps.length ? h('ol', { class: 'tl' }, steps.slice(0, 60).map((s) => h('li', { class: s.ok === false ? 'bad' : null }, h('time', { datetime: s.at }, dateTime(s.at, { tz })), ' ', s.text))) : h('p', { class: 'txt' }, W.noTimeline)),
+      part(W.timeline, steps.length ? h('ol', { class: 'tl' }, steps.slice(0, 60).map((s) => h('li', { class: s.ok === false ? 'bad' : null }, h('time', { datetime: s.at }, dateTime(s.at, { tz })), ' ', s.text))) : h('p', { class: 'txt' }, W.noTimeline), steps.length > 60 ? h('p', { class: 'txt' }, W.timelineCut(60, steps.length)) : null),
     ]);
     fill(side, [
       part(W.brief, h('dl', { class: 'kv' }, rows.map(([k, v]) => [h('dt', null, k), h('dd', { style: { whiteSpace: 'pre-line' } }, String(v))])), h('div', { class: 'btns' }, button({ label: W.editBrief, icon: 'pen', onClick: () => askBrief(false) }))),
