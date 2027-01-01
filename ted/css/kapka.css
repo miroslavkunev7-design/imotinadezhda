@@ -88,7 +88,6 @@ main{position:relative;flex:1;display:flex;flex-direction:column;height:100%;bac
 @media(min-width:760px) and (pointer:fine){.row.s{min-height:38px}.side .sec{margin:8px 10px 2px}}
 .sb{display:flex;align-items:center;gap:12px;padding:10px 4px 0;border-top:1px solid var(--line)}.sts{flex:1;list-style:none;margin:0;padding:0;font-size:12.5px;line-height:1.55;color:var(--mist)}.sts li{display:flex;align-items:center;gap:8px}.sts span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tabbar{display:none}
-@media(min-width:760px) and (max-width:1099px){.side{width:76px;padding-inline:10px}.side :is(.brand span,.row.s>span,.sec,.sts span){position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.side .row.s{justify-content:center;position:relative}.brand{justify-content:center;padding-inline:0}.row.s .nb{position:absolute}.sb{flex-direction:column}.sts{display:flex;gap:6px}}
 @media(max-width:759px){.side,.wideonly{display:none}
  .tabbar{display:flex;flex:none;gap:4px;padding:5px 8px calc(5px + var(--sb));background:#310812d9;border-top:1px solid #faf1de29}
  .tabbar>*{position:relative;flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;min-height:50px;border-radius:16px;color:var(--mist);font-size:12.5px;font-weight:600;text-decoration:none;text-align:center}.tabbar :is([aria-current],.on){color:var(--fg);background:color-mix(in srgb,var(--fg) 8%,transparent)}.tabbar :is([aria-current],.on) svg.i{color:var(--el)}.tabbar .nb{left:calc(50% + 6px);right:auto;top:0}
@@ -345,7 +344,6 @@ main{background:none}.screen:not(.fill){background:#07122e73}
 .nov{gap:10px;padding:0 24px 0 20px;font-weight:800;font-size:17px;background:linear-gradient(160deg,#5b9cffb3,#2c6be0b3)}.nov svg.i{width:20px;height:20px}.caps{padding:0 6px;background:linear-gradient(160deg,#e8f4ff40,#5684e640)}.caps .rb{display:grid;place-items:center;width:48px;height:46px;border-radius:22px;color:#fff;background:none}.caps .rb+.rb{position:relative}.caps .rb+.rb::before{content:"";position:absolute;left:0;top:13px;bottom:13px;width:1px;background:var(--rim)}
 @media(max-width:999px){.side,.norail .side{box-shadow:0 0 60px #04091a}.railopen .shade{background:#04091a80}}
 @media(min-width:760px){.side{width:288px}}
-@media(min-width:760px) and (max-width:1099px){.sb{flex-direction:row}}
 /* докато Тед работи */
 .think{font-weight:700}.m.a .think .dots i,.think .dots i,.dots i{width:7px;height:7px;background:#fff;animation:tdot 1s ease-in-out infinite}.dots i:nth-child(2){animation-delay:.15s}.dots i:nth-child(3){animation-delay:.3s}@keyframes tdot{0%,80%,100%{opacity:.28;transform:none}40%{opacity:1;transform:translateY(-3px)}}
 .m.a .think>span:last-child{background:linear-gradient(100deg,#ffffffa6 32%,#fff 48%,#8fb8ff 52%,#ffffffa6 68%) 0/260% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;text-shadow:none;filter:drop-shadow(0 1px 2px #000c);animation:vn 1.9s linear infinite}
