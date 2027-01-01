@@ -62,6 +62,12 @@ class Settings(BaseSettings):
     # Празно = моделът на нивото. Контекстът е и таванът за дължината на разговора на сайта.
     onyx_site_model: str = ""
     onyx_site_context: int = Field(default=16384, ge=4096)
+    # Най-ниското ниво, с което Dot върши работа. По-малките модели бъркат формите на инструментите.
+    onyx_dot_effort: str = "high"
+    # Таван за един ход на Dot в токени. Процесорът чете бавно: по-голям таван помни повече от разговора, но се чака по-дълго.
+    onyx_dot_context: int = Field(default=24576, ge=16384)
+    # Папката с екрана на Тед. Празно или липсваща папка = адресът /ted не се отваря.
+    onyx_ted_dir: Path = Path("/opt/onyx/ted")
     onyx_memory_dir: Path = Path("/opt/onyx/memory")
     onyx_skills_dir: Path = Path("/opt/onyx/skills")
     onyx_searxng_url: str = "http://127.0.0.1:8888"

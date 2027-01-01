@@ -231,6 +231,14 @@ class OllamaClient:
         """The rest of an answer that slipped into Chinese after `start`."""
         return self._write(messages, model, start=start)
 
+    def turn_stream(
+        self, messages: list[dict[str, Any]], model: str | None, options: dict[str, Any], end: dict[str, Any]
+    ) -> AsyncIterator[str]:
+        """The words of one turn of an assistant with tools. ``end`` receives why the model stopped; nothing is added to its text."""
+        if cjk_wanted(messages):
+            return self._tokens(messages, model, options, end)
+        return self._write(messages, model, options=options, end=end)
+
     async def chat_stream(
         self,
         messages: list[dict[str, str]],

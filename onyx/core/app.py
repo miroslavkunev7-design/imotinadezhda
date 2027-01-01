@@ -68,6 +68,8 @@ from core.crypto import CryptoError
 from core.dot_activity import DotActivity, bind_activity
 from core.dot_memory import DotMemory
 from core.dot_tasks import DotTaskScheduler, DotWorkspace
+from core.dot_hands import build_dot_hands_router, mount_ted
+from core.dot_turn import DotTurns, build_dot_turn_router
 from core.forms import FormStore
 from core.ui_api import brief_versions, build_ui_router
 from core.web_apps import WebAppStore
@@ -2330,6 +2332,15 @@ def create_app(
     app.state.site_plugin_vault = hub.vault
     app.state.site_chat = site_chat
     app.include_router(build_router(settings, site_chat))
+    # Dot: програмата пита както е свикнала, а Onyx се нагажда към нея. Един модел, една опашка със сайта.
+    dot_turns = DotTurns(settings, llm, lock=site_chat._turn)
+    app.state.dot_turns = dot_turns
+    def signed_in(request: Request) -> bool:
+        return bool(auth.read_token(request.cookies.get(COOKIE_NAME)))
+
+    app.include_router(build_dot_turn_router(settings, dot_turns, signed_in))
+    app.include_router(build_dot_hands_router(settings, signed_in))
+    mount_ted(app, settings.onyx_ted_dir)
     app.include_router(files_router(library, files_for, require_auth))
     from api.routes.dot_activity import build_dot_activity_router
     from api.routes.dot_memory import build_dot_memory_router

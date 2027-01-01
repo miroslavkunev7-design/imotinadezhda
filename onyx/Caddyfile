@@ -10,6 +10,11 @@
 	handle /api/* {
 		reverse_proxy 127.0.0.1:8000
 	}
+	# Ted lives on the same address as the model, so his page needs no other server. Its headers come from the core.
+	redir /ted /ted/
+	handle /ted/* {
+		reverse_proxy 127.0.0.1:8000
+	}
 	handle_path /livekit/* {
 		reverse_proxy 127.0.0.1:7880
 	}
