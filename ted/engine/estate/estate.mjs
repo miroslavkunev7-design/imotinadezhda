@@ -1,23 +1,5 @@
-// Имотите на Тед: примерни данни от предишния Тед и точните сметки. Истинският CRM не е свързан.
+// Точните сметки за имоти: кредит, комисионна, доходност.
 import { KapkaError } from '../errors.mjs';
-
-export const SAMPLE_NOTE = 'Примерни данни. Истинският CRM не е свързан.';
-export const PROPERTIES = Object.freeze([
-  { id: 'P-1042', title: 'Тристаен, ул. „Цар Освободител“', city: 'Шумен', price: 118000, area: 92, rooms: 3, img: 'ph_living' },
-  { id: 'P-1057', title: 'Тристаен с тераса, кв. Боян Българанов', city: 'Шумен', price: 109500, area: 88, rooms: 3, img: 'ph_kitchen' },
-  { id: 'P-1063', title: 'Тристаен, ново строителство, център', city: 'Шумен', price: 119900, area: 96, rooms: 3, img: 'ph_bedroom' },
-  { id: 'P-0988', title: 'Двустаен с балкон, кв. Добруджански', city: 'Шумен', price: 84000, area: 64, rooms: 2, img: 'ph_balcony' },
-  { id: 'P-0911', title: 'Къща с двор, с. Мадара', city: 'Шумен', price: 145000, area: 160, rooms: 5, img: 'ph_facade' },
-]);
-
-const low = (s) => String(s ?? '').toLocaleLowerCase('bg');
-/** @param {{text?:string, city?:string, rooms?:number, max_price?:number, min_area?:number}} q */
-export function searchProperties(q = {}) {
-  const words = low(q.text).split(/[\s,.;„“"]+/).filter((w) => w.length > 1);
-  return PROPERTIES.filter((p) => (!q.city || low(p.city).includes(low(q.city)) || low(p.title).includes(low(q.city)))
-    && (!q.rooms || p.rooms === q.rooms) && (!q.max_price || p.price <= q.max_price) && (!q.min_area || p.area >= q.min_area)
-    && words.every((w) => low(`${p.id} ${p.title} ${p.city}`).includes(w)));
-}
 
 export const eur = (n) => `${new Intl.NumberFormat('bg-BG', { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 }).format(n)} €`;
 export const pct = (n) => `${String(Math.round(n * 100) / 100).replace('.', ',')} %`;

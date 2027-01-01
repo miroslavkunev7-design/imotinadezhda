@@ -14,7 +14,7 @@ const HOUR = 3600000;
 const SENDS_MS = 10 * 60000;
 const MAX_SENDS = 20;
 /** Messages to people. A flood of them is the usual harm of a stolen or misled helper. */
-const MESSAGE_TOOLS = ['email_send', 'email_reply', 'mail_send', 'channel_send'];
+const MESSAGE_TOOLS = ['email_send', 'email_reply', 'mail_send', 'channel_send', 'crm_send'];
 
 /** What counts, how often within an hour, and how often once the work has read outside text. */
 const SIGNS = Object.freeze([

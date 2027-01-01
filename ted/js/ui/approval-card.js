@@ -267,7 +267,7 @@ export function approvalCard({ approval, api, tz, compact = false, link, paused 
       reviewer ? h('p', { class: 'txt' }, [reviewer, words(a.reviewer.reason)].filter(Boolean).join('. ')) : null,
       open && a.detached ? h('p', { class: 'txt' }, W.detached) : null,
       open && paused ? h('p', { class: 'txt' }, W.paused) : null,
-      open && SIMULATED.has(p?.kind) ? h('p', { class: 'txt' }, 'Симулация: в тази страница нищо не излиза навън.') : null,
+      open && SIMULATED.has(p?.kind) && !String(a.tool ?? '').startsWith('crm_') ? h('p', { class: 'txt' }, 'Симулация: в тази страница нищо не излиза навън.') : null,
       problem,
       ...(open ? choices() : outcome()),
       open && !question && reasonText(a.reason) ? h('p', { class: 'note' }, `${W.why}: ${reasonText(a.reason)}`) : null,

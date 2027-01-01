@@ -135,6 +135,8 @@ export function buildAdapters({ env, store, cipher, fetch: doFetch = globalThis.
     local: overrides.local ?? createLocalComputer({ store, secretDirs: secretDirsFrom(env) }),
     stt: overrides.stt ?? (has(...STT) ? createHttpStt({ url: read('STT_URL'), apiKey: read('STT_API_KEY'), model: read('STT_MODEL'), fetch: doFetch }) : createSimStt()),
     translate: overrides.translate ?? null,
+    crm: overrides.crm ?? null,
+    claim: overrides.claim ?? null,
     push,
     passwords: overrides.passwords ?? (has(...PASSWORDS) ? createOnePassword({ host: read('OP_CONNECT_HOST'), token: read('OP_CONNECT_TOKEN'), fetch: doFetch }) : createSimPasswords()),
     web,

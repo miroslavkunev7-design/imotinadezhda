@@ -3,6 +3,8 @@ import { T } from '../texts/control.js';
 import { T as C } from '../texts/common.js';
 import { badge, button, card, emptyState, field, h, select, sheet, spinner, toggle } from '../ui/components.js';
 import { icon } from '../ui/icons.js';
+import { crmState } from '../crm.js';
+import { crmActions, CRM_WORDS } from '../ui/crm-door.js';
 import { relative } from '../ui/time.js';
 import { own } from '../ui/approval-card.js';
 
@@ -263,9 +265,15 @@ export async function mount(el, params, ctx) {
       ].filter(Boolean),
     });
   }
+  /** CRM на агенцията: винаги първи, с входа на собственика. */
+  function crmCard() {
+    const s = crmState();
+    const [kind, text, about] = CRM_WORDS[s];
+    return card({ title: 'CRM Имоти Надежда', subtitle: 'Твоят вход, твоите права', icon: 'home', badge: badge({ text, kind }), content: [h('p', { class: 'txt' }, about)], actions: crmActions(s) });
+  }
   function draw() {
     if (current !== here) return;
-    body.replaceChildren(items.length ? h('div', { class: 'gg' }, items.map(view)) : emptyState({ icon: 'plug', title: W.empty, text: W.emptyText, actions: [button({ label: W.connect, icon: 'plus', onClick: () => choose() })] }));
+    body.replaceChildren(h('div', { class: 'gg', style: { marginBottom: '14px' } }, crmCard()), items.length ? h('div', { class: 'gg' }, items.map(view)) : emptyState({ icon: 'plug', title: W.empty, text: W.emptyText, actions: [button({ label: W.connect, icon: 'plus', onClick: () => choose() })] }));
   }
   async function load() {
     const answer = await api.connections.list();
@@ -275,6 +283,7 @@ export async function mount(el, params, ctx) {
     draw();
   }
   here.off.push(bus.on('connection.updated', ({ connection }) => { if (connection) take(connection); }));
+  here.off.push(state.subscribe('crm', draw));
   let online = true;
   here.off.push(state.subscribe('connection', (s) => { if (s === 'online' && !online) load().catch(() => {}); online = s === 'online'; }));
   await load();

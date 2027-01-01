@@ -26,7 +26,7 @@ const BUTTONS = new Set(['web', 'push', 'telegram', 'viber', 'slack', 'teams']);
 /** What "винаги" and "за тази задача" may not cover: the target says too little about what will be done. */
 const ONCE_ONLY = new Set(['local_input', 'cloud_input']);
 /** Tools whose class depends on the call: a "yes" for a harmless click is not a "yes" for a button that sends. */
-const CLASS_VARIES = new Set(['browser_click', 'browser_type', 'calendar_create', 'app_call', 'drive_write', 'drive_edit']);
+const CLASS_VARIES = new Set(['browser_click', 'browser_type', 'calendar_create', 'app_call', 'drive_write', 'drive_edit', 'crm_do', 'crm_save']);
 
 const CHANGED = 'Условията се промениха, поискай ново одобрение.';
 
@@ -84,6 +84,8 @@ export function createApprovals({ store, services, model, cipher, emit }) {
       || (/^browser_(?:click|type)$/.test(tool.name) && actionClass !== 'write' && actionClass !== 'read')
       // the owner's own browser
       || resolved.bind?.own === true
+      // действието само казва, че всяко „да“ е за точно това
+      || resolved.bind?.once === true
       // a shared page: the yes is for this text
       || tool.name === 'page_update' || tool.name === 'page_share'
       // the whole text of a document that others see, or may see

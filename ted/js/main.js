@@ -3,6 +3,7 @@ import { startHost } from './ted-host.js';
 import { startApp } from './app.js';
 import { carryOver, readOld } from './ted-migrate.js';
 import { checkOnyx, onSignIn, watchOnyx } from './onyx.js';
+import { startCrm, watchCrm } from './crm.js';
 import { askSignIn } from './ui/onyx-signin.js';
 
 const GUIDE = 'Отговаряй на български, кратко и делово. Сумите са в евро.';
@@ -32,6 +33,8 @@ async function open() {
   const app = startApp({ getToken: host.getToken });
   const show = (s) => app.state.set('onyx', s);
   watchOnyx(show);
+  watchCrm((s) => app.state.set('crm', s));
+  startCrm();
   void checkOnyx().then((s) => { show(s); if (s === 'signin') void askSignIn(); });
   const say = (text, kind) => import('./ui/components.js').then(({ toast }) => toast({ text, kind }));
   if (!host.saved) say('Браузърът не пази данни за тази страница. След презареждане всичко се губи.', 'error');

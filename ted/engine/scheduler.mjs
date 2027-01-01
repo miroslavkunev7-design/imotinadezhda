@@ -305,17 +305,40 @@ export function createScheduler({ store, services, adapters, emit }) {
         return { patch: { state: { ...state, pending_events: [], firing } }, result: firing };
       });
       if (!taken) break;
-      run = await start(taken.row, taken.result.key, now, { events: taken.result.events, dropped: taken.result.dropped });
+      const claims = isJob && !(await runOf(taken.result.key)) ? await claimEvents(taken.row, taken.result.events) : null;
+      const events = claims ? claims.map((c) => c.event) : taken.result.events;
+      if (events.length) {
+        run = await start(taken.row, taken.result.key, now, { events, dropped: taken.result.dropped });
+        for (const c of claims ?? []) await c.started();
+      }
       const cleared = await changeState(row.id, (r) => {
         if (r.state.firing?.key !== taken.result.key) return null;
         const { firing: _done, ...state } = r.state;
-        const count = r.run_count + 1;
+        const count = r.run_count + (events.length ? 1 : 0);
         return { patch: { state, run_count: count, ...(r.max_runs !== null && count >= r.max_runs ? { status: 'ended' } : {}) } };
       });
       if (cleared) await changed(cleared.row);
       if (cleared?.row.status === 'ended') break;
     }
     return run ?? (isJob ? null : start(row, keyOf(row.id, now), now, {}));
+  }
+
+  /** Два отворени раздела виждат едно и също събитие: всяко тръгва само в единия. Връща тези, които са за този раздел. */
+  async function claimEvents(row, events) {
+    if (!adapters.claim) return null;
+    const mine = [];
+    for (const event of events) {
+      // часът в края на ref е кога е погледнал този раздел, затова не влиза в ключа
+      const page = /^(.*)#[0-9a-f]{16}@/.exec(event.ref);
+      const key = `event:${row.id}:${page ? event.ref.slice(0, event.ref.lastIndexOf('@')) : event.ref}`;
+      const got = await adapters.claim(key);
+      if (got === 'done') continue;
+      if (got === 'busy') throw new KapkaError('conflict', 'another tab is starting this event');
+      // страница може да се върне към старото и пак да се смени: помни се само докато и другият раздел я погледне
+      const every = page && Math.max(15, row.trigger.any.find((s) => s.url === page[1])?.check_every_minutes ?? WATCH_DEFAULT_MINUTES) * MINUTE;
+      mine.push({ event, started: () => adapters.claim(key, true, ...(page ? [every * 1.5] : [])) });
+    }
+    return mine;
   }
 
   /** The ONLY place that starts a run of a schedule. */

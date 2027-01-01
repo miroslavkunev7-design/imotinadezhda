@@ -231,6 +231,8 @@ export async function askingFloor(input, facts) {
     if (tool.name === 'browser_type' || (tool.name === 'browser_click' && actionClass !== 'write')) return ask('tainted_egress');
     if (tool.name === 'browser_click' && !(await facts.clickFits())) return ask('tainted_egress');
     if ((tool.name === 'web_fetch' || tool.name === 'browser_open') && !(await facts.everyUrlAllowed())) return ask('tainted_egress');
+    // адрес във входа на действие в CRM: сървърът го отваря, заедно с всичко след ?
+    if (tool.name === 'crm_do' && facts.contactUrls.length && !(await facts.everyUrlAllowed())) return ask('tainted_egress');
     // our own connectors read and write the owner's own account; another app belongs to somebody else
     if (tool.name === 'app_call' && facts.connection.kind === 'mcp' && ((facts.contactUrls.length && !(await facts.everyUrlAllowed())) || !(await facts.appLearnsNothing()))) return ask('tainted_egress');
   }

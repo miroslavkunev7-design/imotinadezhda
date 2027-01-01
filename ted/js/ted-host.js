@@ -9,12 +9,49 @@ import { createJobRunner } from '../engine/jobs.mjs';
 import { createServices } from '../engine/services.mjs';
 import { openDb, openStore, metaOf } from './ted-store.js';
 import { createOnyxModel, createOnyxStt, createOnyxTranslate, createOnyxWeb, onyxShell } from './onyx.js';
+import { crm } from './crm.js';
 import { createSimCloud } from '../engine/computers/cloud-sim.mjs';
 
 const OWNER = 'usr_local';
 const TICK_MS = 60_000;
 
 const b64 = (n) => btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(n))));
+
+const CLAIMS = 'ted-claims';
+const CLAIM_MS = 2 * 60_000; // само колкото изпълнението да се запише като започнато
+const DONE_MS = 7 * 86_400_000;
+/** Името на раздела остава същото след презареждане. Копие на раздел взима и него, затова всеки държи името си заключено, докато е отворен. */
+const TAB = (async () => {
+  const fresh = crypto.randomUUID();
+  let id = fresh;
+  try { id = sessionStorage.getItem('ted-tab') ?? fresh; } catch { /* без памет за раздела */ }
+  const hold = (name) => new Promise((done) => {
+    void navigator.locks.request(`ted-tab-${name}`, { ifAvailable: true }, (lock) => { done(Boolean(lock)); return lock ? new Promise(() => {}) : undefined; }).catch(() => done(true));
+  });
+  if (navigator.locks && !(await hold(id))) { id = fresh; await hold(id); }
+  try { sessionStorage.setItem('ted-tab', id); } catch { /* същото */ }
+  return id;
+})();
+/**
+ * Кой раздел взима това изпълнение на графика. След прекъсване друг може да го довърши, когато минат две минути. Започнатото не се започва втори път.
+ * @param {string} key @param {boolean} [started] изпълнението вече е записано @param {number} [keep] колко дълго да се помни @returns {Promise<'mine'|'busy'|'done'>}
+ */
+export async function claim(key, started = false, keep = DONE_MS) {
+  const tab = await TAB;
+  const take = () => {
+    try {
+      const now = Date.now();
+      const all = Object.fromEntries(Object.entries(JSON.parse(localStorage.getItem(CLAIMS)) ?? {}).filter(([, v]) => (v.done ? now < (v.until ?? v.at + DONE_MS) : now - v.at < CLAIM_MS)).slice(-3000));
+      if (!started && all[key]?.done) return 'done';
+      if (!started && all[key] && all[key].tab !== tab) return 'busy';
+      delete all[key]; // най-новите стоят накрая
+      all[key] = { tab, at: now, ...(started && { done: true, until: now + keep }) };
+      localStorage.setItem(CLAIMS, JSON.stringify(all));
+    } catch { /* без памет в браузъра няма и втори раздел със същите данни */ }
+    return 'mine';
+  };
+  return navigator.locks ? navigator.locks.request('ted-claims', take) : take();
+}
 
 /** @param {{dbName?:string}} [o] */
 export async function startHost({ dbName } = {}) {
@@ -35,7 +72,7 @@ export async function startHost({ dbName } = {}) {
   const web = createOnyxWeb();
   const adapters = buildAdapters({
     env, store, cipher: cipherFrom(env), fetch: noNet, resolve: async () => [],
-    overrides: { model: createOnyxModel({ mayAsk: () => touched }), web, stt: createOnyxStt(), translate: createOnyxTranslate(), cloud: createSimCloud({ store, web, shell: onyxShell }) },
+    overrides: { model: createOnyxModel({ mayAsk: () => touched }), web, stt: createOnyxStt(), translate: createOnyxTranslate(), crm, claim, cloud: createSimCloud({ store, web, shell: onyxShell }) },
   });
   const auth = createAuth({ store, mode: 'local', fetch: noNet, cipher: cipherFrom(env) });
   await ensureOwner(store.forUser(OWNER));

@@ -32,7 +32,17 @@ const DISPATCH = {
     await s.loop.recoverRuns(nowIso());
   },
   // without the time it would be the button "Пусни сега", which starts another run every time
-  schedule_fire: (s, job) => s.scheduler.runNow(job.ref_id, { ...job.payload, occurrence_at: job.payload?.occurrence_at ?? job.run_at }),
+  async schedule_fire(s, job) {
+    // два отворени раздела имат един и същ график: един час тръгва само в единия
+    // при събитията ключът е един и същ всеки път: там графикът сам отбелязва кое събитие е взето
+    const claim = job.payload?.occurrence_at && job.dedupe_key && !job.dedupe_key.startsWith('sched-ev:') ? s.adapters?.claim : null;
+    const got = claim ? await claim(job.dedupe_key) : 'mine';
+    if (got === 'done') return null;
+    if (got === 'busy') throw new KapkaError('conflict', 'another tab is starting this occurrence'); // ако той се затвори, този я поема
+    const run = await s.scheduler.runNow(job.ref_id, { ...job.payload, occurrence_at: job.payload?.occurrence_at ?? job.run_at });
+    if (claim) await claim(job.dedupe_key, true);
+    return run;
+  },
   followup_fire: (s, job) => s.followups.fire(job.ref_id),
   proactive_check: (s) => s.proactive.maybeRun(nowIso()),
   async inbound_message(s, job) {

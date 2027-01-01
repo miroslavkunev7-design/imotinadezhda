@@ -1,8 +1,11 @@
 // Връзката на Тед с Onyx 7.3: моделът, страниците от мрежата, командите и гласът. Всичко върви към същия адрес, от който е отворена страницата.
 import { KapkaError } from '../engine/errors.mjs';
 import { abortedError } from '../engine/model/model.mjs';
+import { crmState } from './crm.js';
 
 const API = '/api/v1/dot';
+/** Пробните поща, календар и контакти се скриват, щом истинските са в CRM: моделът да не ги бърка. */
+const TRIAL_ONLY = /^(?:mail_(?:search|read|draft|send)|calendar_(?:list|create)|contact_search)$/;
 const HEAD = { 'X-Onyx-Dot': '1' }; // чужд сайт не може да сложи този ред, затова влизането важи само оттук
 const JSON_HEAD = { ...HEAD, 'Content-Type': 'application/json' };
 const QUIET_MS = 45_000; // Onyx дава знак на всеки 10 секунди; толкова тишина значи прекъсната връзка
@@ -139,7 +142,8 @@ export function createOnyxModel({ mayAsk = () => true } = {}) {
     async stream(req, onEvent) {
       if (req.signal?.aborted) throw abortedError();
       if (!mayAsk()) throw new KapkaError('upstream', 'the page was not used yet', { userMessage: 'Тед чака да отвориш страницата и да я докоснеш.', details: { retryable: true } });
-      const { system, messages, tools, effort, max_tokens, part, signal } = req;
+      const { system, messages, effort, max_tokens, part, signal } = req;
+      const tools = crmState() === 'ready' ? req.tools?.filter((t) => !TRIAL_ONLY.test(t.name ?? '')) : req.tools;
       const res = await send(`${API}/turn`, { system, messages, tools, effort, max_tokens, part }, signal);
       for await (const event of lines(res, signal)) {
         if (event.type === 'result') return event.response;

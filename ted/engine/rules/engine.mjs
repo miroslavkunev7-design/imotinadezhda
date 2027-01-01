@@ -202,6 +202,8 @@ function matches(rule, call) {
   if (open && Object.keys(m).some((key) => key !== 'target_match' && !MATCH_KEYS.includes(key))) return false;
   // what "винаги" made covers one tool and exact targets, whatever the row says now
   if (rule.source === 'approval' && !(given('tools') && given('targets'))) return false;
+  // такова „да“ важи само за едно точно действие: и правило от друга карта не отговаря за него
+  if (open && rule.source === 'approval' && call.resolved.bind?.once === true) return false;
   // a "yes" for a document only the owner sees is not a "yes" for one that others see or may see
   const { shared } = call.resolved.bind ?? {};
   if (open && rule.source === 'approval' && shared !== undefined && shared !== false && !m.classes?.includes('send')) return false;

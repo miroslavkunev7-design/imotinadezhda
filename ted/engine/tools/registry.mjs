@@ -95,7 +95,7 @@ export const TOOL_NAMES = Object.freeze([
   'app_call app_list_tools mail_search mail_read mail_draft mail_send calendar_list calendar_create drive_search drive_read drive_write drive_edit contact_search home_list home_control',
   'email_send email_reply email_delete email_setup channel_send channel_threads channel_read channel_watch',
   'page_create page_update page_share page_list page_read file_list file_read file_totals file_create file_translate file_change file_convert file_extract file_compare file_pdf file_form file_hide file_table file_edit file_template file_photo file_password',
-  'estate_search estate_calc',
+  'estate_search estate_calc crm_find crm_read crm_help crm_save crm_delete crm_do crm_send crm_file_get crm_file_put',
   'meeting_note meeting_search meeting_read site_signin_request skill_load',
 ].flatMap((line) => line.split(' ')).sort());
 
