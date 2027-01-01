@@ -33,14 +33,14 @@ const facts = (rows) => {
 };
 
 /** Only the changed lines, old and new, each with a word for those who cannot see the colours. */
-function changesBox(before, after) {
+function changesBox(before, after, names = [W.before, W.after]) {
   const lines = (tag, list, name) => (list.length ? h(tag, { 'aria-label': name, style: { display: 'block', textDecoration: 'none', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', padding: '6px 10px', margin: '2px 0', borderRadius: '10px', borderLeft: `3px solid ${tag === 'del' ? '#ff9a8b' : '#7fe3b0'}`, background: tag === 'del' ? '#ff6a5526' : '#3fd08a26' } }, h('b', null, `${name}: `), words(list.join('\n')) || W.emptyLine) : null);
   const all = changesOf(before, after);
-  return all.length ? h('div', { class: 'diff' }, all.map((c) => h('div', { style: { margin: '0 0 10px' } }, lines('del', c.removed, W.before), lines('ins', c.added, W.after)))) : h('p', { class: 'txt' }, W.sameText);
+  return all.length ? h('div', { class: 'diff' }, all.map((c) => h('div', { style: { margin: '0 0 10px' } }, lines('del', c.removed, names[0]), lines('ins', c.added, names[1])))) : h('p', { class: 'txt' }, W.sameText);
 }
 
-/** Two texts side by side as changed lines, only for reading. */
-export const textChanges = (before, after) => changesBox(words(before), words(after));
+/** Two texts side by side as changed lines, only for reading. `names` = what the old and the new lines are called; without it „Сега“ and „Става“. */
+export const textChanges = (before, after, names) => changesBox(words(before), words(after), names);
 
 /** The readable part by preview.kind. @returns {{body:any[], covered:string[]}} covered = targets already on the card */
 function previewOf(p, a, tz, screenshot) {

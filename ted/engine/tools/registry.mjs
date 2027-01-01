@@ -83,7 +83,7 @@ const RESOLVE_TIMEOUT_MS = 15000;
 const CUT_NOTE = '\n[текстът е съкратен]';
 const WEB_SEARCH = Object.freeze({ type: 'web_search_20260318', name: 'web_search' });
 
-/** The 92 client tools of TOOLS.md. @type {readonly string[]} */
+/** The client tools of TOOLS.md. @type {readonly string[]} */
 export const TOOL_NAMES = Object.freeze([
   'message_owner ask_owner notify_owner suggest rules_list instructions_update approval_list activity_summary notification_settings alarm_set alarm_list alarm_cancel',
   'memory_save memory_search memory_forget conversation_search conversation_read',
@@ -94,7 +94,7 @@ export const TOOL_NAMES = Object.freeze([
   'local_file_list local_file_read local_file_write local_file_move local_file_delete local_run local_process local_app_open local_screen local_input file_from_computer file_to_computer',
   'app_call app_list_tools mail_search mail_read mail_draft mail_send calendar_list calendar_create drive_search drive_read drive_write drive_edit contact_search home_list home_control',
   'email_send email_reply email_delete email_setup channel_send channel_threads channel_read channel_watch',
-  'page_create page_update page_share page_list page_read file_list file_read file_create',
+  'page_create page_update page_share page_list page_read file_list file_read file_totals file_create file_translate file_change file_convert file_extract file_compare file_pdf file_form file_hide file_table file_edit file_template file_photo file_password',
   'estate_search estate_calc',
   'meeting_note meeting_search meeting_read site_signin_request skill_load',
 ].flatMap((line) => line.split(' ')).sort());

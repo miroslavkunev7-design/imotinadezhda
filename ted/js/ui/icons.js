@@ -19,6 +19,8 @@ export const ICONS = {
   share: '<path d="M12 15V4M8 7.500 12 3.500l4 4M5 12v7.500h14V12"/>',
   wave: '<path d="M5 10v4M9 6.500v11M13 9v6M17 5v14M21 10v4" stroke-width="2.200"/>',
   grid: '<rect x="4" y="4" width="6.500" height="6.500" rx="2"/><rect x="13.500" y="4" width="6.500" height="6.500" rx="2"/><rect x="4" y="13.500" width="6.500" height="6.500" rx="2"/><rect x="13.500" y="13.500" width="6.500" height="6.500" rx="2"/>',
+  tuck: '<path d="M4 5v14M20 12H8M12.500 7.500 8 12l4.500 4.500"/>',
+  four: '<circle cx="7" cy="7" r="2.800"/><circle cx="17" cy="7" r="2.800"/><circle cx="7" cy="17" r="2.800"/><circle cx="17" cy="17" r="2.800"/>',
   menu: '<path d="M5 9h14M5 15h9"/>',
   phone: '<path d="M6.500 4h3l1.500 4-2 1.500a11 11 0 0 0 5.500 5.500l1.500-2 4 1.500v3A2 2 0 0 1 18 19.500 14 14 0 0 1 4.500 6a2 2 0 0 1 2-2Z"/>',
   pc: '<rect x="3.500" y="5" width="17" height="11.500" rx="2.500"/><path d="M9 20h6M12 16.500V20"/>',

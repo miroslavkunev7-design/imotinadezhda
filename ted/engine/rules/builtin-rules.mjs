@@ -197,7 +197,7 @@ async function undoesWork(tool, input, facts) {
 const CARRIES_WORDS = (tool) => tool.recipients || tool.name === 'browser_type' || tool.name === 'app_call';
 
 /** What a draft task may do by itself: drafts, pages and files. Sharing a page is not a draft. */
-const DRAFT_TOOLS = /^(?:mail_draft|page_\w+|file_create|cloud_file_write)$/;
+const DRAFT_TOOLS = /^(?:mail_draft|page_\w+|file_create|file_translate|file_change|file_convert|file_extract|file_compare|file_pdf|file_form|file_hide|file_table|file_edit|file_template|file_photo|cloud_file_write)$/;
 
 /** @param {RuleInput} input @param {Facts} facts @returns {Promise<import('./engine.mjs').RuleOutcome|null>} */
 export async function askingFloor(input, facts) {

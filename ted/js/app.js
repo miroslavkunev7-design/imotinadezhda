@@ -223,11 +223,14 @@ export function startApp({ mode = 'full', root = document.getElementById('app'),
   const dots = h('ul', { class: 'sts' });
   const narrow = matchMedia('(max-width: 999px)'); // the menu lies over the conversation
   const railList = h('div', { class: 'sl scr' });
-  const ownerName = h('span', null, W.screens.settings);
+  // долу в менюто: „Нов“ вляво, търсенето и настройките вдясно; същите действия не се повтарят горе
+  const railFresh = h('button', { class: 'nov', type: 'button', onClick: () => { closeRail(); void newChat(); } }, icon('pen'), h('span', null, W.nav.fresh));
+  const railFind = iconButton({ icon: 'find', label: W.nav.search, onClick: () => railView?.toggleSearch?.() });
+  const railGear = h('a', { class: 'rb', href: '#/settings', 'aria-label': W.screens.settings, title: W.screens.settings, onClick: closeRail }, icon('gear'));
   const rail = embed ? null : h('nav', { class: 'side', 'aria-label': W.nav.main },
-    h('div', { class: 'brand' }, h('img', { src: new URL('../img/logo.webp', import.meta.url).href, alt: '' }), h('span', null, W.app), iconButton({ icon: 'menu', label: W.nav.hideMenu, onClick: toggleRail })),
+    h('div', { class: 'brand' }, h('img', { src: new URL('../img/logo.webp', import.meta.url).href, alt: '' }), h('span', null, W.app), iconButton({ icon: 'tuck', label: W.nav.hideMenu, onClick: toggleRail, class: 'fold' })),
     railList,
-    h('div', { class: 'sb' }, h('a', { class: 'row s', href: '#/settings', onClick: closeRail }, icon('user'), ownerName)));
+    h('div', { class: 'sb' }, railFresh, h('div', { class: 'caps' }, railFind, railGear)));
   const shade = embed ? null : h('div', { class: 'shade', onClick: closeRail });
   const skip = h('button', { class: 'skip', type: 'button', onClick: () => place.focus() }, W.nav.skip);
   const main = h('main', null, topbar, banners, place);
@@ -271,7 +274,7 @@ export function startApp({ mode = 'full', root = document.getElementById('app'),
     const look = lookOf(agent);
     face.setLook(look);
     nameEl.textContent = agentName();
-    handleEl.textContent = agent?.handle ? `@${agent.handle}` : '';
+    handleEl.textContent = agent ? 'Onyx 7.3' : '';
     scene();
     paintMood();
     paintBanners();
@@ -361,7 +364,7 @@ export function startApp({ mode = 'full', root = document.getElementById('app'),
   let lostTimer = null;
   const paintCall = () => { callButton.hidden = state.get('settings')?.features?.voice === false; };
   const reactions = {
-    profile(p) { ownerName.textContent = p?.display_name || W.screens.settings; },
+    profile(p) { railGear.title = [W.screens.settings, p?.display_name].filter(Boolean).join(' · '); },
     settings: paintCall, alarms: paintBanners, reminder: paintBanners, call: paintBanners,
     agent: paintAgent,
     connection(s) {
@@ -753,7 +756,7 @@ export function startApp({ mode = 'full', root = document.getElementById('app'),
     railView = {};
     try {
       const { conversationList } = await import('./views/chat.js');
-      railView = conversationList({ ctx, onPick: closeRail });
+      railView = conversationList({ ctx, onPick: closeRail, onMore: () => { closeRail(); toggleProfile(); } });
       railList.replaceChildren(railView.el);
     } catch (e) {
       railView = null; // the next screen tries again

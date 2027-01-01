@@ -18,6 +18,10 @@ const HIDDEN = 'Текстът е скрит, защото бележката в
 const HIDDEN_SUMMARY = { memory_save: 'Записа бележка, която вече я няма', memory_forget: 'Забрави бележка', memory_search: 'Търси в бележките; една от тях вече я няма' };
 /** Shorter notes are ordinary words: hiding them would spoil other talks. */
 const MIN_HIDDEN = 12;
+/** For a forget that failed, was refused, broke off or only was decided on: the log cannot say that it forgot. */
+const TRIED_TO_FORGET = 'Опита да забрави бележка';
+/** The model may send anything as an id; only text can name a note. */
+const isId = (x) => typeof x === 'string' && x !== '';
 const plain = (text) => text.trim().replace(/[.!?…]+$/u, '');
 
 const bytes = (text) => new TextEncoder().encode(text).length;
@@ -54,38 +58,40 @@ export function createActivity({ store, emit }) {
   /** The words of notes that Kapka saved and that are gone now, for hiding them from later work. @returns {Promise<string[]>} */
   async function forgottenNotes() {
     const { items } = await store.list('activity', { where: { type: 'tool_call', tool: 'memory_save', ok: true }, order: [['at', 'desc']], limit: 1000 });
-    const saved = items.filter((row) => row.result?.data?.memory_id && typeof row.input?.text === 'string');
+    const saved = items.filter((row) => isId(row.result?.data?.memory_id) && typeof row.input?.text === 'string');
     const alive = await living([...new Set(saved.map((row) => row.result.data.memory_id))]);
     return [...new Set(saved.filter((row) => !alive.has(row.result.data.memory_id)).map((row) => plain(row.input.text)))].filter((text) => text.length >= MIN_HIDDEN);
   }
 
-  /** The ids of the notes whose words are in this row; null = hide it, it cannot be told or its words are forgotten. */
-  async function notesOf(row) {
+  /** The ids of the notes whose words are in this row; null = hide it, it cannot be told or its words are forgotten. `gone` gives forgottenNotes(), read once for the whole list. */
+  async function notesOf(row, gone) {
     if (row.input?.truncated || row.result?.truncated) return null;
-    if (row.tool === 'memory_search') return Array.isArray(row.result?.data?.items) ? row.result.data.items.map((x) => x?.id).filter(Boolean) : [];
+    if (row.tool === 'memory_search') return Array.isArray(row.result?.data?.items) ? row.result.data.items.map((x) => x?.id).filter(isId) : [];
     let one = row.tool === 'memory_forget' ? row.input?.memory_id : row.result?.data?.memory_id;
-    if (!one && row.approval_id) {
+    if (!isId(one) && row.approval_id) {
       one = row.tool === 'memory_forget' ? (await store.get('approvals', row.approval_id))?.input?.memory_id
         : (await store.findOne('activity', { where: { approval_id: row.approval_id, type: 'tool_call' } }))?.result?.data?.memory_id;
     }
-    one ??= /^Запомнено \(([^)\s]+)\)/.exec(row.result?.text ?? '')?.[1];
+    if (!isId(one)) one = /^Запомнено \(([^)\s]+)\)/.exec(row.result?.text ?? '')?.[1];
     if (one) return [one];
     if (row.tool === 'memory_forget') return null;
     // not saved by this step; the same words may have been saved by another one
-    return typeof row.input?.text === 'string' && (await forgottenNotes()).includes(plain(row.input.text)) ? null : [];
+    return typeof row.input?.text === 'string' && (await gone()).includes(plain(row.input.text)) ? null : [];
   }
 
   /** What is read from the log never shows the words of a forgotten note. The stored rows stay as they are. */
   async function hideForgotten(rows) {
     const notes = new Map();
-    for (const row of rows) if (NOTE_TOOLS.has(row.tool)) notes.set(row.id, await notesOf(row));
+    let read = null;
+    const gone = () => (read ??= forgottenNotes());
+    for (const row of rows) if (NOTE_TOOLS.has(row.tool)) notes.set(row.id, await notesOf(row, gone));
     if (!notes.size) return rows;
     const alive = await living([...new Set([...notes.values()].flatMap((ids) => ids ?? []))]);
     return rows.map((row) => {
       if (!notes.has(row.id)) return row;
       const ids = notes.get(row.id);
       if (ids && ids.every((one) => alive.has(one))) return row;
-      return { ...row, summary: HIDDEN_SUMMARY[row.tool], input: row.input && { hidden: HIDDEN }, result: row.result && { text: HIDDEN } };
+      return { ...row, summary: row.tool === 'memory_forget' && !(row.type === 'tool_call' && row.ok) ? TRIED_TO_FORGET : HIDDEN_SUMMARY[row.tool], input: row.input && { hidden: HIDDEN }, result: row.result && { text: HIDDEN } };
     });
   }
 

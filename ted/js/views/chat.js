@@ -9,11 +9,14 @@ import { icon } from '../ui/icons.js';
 import { renderMarkdown, safeUrl } from '../ui/markdown.js';
 import { clock, dateTime, dayKey, dayLabel } from '../ui/time.js';
 import { canDictate, canSpeak, createDictation, createSpeaker } from '../ui/voice.js';
+import { createVoiceNote } from '../ui/voice-note.js';
+import { canRecord } from '../ui/recorder.js';
+import { now } from '../caps.js';
 import { approvalCard, own } from '../ui/approval-card.js';
 import { toolCard } from '../ui/tool-card.js';
 import { signinCard } from '../ui/signin-card.js';
 import { saveFile } from '../ui/files.js';
-import { fileCard } from '../ui/file-card.js';
+import { fileCard, linkCard } from '../ui/file-card.js';
 import { dropShared, takeShared } from '../ui/shared-inbox.js';
 import { connectCard, missingArea } from '../ui/connect-card.js';
 import { livePicture } from '../ui/live-picture.js';
@@ -26,7 +29,7 @@ const OVER = ['done', 'failed', 'stopped'];
 const HIDDEN_ORIGINS = ['context', 'tool_results', 'note'];
 const OWN_CARD = ['ask_owner', 'site_signin_request', 'message_owner']; // these steps have their own card or message
 const MAX_FILE = 25 * 1024 * 1024;
-const FILE_TYPES = ['png', 'jpg', 'jpeg', 'gif', 'webp', 'pdf', 'docx', 'xlsx', 'txt', 'md', 'csv'];
+const FILE_TYPES = ['png', 'jpg', 'jpeg', 'gif', 'webp', 'pdf', 'docx', 'xlsx', 'pptx', 'txt', 'md', 'csv', 'heic', 'heif', 'bmp', 'tif', 'tiff', 'doc', 'xls', 'ppt', 'odt', 'ods', 'odp', 'rtf', 'json', 'xml', 'html', 'htm', 'eml', 'zip'];
 const COLUMN = { width: '100%', maxWidth: '760px', marginInline: 'auto' }; // the width of the messages
 const PAINT_MS = 45;
 const NEAR_END = 90;
@@ -461,6 +464,12 @@ export function chatPane({ ctx, conversationId: cid, compact = false, onConversa
   /** The new Markdown replaces only the blocks that changed; the finished ones above stay as they are. */
   function writeText(part, live) {
     const next = renderMarkdown(part.text, live ? {} : { fileUrl });
+    // a link alone on its line is a document too: it gets the same card as a file
+    if (!live) for (const p of next.querySelectorAll(':scope > p')) {
+      const link = p.children.length === 1 && p.firstElementChild.matches('a[target="_blank"]') ? p.firstElementChild : null;
+      const url = link && p.textContent.trim() === link.textContent.trim() && safeUrl(link.getAttribute('href'));
+      if (url && /^https?:/.test(url)) p.replaceWith(linkCard({ url, title: link.textContent.trim() }));
+    }
     if (!part.node) part.node = h('div', { class: 'm a' });
     const old = part.node.querySelector('.md');
     if (!old || !live) {
@@ -521,7 +530,7 @@ export function chatPane({ ctx, conversationId: cid, compact = false, onConversa
         fileUrl(f.id).then((url) => img.setAttribute('src', url), () => {});
         return img;
       })) : null,
-      rest.map((f) => h('button', { class: 'fl', type: 'button', 'aria-label': W.file.open(f.name), onClick: () => download(f.id, f.name) }, icon('file'), h('span', null, f.name))),
+      rest.map((f) => fileCard({ file: f, api })),
     ];
   }
 
@@ -1188,7 +1197,22 @@ export function chatPane({ ctx, conversationId: cid, compact = false, onConversa
     const stopButton = round('stop', W.stop, 'go', stop);
     const go = round('send', W.send, 'go', submit);
     const call = round('wave', W.call, 'go vo', () => ctx.navigate('#/call'));
-    const box = h('div', { class: 'box' }, row, input, mic, stopButton, go, call);
+    const voice = createVoiceNote({
+      onState: (s) => {
+        const on = s !== 'off';
+        box.classList.toggle('rec', on);
+        state.set('listening', s === 'recording');
+        if (!on) mic.focus({ preventScroll: true });
+      },
+      onText: (text, { send: now }) => {
+        input.value = `${input.value}${input.value && !/\s$/.test(input.value) ? ' ' : ''}${text}`;
+        changed();
+        input.focus();
+        if (now && !busy) submit();
+      },
+      onError: (text) => ctx.toast(text, 'error'),
+    });
+    const box = h('div', { class: 'box' }, row, input, mic, stopButton, go, call, voice.el);
     const plus = iconButton({ icon: 'plus', label: W.add, onClick: openAdd });
     const takesFiles = () => full && !pageOf(); // the talk beside a page is only words
     let checking = false;
@@ -1207,7 +1231,8 @@ export function chatPane({ ctx, conversationId: cid, compact = false, onConversa
       },
       onError: (text) => ctx.toast(text, 'error'),
     });
-    const toggleMic = () => (dictation.on ? dictation.stop() : dictation.start());
+    // с Onyx: гласово съобщение с вълна; без него диктува браузърът
+    const toggleMic = () => (dictation.on ? dictation.stop() : now('dictation') && canRecord() ? voice.start() : dictation.start());
 
     function changed() {
       draft.text = input.value;
@@ -1352,14 +1377,14 @@ export function chatPane({ ctx, conversationId: cid, compact = false, onConversa
       focus() { input.focus(); },
       dictate() {
         if (!voiceOn() || !canDictate()) ctx.toast(C.common.voice.unsupported, 'error');
-        else if (!dictation.on) dictation.start();
+        else if (!dictation.on && !voice.on) void toggleMic();
       },
       name() {
         input.setAttribute('placeholder', W.placeholder(agentName()));
         input.setAttribute('aria-label', W.placeholder(agentName()));
         note.textContent = W.note(agentName());
       },
-      stop() { dictation.stop(); state.set('listening', false); if (draft.painted === drawFiles) draft.painted = null; },
+      stop() { dictation.stop(); voice.cancel(); state.set('listening', false); if (draft.painted === drawFiles) draft.painted = null; },
     };
   }
 
@@ -1389,7 +1414,7 @@ let lastList = null; // shown at once when the screen is opened again
 const titleOf = (c) => (c.kind === 'main' ? W.main : c.title || W.untitled);
 
 /** The menu on the left: Ted, what is planned, the conversations. @param {{ctx:object, onPick?:()=>void}} o */
-export function conversationList({ ctx, onPick = () => {} }) {
+export function conversationList({ ctx, onPick = () => {}, onMore = null }) {
   const { api, bus, state } = ctx;
   const inChat = () => state.get('screen') === 'chat';
   const open = () => (inChat() ? state.get('conversation_id') : undefined);
@@ -1400,9 +1425,9 @@ export function conversationList({ ctx, onPick = () => {} }) {
   let dead = false;
   const results = h('div');
   const search = h('input', { type: 'search', placeholder: W.list.search, 'aria-label': W.list.search, onInput: () => { clearTimeout(timer); timer = wait(250, find); } });
+  const finder = h('div', { class: 'sf', hidden: true }, icon('find'), search);
   const el = h('div', null,
-    h('button', { class: 'row s', type: 'button', onClick: () => { onPick(); return create(false); } }, icon('neu'), h('span', null, W.list.fresh)),
-    h('div', { class: 'sf' }, icon('find'), search), results);
+    finder, results);
   const row = (c, sub, current = open()) => h('div', { class: `cr${c.id === current ? ' on' : ''}` },
     h('a', { href: c.kind === 'main' ? '#/chat' : `#/chat/${encodeURIComponent(c.id)}`, 'aria-current': c.id === current ? 'page' : null, onClick: onPick }, c.kind === 'main' ? icon('face') : c.pinned ? icon('pin') : c.temporary ? icon('ghost') : null, h('span', null, c.kind === 'main' ? state.get('agent')?.name || C.common.app : titleOf(c), sub ? h('small', { style: { display: 'block', overflow: 'hidden', textOverflow: 'ellipsis' } }, sub) : null), c.active_run_id ? h('i', { class: 'bz', title: W.list.working }) : null),
     h('button', { class: 'cm', type: 'button', 'aria-label': `${W.manage.title}: ${titleOf(c)}`, onClick: () => manageMenu({ ctx, conversation: c, current: c.id === open(), changed: load }) }, icon('more')));
@@ -1416,13 +1441,20 @@ export function conversationList({ ctx, onPick = () => {} }) {
     const of = (key) => rest.filter((c) => (key === 'pinned' ? c.pinned : !c.pinned && c.kind === key));
     const group = (key) => part(W.list.groups[key], of(key).map((c) => row(c)));
     const own = Object.keys(W.list.groups).filter((key) => !['pinned', 'chat'].includes(key)).flatMap(group);
-    const wasOpen = results.querySelector('details')?.open;
+    const wasOpen = results.querySelector('details.own:not(.pins)')?.open;
+    const pinsOpen = results.querySelector('details.pins')?.open;
+    const pinned = () => {
+      const rows = of('pinned').map((c) => row(c));
+      // много закачени се прибират под „Вижте всички“
+      return rows.length > 3 ? [h('p', { class: 'sec' }, W.list.groups.pinned), h('details', { class: 'pins', open: Boolean(pinsOpen) }, h('summary', { class: 'row s' }, icon('chev'), h('span', null, W.list.all)), rows)] : part(W.list.groups.pinned, rows);
+    };
     results.replaceChildren(...[
       ...(archived ? [] : [
         ...main.map((c) => row(c)),
         h('div', { class: `cr${state.get('screen') === 'schedule' ? ' on' : ''}` }, h('a', { href: '#/schedule', 'aria-current': state.get('screen') === 'schedule' ? 'page' : null, onClick: onPick }, icon('clock'), h('span', null, W.list.planned))),
+        onMore ? h('button', { class: 'row s', type: 'button', onClick: onMore }, icon('four'), h('span', null, W.list.more)) : null,
       ]),
-      ...group('pinned'), ...group('chat'),
+      ...pinned(), ...group('chat'),
       own.length ? h('details', { class: 'own', open: Boolean(wasOpen) }, h('summary', { class: 'sec' }, W.list.byTed(state.get('agent')?.name || C.common.app)), own) : null,
       archived && !rest.length ? h('p', { class: 'txt' }, W.list.noArchived) : null,
       archived ? null : h('button', { class: 'row s dim', type: 'button', onClick: () => { onPick(); return create(true); } }, icon('ghost'), h('span', null, W.list.temporary)),
@@ -1469,7 +1501,12 @@ export function conversationList({ ctx, onPick = () => {} }) {
   for (const key of ['conversation_id', 'screen', 'agent']) off.push(state.subscribe(key, () => { if (!search.value.trim()) draw(); }));
   if (items.length) draw();
   void load();
-  return { el, load, destroy() { dead = true; clearTimeout(timer); off.forEach((fn) => fn()); } };
+  const toggleSearch = () => {
+    finder.hidden = !finder.hidden;
+    if (!finder.hidden) search.focus();
+    else if (search.value) { search.value = ''; void find(); }
+  };
+  return { el, load, toggleSearch, destroy() { dead = true; clearTimeout(timer); off.forEach((fn) => fn()); } };
 }
 
 /** Everything written in a conversation as one Markdown text. */

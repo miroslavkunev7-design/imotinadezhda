@@ -167,6 +167,69 @@ export function createOnyxWeb() {
 /** Real commands in the locked container of Onyx. @returns {Promise<{exit_code:number, stdout:string, stderr:string, truncated:boolean, files:Array<{path:string, b64?:string, dir?:true}>, removed:string[]}>} */
 export const onyxShell = async (body, signal) => (await send(`${API}/run`, body, signal)).json();
 
+function toBase64(bytes) {
+  let text = '';
+  for (let at = 0; at < bytes.length; at += 32768) text += String.fromCharCode(...bytes.subarray(at, at + 32768));
+  return btoa(text);
+}
+const fromBase64 = (text) => Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
+
+/** Pictures of the pages of a PDF, as they look. Only asked when the owner is in; it never opens the field for the password. */
+export async function pagesOf(bytes, first, count) {
+  if (state !== 'ready') throw new KapkaError('needs_key', 'onyx: not signed in', { userMessage: SIGN_IN });
+  const signal = AbortSignal.timeout(60_000);
+  for await (const event of lines(await send(`${API}/translate`, { step: 'pages', b64: toBase64(bytes), first, count }, signal), signal)) {
+    if (event.type === 'result') return event.response;
+    if (event.type === 'error') throw failure(event.error);
+  }
+  throw new KapkaError('upstream', 'onyx: no end of the answer', { userMessage: LOST });
+}
+
+/** Translates a file in its own look. Short questions; a broken one is asked again. */
+export function createOnyxTranslate() {
+  const once = async (body, signal) => {
+    for await (const event of lines(await send(`${API}/${body.work ? 'document' : 'translate'}`, body, signal), signal)) {
+      if (event.type === 'result') return event.response;
+      if (event.type === 'error') throw failure(event.error);
+    }
+    if (signal?.aborted) throw abortedError();
+    throw new KapkaError('upstream', 'onyx: no end of the answer', { userMessage: LOST, details: { retryable: true } });
+  };
+  const step = async (body, signal) => {
+    // a long scan goes on from the page where the connection broke
+    for (let again = 0; ; again += 1) {
+      try {
+        return await once(body, signal);
+      } catch (e) {
+        if (again >= 3 || signal?.aborted || e?.details?.retryable !== true) throw e;
+        await new Promise((ok) => { setTimeout(ok, 3000 * (again + 1)); });
+      }
+    }
+  };
+  return Object.freeze({
+    read: (bytes, signal) => step({ step: 'read', b64: toBase64(bytes) }, signal),
+    words: async (texts, language, terms, signal) => (await step({ step: 'words', texts, language, terms }, signal)).words,
+    /** Pages, parts and small corrections; without parts and fixes it tells what stands in the file. */
+    change: async (files, parts, fixes, signal) => {
+      const got = await step({ step: 'change', files: files.map(toBase64), parts, fixes }, signal);
+      return { ...got, files: got.files.map((file) => ({ ...file, bytes: fromBase64(file.b64), b64: undefined })) };
+    },
+    /** Any other work of the document module. */
+    work: async ({ work, files, args }, signal) => {
+      const got = await step({ work, files: files.map(({ name, bytes }) => ({ name, b64: toBase64(bytes) })), args }, signal);
+      return { ...got, files: got.files.map((file) => ({ ...file, bytes: fromBase64(file.b64), b64: undefined })) };
+    },
+    /** The owner types it in a window of the page; it goes only to their own Onyx for this one file. */
+    password: async (about, signal) => (await import('./ui/file-password.js')).askFilePassword(about, signal),
+    /** Every invoice or slip with its date, week and sums; the totals are added by the program. */
+    facts: (files, signal) => step({ step: 'facts', files: files.map(toBase64) }, signal),
+    write: async (bytes, words, form, signal, language) => {
+      const made = await step({ step: 'write', b64: toBase64(bytes), words, form, language }, signal);
+      return { bytes: fromBase64(made.b64), ending: made.ending };
+    },
+  });
+}
+
 async function listen(blob, name, language) {
   const form = new FormData();
   form.set('file', blob, name);

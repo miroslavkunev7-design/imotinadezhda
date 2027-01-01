@@ -59,7 +59,7 @@ const memorySave = ownTool({
       });
       return row
         ? { ok: true, text: `Не е записано. Показано е на собственика като предложение (${row.id}), защото в тази работа е четен външен текст.`, data: { suggestion_id: row.id }, summary: `Предложи да запомни: ${cut(input.text, 160)}` }
-        : { ok: false, text: 'Не е записано: в тази работа е четен външен текст, а същото вече е предлагано или предложенията за днес свършиха.' };
+        : { ok: false, text: 'Не е записано: в тази работа е четен външен текст, а предложение не е показано: същото вече е предлагано, прилича на нещо, което собственикът е отказал, или днес вече има пет предложения. Не го предлагай с други думи.' };
     }
     const connection = taint.untrusted ? await readFrom(ctx) : null;
     const source = connection ? { type: 'app', ref: run.conversation_id, connection_id: connection.id } : { type: ['proactive', 'meeting', 'channel'].includes(run.kind) ? run.kind : 'conversation', ref: run.conversation_id };

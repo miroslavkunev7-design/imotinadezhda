@@ -41,7 +41,7 @@ export function register(router) {
   // ---------- skills ----------
 
   add('GET', '/v1/skills', async ({ services: { skills } }) => (
-    ok({ items: (await skills.list()).map(({ name, title, description, when_to_use, enabled, builtin }) => ({ name, title, description, when_to_use, enabled, builtin })) })
+    ok({ items: (await skills.list()).map(({ name, title, description, when_to_use, enabled, builtin, module }) => ({ name, title, description, when_to_use, enabled, builtin, module: module ?? null })) })
   ));
   add('GET', '/v1/skills/:name', async ({ services: { skills }, params }) => ok({ skill: await skills.get(params.name) }));
   add('POST', '/v1/skills', async ({ services: { skills }, body }) => ok({ skill: await skills.create(await body()) }, 201), {

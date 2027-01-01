@@ -438,7 +438,8 @@ export async function mount(el, params, ctx) {
           }
           if (mine !== turn || now !== asked) return undefined;
           const [from, to] = other.version < version.version ? [other, version] : [version, other];
-          return place.replaceChildren(h('p', { class: 'txt' }, W.compared(from.version, to.version)), from.title === to.title ? '' : textChanges(from.title, to.title), textChanges(from.content_md ?? '', to.content_md ?? ''));
+          const names = [W.version(from.version), W.version(to.version)]; // both are saved versions: neither is „now“
+          return place.replaceChildren(h('p', { class: 'txt' }, W.compared(from.version, to.version)), from.title === to.title ? '' : textChanges(from.title, to.title, names), textChanges(from.content_md ?? '', to.content_md ?? '', names));
         };
         const pick = others.length ? select({ label: W.compare, value: '', options: [{ value: '', label: W.noCompare }, ...others.map((x) => ({ value: String(x.version), label: W.version(x.version) }))],
           onChange: (value) => compare(value).catch((e) => ctx.toast(e?.user_message || C.common.errors.internal, 'error')) }) : null;

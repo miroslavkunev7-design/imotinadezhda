@@ -15,12 +15,12 @@ const say = (e) => {
 
 /**
  * @param {{source?:'mic'|'mic_system', chunkMs?:number, onChunk:(c:{blob:Blob, offset_ms:number, duration_ms:number, mime:string})=>void|Promise<void>,
- *   onState?:(s:'recording'|'paused'|'stopped')=>void, onError?:(e:Error & {user_message:string})=>void}} o
+ *   onStream?:(s:MediaStream)=>void, onState?:(s:'recording'|'paused'|'stopped')=>void, onError?:(e:Error & {user_message:string})=>void}} o
  *   'mic_system' also asks for the sound of a window or the screen; the picture is never recorded.
  * @returns {{start:()=>Promise<void>, pause:()=>void, resume:()=>void, stop:()=>Promise<void>, readonly state:string, readonly elapsed_ms:number}}
  *   start rejects with user_message when access is refused; stop resolves after the last piece was handed to onChunk.
  */
-export function createRecorder({ source = 'mic', chunkMs = 15_000, onChunk, onState, onError }) {
+export function createRecorder({ source = 'mic', chunkMs = 15_000, onChunk, onState, onError, onStream }) {
   let state = 'stopped';
   let streams = [];
   let context = null;
@@ -112,6 +112,7 @@ export function createRecorder({ source = 'mic', chunkMs = 15_000, onChunk, onSt
       if (!canRecord() || (source === 'mic_system' && !canShareAudio())) throw Object.assign(new Error('no recording in this browser'), { user_message: W.unsupported });
       try {
         input = await open();
+        onStream?.(input);
         kept = 0;
         recorder = null;
         // unplugged microphone, or "stop sharing" pressed in the browser

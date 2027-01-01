@@ -60,14 +60,14 @@ async function expandFile(block, deps) {
     const bytes = await deps.getBlob(file.id);
     if (!bytes || bytes.length === 0) return textBlock(FILE_GONE);
     if (mime === 'application/pdf') {
-      return { type: 'document', source: { type: 'base64', media_type: mime, data: toBase64(bytes) }, title: name || 'PDF' };
+      return { type: 'document', source: { type: 'base64', media_type: mime, data: toBase64(bytes) }, title: `${name || 'PDF'} [id ${file.id}]` }; // без номера моделът не може да каже на инструмент кой файл е пратен
     }
     if (bytes.length > MAX_IMAGE_BYTES) return textBlock('[изображението е твърде голямо, за да бъде показано на модела]');
-    return { type: 'image', source: { type: 'base64', media_type: mime, data: toBase64(bytes) } };
+    return { type: 'image', source: { type: 'base64', media_type: mime, data: toBase64(bytes) }, title: `${name} [id ${file.id}]` };
   }
 
   const body = file.text_extract?.trim() ? file.text_extract : '[съдържанието на файла не може да се прочете като текст]';
-  const text = `Файл: ${name} (${mime})\n${body}`;
+  const text = `Файл: ${name} (${mime}) [id ${file.id}]\n${body}`;
   if (!file.untrusted) return textBlock(text);
   // The mark must be the same on every request, so it comes from the file id, which the author of the file does not know.
   return textBlock(wrapWith((await sha256Hex(`external:${file.id}`)).slice(0, 16), 'file', text));

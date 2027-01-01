@@ -48,7 +48,7 @@ function fields(input, allowed) {
 
 const view = (skill, row) => ({
   id: row?.id ?? null, name: skill.name, title: skill.title, description: skill.description, when_to_use: skill.when_to_use, body_md: skill.body_md,
-  tools: skill.tools ?? [], risk: skill.risk ?? null, enabled: row ? row.enabled : true, builtin: builtin.has(skill.name),
+  tools: skill.tools ?? [], risk: skill.risk ?? null, module: skill.module ?? null, enabled: row ? row.enabled : true, builtin: builtin.has(skill.name),
 });
 
 /** @param {{store:import('./store/store.mjs').UserStore}} deps @returns {Skills} */

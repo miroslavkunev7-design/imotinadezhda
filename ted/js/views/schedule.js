@@ -104,7 +104,7 @@ export function scheduleSheet({ ctx, schedule = null, onSaved }) {
     ...apps.flatMap((c) => (own(EVENTS_BY_PROVIDER, c.provider) || []).map((event) => ({ value: `app:${c.id}:${event}`, label: `${own(F.appEvents, event) || event} (${c.label || c.provider})` }))),
   ];
   const keyOf = (s) => (s.source === 'app' ? `app:${s.connection_id}:${s.event}` : s.source);
-  function addSource(value = { source: 'email' }) {
+  function addSource(value = { source: hasMail ? 'email' : 'watch' }) {
     if (sources.length >= 5) return;
     sources.push({ key: keyOf(value), value });
     drawSources();

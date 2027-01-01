@@ -830,13 +830,13 @@ export function createChannelRouter({ store, adapters, services, cipher, emit, p
       });
     }
 
-    if (accepts || letter) return keepLetter(row, channel, from, payload);
+    if (accepts || letter) return keepLetter(row, channel, from, payload, taken);
     if (!taken) return ignore(row, 'not_owner');
     return once(row, {}, async () => ({ result: { action: 'event' } }));
   }
 
-  /** The letter stands in the conversation as outside text, the owner hears about it, and nothing runs. */
-  async function keepLetter(received, channel, from, payload) {
+  /** The letter stands in the conversation as outside text, the owner hears about it, and nothing runs here. `taken` = a schedule took it as an event and will work on it. */
+  async function keepLetter(received, channel, from, payload, taken) {
     const { row, files } = await readFiles(received, channel, payload);
     const conversation = await conversationFor(row, channel, { ownerOnly: false });
     return once(row, { conversation_id: conversation.id }, async (mine, before) => {
@@ -848,7 +848,7 @@ export function createChannelRouter({ store, adapters, services, cipher, emit, p
         content: [{ type: 'text', text: wrapExternal(`${channel.kind} ${row.id}`, text) }], file_ids: files.map(({ file }) => file.id),
       });
       return {
-        result: { action: 'event', reason: 'stored' }, patch: { message_id: message.id },
+        result: { action: 'event', reason: taken ? 'stored_event' : 'stored' }, patch: { message_id: message.id },
         after: async () => {
           const updated = await store.update('conversations', conversation.id, { last_message_at: message.created_at });
           await emit(EVENTS.MESSAGE_DONE, { conversation_id: conversation.id, message });

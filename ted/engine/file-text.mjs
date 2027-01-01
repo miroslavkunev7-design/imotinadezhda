@@ -3,6 +3,7 @@ import { KapkaError } from './errors.mjs';
 
 export const DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 export const XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+export const PPTX = 'application/vnd.openxmlformats-officedocument.presentationml.presentation';
 const UNKNOWN = 'application/octet-stream';
 const MAX_CHARS = 200000;
 const MAX_UNPACKED = 50 * 1024 * 1024;
@@ -43,6 +44,7 @@ function zipType(bytes) {
     const names = new Set(readDirectory(bytes).map((entry) => entry.name));
     if (names.has('word/document.xml')) return DOCX;
     if (names.has('xl/workbook.xml')) return XLSX;
+    if (names.has('ppt/presentation.xml')) return PPTX;
   } catch { /* a damaged archive is still only an archive */ }
   return 'application/zip';
 }
@@ -74,6 +76,7 @@ export function detectMime(bytes, { name = '', mime = '' } = {}) {
   const proven = magicType(bytes, claimed);
   if (proven) return proven;
   const byName = TEXT_BY_EXTENSION[/\.([a-z0-9]+)$/i.exec(name)?.[1].toLowerCase()];
+  if (/\.eml$/i.test(name) && bytes.length) return 'message/rfc822'; // its words are encoded, so Onyx reads it
   const isTextMime = TEXT_MIMES.has(claimed) || claimed.startsWith('text/');
   if (!bytes.length || decodeText(bytes, Boolean(byName) || isTextMime) === null) return UNKNOWN;
   if (isTextMime && claimed !== 'text/plain') return claimed;

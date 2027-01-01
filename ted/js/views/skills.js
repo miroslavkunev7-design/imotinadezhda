@@ -87,8 +87,10 @@ export async function mount(el, params, ctx) {
     if (current !== here) return;
     items = rows;
     const mine = items.filter((s) => !s.builtin);
-    const given = items.filter((s) => s.builtin);
+    const documents = items.filter((s) => s.builtin && s.module === 'documents');
+    const given = items.filter((s) => s.builtin && s.module !== 'documents');
     body.replaceChildren(h('h2', { class: 'sec' }, W.own), mine.length ? h('div', { class: 'gg' }, mine.map(view)) : h('p', { class: 'txt' }, W.emptyOwn),
+      ...(documents.length ? [h('h2', { class: 'sec' }, W.documents), h('p', { class: 'txt' }, W.documentsNote(documents.length)), h('div', { class: 'gg' }, documents.map(view))] : []),
       ...(given.length ? [h('h2', { class: 'sec' }, W.builtin), h('div', { class: 'gg' }, given.map(view))] : []));
   }
   let online = true;

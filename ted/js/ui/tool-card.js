@@ -37,6 +37,9 @@ export function stateOfEntry(entry) {
  *   'past' = it is over and nothing more is known; loadEntry: asked once, when the card is opened without an entry
  * @returns {HTMLElement} el.setState(state), el.setEntry(entry), el.setInput(input); el.state, el.name
  */
+/** Действия, от които излиза файл: докато работят, на мястото му блести празна карта. */
+const MAKES = /^(?:file_(?:create|translate|change|convert|pdf|form|hide|edit|template|photo|password|table)|image_\w+)$/;
+
 export function toolCard({ block, state = 'running', entry = null, loadEntry, tz }) {
   const name = String(block.name || '');
   const [label, picture] = own(W.names, name) || [W.other, 'spark'];
@@ -63,7 +66,7 @@ export function toolCard({ block, state = 'running', entry = null, loadEntry, tz
     ].filter(Boolean));
   }
 
-  const el = h('details', { class: 'grp tc', style: { width: 'min(100%, 460px)', margin: '0' } }, h('summary', { class: 'row s' }, icon(picture), h('span', null, title, detail), pill), body);
+  const el = h('details', { class: 'grp tc', style: { width: 'min(100%, 460px)', margin: '0' } }, h('summary', { class: 'row s' }, MAKES.test(name) ? h('span', { class: 'gen', 'aria-hidden': 'true' }, h('i'), h('i'), h('i')) : null, icon(picture), h('span', null, title, detail), pill), body);
   el.addEventListener('toggle', async () => {
     if (!el.open || row || asked) return;
     if (!loadEntry) return drawEntry();

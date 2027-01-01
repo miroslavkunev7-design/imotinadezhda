@@ -241,7 +241,7 @@ export function pageEditor({ page, drafts, save, latest, files, titled = true, g
     if (bars.dataset.key === key) return;
     bars.dataset.key = key;
     bars.replaceChildren(...[
-      newer && h('div', { class: 'ban warn', role: 'status' }, icon('warn'), h('span', null, P.changed(newer.version)), button({ label: P.compare, kind: 'primary', onClick: () => ask() })),
+      newer && h('div', { class: 'ban warn', role: 'status' }, icon('warn'), h('span', null, P.changed(newer.version)), button({ label: P.compareTexts, kind: 'primary', onClick: () => ask() })),
       stash && h('div', { class: 'ban', style: { flexWrap: 'wrap' } }, icon('file'), h('span', null, P.stash),
         button({ label: P.stashBack, onClick: () => { const mine = stash; stash = isDirty() ? now() : null; put({ title: titled ? mine.title : base.title, content_md: mine.content_md }); setMode('write'); keep(); paint(); } }),
         button({ label: P.stashCopy, onClick: async () => { await navigator.clipboard.writeText(stash.content_md); toast({ text: A.copied }); } }),

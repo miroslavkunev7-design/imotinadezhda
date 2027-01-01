@@ -67,7 +67,7 @@ export const DEFAULT_RULES = Object.freeze([
     title: 'Пише в бележки, задачи и страници без да пита',
     effect: 'allow',
     match: {
-      tools: ['memory_save', 'memory_forget', 'task_create', 'task_update', 'page_create', 'page_update', 'file_create', 'followup_create', 'schedule_create', 'schedule_update'],
+      tools: ['memory_save', 'memory_forget', 'task_create', 'task_update', 'page_create', 'page_update', 'file_create', 'file_translate', 'file_change', 'file_convert', 'file_extract', 'file_compare', 'file_pdf', 'file_form', 'file_hide', 'file_table', 'file_edit', 'file_template', 'file_photo', 'file_password', 'followup_create', 'schedule_create', 'schedule_update'],
     },
   },
   { title: 'Пита преди да изпрати нещо навън', effect: 'ask', match: { classes: ['send'] } },

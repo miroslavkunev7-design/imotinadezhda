@@ -8,7 +8,7 @@ import { registerRoutes } from '../engine/http/routes.mjs';
 import { createJobRunner } from '../engine/jobs.mjs';
 import { createServices } from '../engine/services.mjs';
 import { openDb, openStore, metaOf } from './ted-store.js';
-import { createOnyxModel, createOnyxStt, createOnyxWeb, onyxShell } from './onyx.js';
+import { createOnyxModel, createOnyxStt, createOnyxTranslate, createOnyxWeb, onyxShell } from './onyx.js';
 import { createSimCloud } from '../engine/computers/cloud-sim.mjs';
 
 const OWNER = 'usr_local';
@@ -35,7 +35,7 @@ export async function startHost({ dbName } = {}) {
   const web = createOnyxWeb();
   const adapters = buildAdapters({
     env, store, cipher: cipherFrom(env), fetch: noNet, resolve: async () => [],
-    overrides: { model: createOnyxModel({ mayAsk: () => touched }), web, stt: createOnyxStt(), cloud: createSimCloud({ store, web, shell: onyxShell }) },
+    overrides: { model: createOnyxModel({ mayAsk: () => touched }), web, stt: createOnyxStt(), translate: createOnyxTranslate(), cloud: createSimCloud({ store, web, shell: onyxShell }) },
   });
   const auth = createAuth({ store, mode: 'local', fetch: noNet, cipher: cipherFrom(env) });
   await ensureOwner(store.forUser(OWNER));
