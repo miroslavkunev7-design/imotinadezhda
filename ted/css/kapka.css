@@ -357,3 +357,5 @@ main{background:none}.screen:not(.fill){background:#07122e73}
 .mw.new{animation:rise .42s cubic-bezier(.2,.9,.25,1.15)}.mw.new .fcard,.mw.new .fpic{animation:fin .5s var(--ease)}@keyframes fin{from{opacity:0;transform:scale(.96) translateY(10px)}}
 .side .cr a{min-height:48px;gap:14px}.side .cr a>svg.i{width:25px;height:25px;color:#fff}.side .sl .row.s{gap:14px}
 .pan{background:linear-gradient(180deg,#1f45ab,#12307a 45%,#0a1c4a)}
+/* без известия звънчето го няма: тогава последното видимо копче затваря капсулата */
+.top .sp~.rb:has(+.rb[hidden]){border-radius:0 26px 26px 0;border-right-width:1.5px}
