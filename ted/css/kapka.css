@@ -357,3 +357,4 @@ main{background:none}.screen:not(.fill){background:#07122e73}
 .pan{background:linear-gradient(180deg,#1f45ab,#12307a 45%,#0a1c4a)}
 /* без известия звънчето го няма: тогава последното видимо копче затваря капсулата */
 .top .sp~.rb:has(+.rb[hidden]){border-radius:0 26px 26px 0;border-right-width:1.5px}
+.brand .hm{display:grid;flex:none;border-radius:9px}

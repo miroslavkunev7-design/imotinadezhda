@@ -228,7 +228,7 @@ export function startApp({ mode = 'full', root = document.getElementById('app'),
   const railFind = iconButton({ icon: 'find', label: W.nav.search, onClick: () => railView?.toggleSearch?.() });
   const railGear = h('a', { class: 'rb', href: '#/settings', 'aria-label': W.screens.settings, title: W.screens.settings, onClick: closeRail }, icon('gear'));
   const rail = embed ? null : h('nav', { class: 'side', 'aria-label': W.nav.main },
-    h('div', { class: 'brand' }, h('img', { src: new URL('../img/logo.webp', import.meta.url).href, alt: '' }), h('span', null, W.app), iconButton({ icon: 'tuck', label: W.nav.hideMenu, onClick: toggleRail, class: 'fold' })),
+    h('div', { class: 'brand' }, h('a', { class: 'hm', href: '/', 'aria-label': W.nav.site, title: W.nav.site }, h('img', { src: new URL('../img/logo.webp', import.meta.url).href, alt: '' })), h('span', null, W.app), iconButton({ icon: 'tuck', label: W.nav.hideMenu, onClick: toggleRail, class: 'fold' })),
     railList,
     h('div', { class: 'sb' }, railFresh, h('div', { class: 'caps' }, railFind, railGear)));
   const shade = embed ? null : h('div', { class: 'shade', onClick: closeRail });

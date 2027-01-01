@@ -535,8 +535,8 @@
   }).catch(function () {});
 })();
 
-/* Only the legacy chat shell retains public logo navigation. Other CRM
-   pages already have native home links handled by crm-router.js. */
+/* Every CRM logo opens the public home page. The legacy chat shell is wired here; the other
+   pages already have native links to "/". */
 (function () {
   if (window.NDRoutes && NDRoutes.current !== "chat") return;
   function home() { return "/"; }

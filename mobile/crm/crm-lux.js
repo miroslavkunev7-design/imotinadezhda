@@ -54,8 +54,8 @@
     hw.innerHTML = panelSvg() + '<img class="hlogo" src="assets/logo-v2.png" alt="Недвижими имоти Надежда" decoding="async">';
     if (window.NDRoutes && NDRoutes.current !== "chat") {
       var home = document.createElement("a"), logo = hw.querySelector(".hlogo");
-      home.href = NDRoutes.href("nachalo");
-      home.setAttribute("aria-label", "CRM Начало");
+      home.href = "/";
+      home.setAttribute("aria-label", "Начална страница на сайта");
       logo.style.pointerEvents = "auto";
       hw.appendChild(home).appendChild(logo);
     }

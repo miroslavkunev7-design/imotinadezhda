@@ -143,7 +143,7 @@
       var logoSrc = tedLogin ? "/mobile/ted/assets/logo-v2.png" : "/mobile/crm/assets/logo-v2.png";
       var logoAlt = tedLogin ? "DeepShark" : "Недвижими имоти Надежда";
       box.innerHTML =
-        '<form class="nd-card" novalidate><img src="' + logoSrc + '" width="' + (tedLogin ? "256" : "1174") + '" height="' + (tedLogin ? "256" : "610") + '" alt="' + logoAlt + '"><h2>Вход в CRM</h2><p class="s">Влезте с имейла и паролата си</p>' +
+        '<form class="nd-card" novalidate><img src="' + logoSrc + '" width="' + (tedLogin ? "256" : "1174") + '" height="' + (tedLogin ? "256" : "610") + '" alt="' + logoAlt + '"' + (tedLogin ? "" : ' data-home role="link" tabindex="0" title="Начална страница на сайта" style="cursor:pointer"') + '><h2>Вход в CRM</h2><p class="s">Влезте с имейла и паролата си</p>' +
         '<label for="nd-em">Имейл или телефон</label><input id="nd-em" name="username" type="text" inputmode="email" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="ime@example.com" required>' +
         '<label for="nd-pw">Парола</label><input id="nd-pw" type="password" autocomplete="current-password" required>' +
         '<div class="nd-apps"><span>Изтегли приложението</span><div class="row">' +
@@ -156,6 +156,9 @@
         '<div class="nd-otp" hidden><label for="nd-otp">Код за потвърждение</label><input id="nd-otp" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="6 цифри" style="letter-spacing:6px;font-weight:700;text-align:center"><button type="button" class="lnk" data-resend>Изпрати нов код</button></div></div>' +
         '<div class="err" role="alert"></div><button type="submit">Вход</button><button type="button" class="lnk" data-reset>Забравена парола</button><button type="button" class="lnk" data-reg>Регистрация на брокер</button></form>';
       document.body.appendChild(box);
+      var toSite = box.querySelector("[data-home]");
+      if (toSite) toSite.addEventListener("click", function () { location.href = "/"; });
+      if (toSite) toSite.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); location.href = "/"; } });
       box.querySelector(".nd-apps").addEventListener("click", function (e) { var b = e.target.closest("[data-app]"); if (b) install(b.getAttribute("data-app"), box.querySelector(".nd-howto")); });
     }
     box.hidden = false;
